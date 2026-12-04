@@ -1,6 +1,7 @@
 package app.sonvra.core.playback
 
 import app.sonvra.core.domain.Track
+import java.util.Random
 
 enum class RepeatMode {
     OFF,
@@ -42,5 +43,38 @@ object QueueDrag {
         val item = mutable.removeAt(from)
         mutable.add(to, item)
         return mutable.toList()
+    }
+}
+
+/**
+ * Builds an ExoPlayer shuffle order that visits [startIndex] first and then
+ * every other index exactly once.
+ *
+ * ExoPlayer keeps an existing shuffle permutation when media items are
+ * replaced, so a queue created while shuffle is on starts somewhere inside
+ * that permutation and reaches the end early: tracks before the start point
+ * never play. Rebuilding the permutation with the start item first keeps
+ * shuffle mode usable for a full pass over the queue.
+ */
+object ShuffleCycle {
+
+    fun permutation(startIndex: Int, size: Int, random: Random = Random()): IntArray {
+        if (size <= 0) return IntArray(0)
+        val start = startIndex.coerceIn(0, size - 1)
+        val rest = IntArray(size - 1)
+        var cursor = 0
+        for (index in 0 until size) {
+            if (index != start) rest[cursor++] = index
+        }
+        for (i in rest.lastIndex downTo 1) {
+            val j = random.nextInt(i + 1)
+            val swap = rest[i]
+            rest[i] = rest[j]
+            rest[j] = swap
+        }
+        return IntArray(size).also { order ->
+            order[0] = start
+            rest.copyInto(order, destinationOffset = 1)
+        }
     }
 }

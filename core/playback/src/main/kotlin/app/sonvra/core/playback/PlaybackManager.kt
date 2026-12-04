@@ -130,7 +130,15 @@ class PlaybackManager @Inject constructor(
             ?: resolved.lastIndex
 
         val controller = awaitController() ?: return
+        // Replacing media items does not regenerate ExoPlayer's shuffle
+        // permutation. If the queue is created while shuffle is already on,
+        // playback starts inside the old permutation and stops early. Toggle
+        // the flag around the item change so the service rebuilds the order
+        // with the selected track first.
+        val shuffle = controller.shuffleModeEnabled
+        if (shuffle) controller.shuffleModeEnabled = false
         controller.setMediaItems(resolved.map { it.second }, target, 0L)
+        if (shuffle) controller.shuffleModeEnabled = true
         controller.prepare()
         controller.play()
     }

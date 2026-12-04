@@ -10,6 +10,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -79,7 +80,21 @@ class SonvraPlaybackService : MediaSessionService() {
                 saveSnapshot()
             }
 
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                // Queue edits that keep the current item (append, remove,
+                // reorder) do not fire a transition, but they must still be
+                // persisted for the next service start.
+                saveSnapshot()
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
+                saveSnapshot()
+            }
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                if (shuffleModeEnabled) {
+                    handler.post { rebuildShuffleOrderFromCurrent() }
+                }
                 saveSnapshot()
             }
         })
@@ -135,6 +150,28 @@ class SonvraPlaybackService : MediaSessionService() {
                 positionMs = player.currentPosition.coerceAtLeast(0L),
                 shuffle = player.shuffleModeEnabled,
                 repeatMode = player.repeatMode,
+            ),
+        )
+    }
+
+    /**
+     * Keeps a shuffled queue playable end to end. ExoPlayer only replaces the
+     * shuffle permutation when new media items arrive, so a queue started (or
+     * resumed) at an index that is not first in the permutation would stop when
+     * the permutation's tail is reached. Rebuilding with the current item first
+     * makes the next transitions cover every remaining track.
+     */
+    private fun rebuildShuffleOrderFromCurrent() {
+        if (!::player.isInitialized || !player.shuffleModeEnabled) return
+        val count = player.mediaItemCount
+        if (count <= 1) return
+        val current = player.currentMediaItemIndex
+        if (current !in 0 until count) return
+        if (player.shuffleOrder.firstIndex == current) return
+        player.setShuffleOrder(
+            ShuffleOrder.DefaultShuffleOrder(
+                ShuffleCycle.permutation(current, count),
+                System.nanoTime(),
             ),
         )
     }

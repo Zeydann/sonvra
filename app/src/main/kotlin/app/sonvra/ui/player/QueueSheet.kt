@@ -73,7 +73,9 @@ fun QueueSheet(
             LazyColumn(modifier = Modifier.fillMaxWidth()) {
                 itemsIndexed(
                     items = state.queue,
-                    key = { _, track -> track.id },
+                    // The queue allows the same track twice, so the media id
+                    // alone is not unique; qualify it with the position.
+                    key = { index, track -> "${track.sourceId}:${track.id}#$index" },
                 ) { index, track ->
                     val isCurrent = index == state.currentIndex
                     val isDragging = draggingIndex == index
