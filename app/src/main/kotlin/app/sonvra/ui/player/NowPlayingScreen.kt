@@ -37,6 +37,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +71,10 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
 ) {
     val current = state.current
+    // Feed the lyrics panel through a stable provider so the 500 ms position
+    // updates do not recompose the panel or its lines.
+    val lyricsPosition = rememberUpdatedState(state.positionMs)
+    val lyricsPositionProvider = remember { { lyricsPosition.value } }
     val shuffleState = stringResource(
         if (state.shuffleEnabled) R.string.player_state_on else R.string.player_state_off,
     )
@@ -144,7 +150,7 @@ fun NowPlayingScreen(
             if (showLyrics) {
                 LyricsPanel(
                     state = lyricsState,
-                    positionMs = state.positionMs,
+                    positionMs = lyricsPositionProvider,
                     onSeek = actions.onSeek,
                     onRetry = { current?.let(onRetryLyrics) },
                     modifier = Modifier.fillMaxSize(),

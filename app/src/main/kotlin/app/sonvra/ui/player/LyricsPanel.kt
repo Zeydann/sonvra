@@ -31,9 +31,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -64,7 +66,7 @@ private const val LOOK_AHEAD_MS = 200L
 @Composable
 fun LyricsPanel(
     state: LyricsUiState,
-    positionMs: Long,
+    positionMs: () -> Long,
     onSeek: (Long) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -136,7 +138,7 @@ private fun LoadingLyrics() {
 @Composable
 private fun SyncedLyrics(
     lines: List<LyricLine>,
-    positionMs: Long,
+    positionMs: () -> Long,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -144,7 +146,12 @@ private fun SyncedLyrics(
     var autoScroll by rememberSaveable { mutableStateOf(true) }
     val reducedMotion = rememberReducedMotion()
     val currentLineDescription = stringResource(R.string.lyrics_current_line)
-    val activeIndex = LyricsTimeline.activeIndex(lines, positionMs, LOOK_AHEAD_MS)
+    val position = rememberUpdatedState(positionMs)
+    // The panel holds no position parameter, so a playback tick only recomputes
+    // this value; readers recompose when the active line actually changes.
+    val activeIndex by remember(lines) {
+        derivedStateOf { LyricsTimeline.activeIndex(lines, position.value(), LOOK_AHEAD_MS) }
+    }
 
     // A new set of lines (new track) always resumes following the playback.
     LaunchedEffect(lines) { autoScroll = true }
@@ -335,7 +342,7 @@ private fun LyricsSyncedPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         LyricsPanel(
             state = LyricsUiState.Synced(previewLines),
-            positionMs = 61_000L,
+            positionMs = { 61_000L },
             onSeek = {},
             onRetry = {},
             modifier = Modifier.height(480.dp),
@@ -351,7 +358,7 @@ private fun LyricsPlainPreview() {
             state = LyricsUiState.Plain(
                 "A plain text lyric without timestamps.\n\nSecond stanza stays readable.",
             ),
-            positionMs = 0L,
+            positionMs = { 0L },
             onSeek = {},
             onRetry = {},
             modifier = Modifier.height(480.dp),
@@ -365,7 +372,7 @@ private fun LyricsEmptyPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         LyricsPanel(
             state = LyricsUiState.NotFound,
-            positionMs = 0L,
+            positionMs = { 0L },
             onSeek = {},
             onRetry = {},
             modifier = Modifier.height(480.dp),
@@ -379,7 +386,7 @@ private fun LyricsErrorPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         LyricsPanel(
             state = LyricsUiState.Error("timeout"),
-            positionMs = 0L,
+            positionMs = { 0L },
             onSeek = {},
             onRetry = {},
             modifier = Modifier.height(480.dp),
