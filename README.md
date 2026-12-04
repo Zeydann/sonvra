@@ -1,5 +1,7 @@
 # Sonvra
 
+![Sonvra](assets/branding/sonvra-wordmark.svg)
+
 Android music player. Local library, pluggable sources, lossless where the
 source actually provides it. No ads, no trackers, no analytics.
 
