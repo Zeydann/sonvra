@@ -29,8 +29,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            val viewModel: MainViewModel = hiltViewModel()
-            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val mainViewModel: MainViewModel = hiltViewModel()
+            val playbackViewModel: PlaybackViewModel = hiltViewModel()
+            val settings by mainViewModel.settings.collectAsStateWithLifecycle()
+            val playbackState by playbackViewModel.state.collectAsStateWithLifecycle()
+            val debugTracks by mainViewModel.debugTracks.collectAsStateWithLifecycle()
+
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -53,9 +57,12 @@ class MainActivity : ComponentActivity() {
 
                 SonvraApp(
                     settings = settings,
-                    onThemeModeChange = viewModel::setThemeMode,
-                    onDynamicColorChange = viewModel::setDynamicColor,
-                    onAmoledChange = viewModel::setAmoled,
+                    playbackState = playbackState,
+                    debugTracks = debugTracks,
+                    actions = playbackViewModel.actions,
+                    onThemeModeChange = mainViewModel::setThemeMode,
+                    onDynamicColorChange = mainViewModel::setDynamicColor,
+                    onAmoledChange = mainViewModel::setAmoled,
                 )
             }
         }

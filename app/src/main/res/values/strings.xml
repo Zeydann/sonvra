@@ -44,4 +44,28 @@
     <string name="settings_version">Version</string>
     <string name="settings_license">License</string>
     <string name="settings_license_value">GPL-3.0</string>
+
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_next">Next track</string>
+    <string name="player_previous">Previous track</string>
+    <string name="player_shuffle">Shuffle</string>
+    <string name="player_repeat">Repeat</string>
+    <string name="player_collapse">Collapse player</string>
+    <string name="player_state_on">On</string>
+    <string name="player_state_off">Off</string>
+    <string name="player_repeat_all">All</string>
+    <string name="player_repeat_one">One</string>
+    <string name="player_repeat_one_badge">1</string>
+
+    <string name="queue_title">Queue</string>
+    <string name="queue_now_playing">Now playing</string>
+    <string name="queue_remove">Remove from queue</string>
+    <string name="queue_reorder">Drag to reorder</string>
+    <string name="queue_move_up">Move up</string>
+    <string name="queue_move_down">Move down</string>
+
+    <string name="home_debug_title">Test tracks</string>
+    <string name="home_debug_body">Debug build only. Tones generated for Sonvra, no third-party recordings.</string>
+    <string name="home_debug_play_all">Play all</string>
 </resources>

@@ -19,3 +19,5 @@ rootProject.name = "Sonvra"
 include(":app")
 include(":core:data")
 include(":core:designsystem")
+include(":core:domain")
+include(":core:playback")

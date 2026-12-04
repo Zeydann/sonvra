@@ -44,4 +44,28 @@
     <string name="settings_version">Versi</string>
     <string name="settings_license">Lisensi</string>
     <string name="settings_license_value">GPL-3.0</string>
+
+    <string name="player_play">Putar</string>
+    <string name="player_pause">Jeda</string>
+    <string name="player_next">Lagu berikutnya</string>
+    <string name="player_previous">Lagu sebelumnya</string>
+    <string name="player_shuffle">Acak</string>
+    <string name="player_repeat">Ulangi</string>
+    <string name="player_collapse">Tutup pemutar</string>
+    <string name="player_state_on">Aktif</string>
+    <string name="player_state_off">Mati</string>
+    <string name="player_repeat_all">Semua</string>
+    <string name="player_repeat_one">Satu</string>
+    <string name="player_repeat_one_badge">1</string>
+
+    <string name="queue_title">Antrean</string>
+    <string name="queue_now_playing">Sedang diputar</string>
+    <string name="queue_remove">Hapus dari antrean</string>
+    <string name="queue_reorder">Seret untuk mengurutkan</string>
+    <string name="queue_move_up">Naikkan</string>
+    <string name="queue_move_down">Turunkan</string>
+
+    <string name="home_debug_title">Lagu uji</string>
+    <string name="home_debug_body">Hanya di build debug. Nada dibuat untuk Sonvra, tanpa rekaman pihak ketiga.</string>
+    <string name="home_debug_play_all">Putar semua</string>
 </resources>

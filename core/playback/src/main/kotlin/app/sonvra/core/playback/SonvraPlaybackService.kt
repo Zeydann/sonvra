@@ -1,0 +1,170 @@
+package app.sonvra.core.playback
+
+import android.app.PendingIntent
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@AndroidEntryPoint
+class SonvraPlaybackService : MediaSessionService() {
+
+    @Inject
+    lateinit var snapshotStore: PlaybackSnapshotStore
+
+    private lateinit var player: ExoPlayer
+    private var mediaSession: MediaSession? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val saveTick = object : Runnable {
+        override fun run() {
+            saveSnapshot()
+            handler.postDelayed(this, SAVE_INTERVAL_MS)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+
+        restoreSnapshot()
+
+        val sessionActivity = packageManager.getLaunchIntentForPackage(packageName)?.let { intent ->
+            PendingIntent.getActivity(
+                this,
+                0,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
+
+        mediaSession = MediaSession.Builder(this, player)
+            .apply { sessionActivity?.let(::setSessionActivity) }
+            .build()
+
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply {
+                setSmallIcon(R.drawable.ic_stat_playback)
+            },
+        )
+
+        player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                saveSnapshot()
+                handler.removeCallbacks(saveTick)
+                if (isPlaying) handler.postDelayed(saveTick, SAVE_INTERVAL_MS)
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                saveSnapshot()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                saveSnapshot()
+            }
+        })
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    override fun onTaskRemoved(rootIntent: android.content.Intent?) {
+        saveSnapshot()
+        if (!player.isPlaying) stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onDestroy() {
+        saveSnapshot()
+        handler.removeCallbacks(saveTick)
+        mediaSession?.run {
+            player.release()
+            release()
+        }
+        mediaSession = null
+        super.onDestroy()
+    }
+
+    private fun saveSnapshot() {
+        if (!::player.isInitialized) return
+        if (player.mediaItemCount == 0) {
+            snapshotStore.clear()
+            return
+        }
+
+        val entries = (0 until player.mediaItemCount).mapNotNull { index ->
+            val item = player.getMediaItemAt(index)
+            val uri = item.localConfiguration?.uri?.toString() ?: return@mapNotNull null
+            val metadata = item.mediaMetadata
+            SavedQueueEntry(
+                mediaId = item.mediaId,
+                uri = uri,
+                title = metadata.title?.toString().orEmpty(),
+                artist = metadata.artist?.toString().orEmpty(),
+                album = metadata.albumTitle?.toString(),
+                durationMs = metadata.extras?.getLong(EXTRA_DURATION_MS) ?: 0L,
+                artworkUri = metadata.artworkUri?.toString(),
+            )
+        }
+        if (entries.isEmpty()) return
+
+        snapshotStore.save(
+            SavedSession(
+                entries = entries,
+                index = player.currentMediaItemIndex.coerceIn(0, entries.lastIndex),
+                positionMs = player.currentPosition.coerceAtLeast(0L),
+                shuffle = player.shuffleModeEnabled,
+                repeatMode = player.repeatMode,
+            ),
+        )
+    }
+
+    private fun restoreSnapshot() {
+        val saved = snapshotStore.load() ?: return
+        val items = saved.entries.map { entry ->
+            MediaItem.Builder()
+                .setMediaId(entry.mediaId)
+                .setUri(entry.uri)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(entry.title)
+                        .setArtist(entry.artist)
+                        .setAlbumTitle(entry.album)
+                        .setArtworkUri(entry.artworkUri?.let(android.net.Uri::parse))
+                        .setExtras(android.os.Bundle().apply {
+                            putLong(EXTRA_DURATION_MS, entry.durationMs)
+                        })
+                        .build(),
+                )
+                .build()
+        }
+        player.setMediaItems(items, saved.index.coerceIn(0, items.lastIndex), saved.positionMs)
+        player.shuffleModeEnabled = saved.shuffle
+        player.repeatMode = saved.repeatMode
+        player.prepare()
+    }
+
+    private companion object {
+        const val SAVE_INTERVAL_MS = 5_000L
+        const val EXTRA_DURATION_MS = "sonvra.durationMs"
+    }
+}

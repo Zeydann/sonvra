@@ -5,22 +5,35 @@ import androidx.lifecycle.viewModelScope
 import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.settings.ThemeMode
+import app.sonvra.core.domain.MusicRepository
+import app.sonvra.core.domain.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
+    private val musicRepository: MusicRepository,
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = AppSettings(),
+    )
+
+    /** Only the debug build ships a music source, so this stays empty in release. */
+    val debugTracks: StateFlow<List<Track>> = flow {
+        emit(if (BuildConfig.DEBUG) musicRepository.search(query = "") else emptyList())
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
     )
 
     fun setThemeMode(mode: ThemeMode) {

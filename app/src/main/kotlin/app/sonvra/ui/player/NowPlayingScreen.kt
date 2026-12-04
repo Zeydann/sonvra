@@ -1,0 +1,336 @@
+package app.sonvra.ui.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.playback.PlaybackUiState
+import app.sonvra.core.playback.RepeatMode
+import app.sonvra.core.domain.Track
+
+@Composable
+fun NowPlayingScreen(
+    state: PlaybackUiState,
+    actions: PlaybackActions,
+    backProgress: Float,
+    onCollapse: () -> Unit,
+    onOpenQueue: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val current = state.current
+    val shuffleState = stringResource(
+        if (state.shuffleEnabled) R.string.player_state_on else R.string.player_state_off,
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .graphicsLayer {
+                val progress = backProgress.coerceIn(0f, 1f)
+                scaleX = 1f - 0.06f * progress
+                scaleY = 1f - 0.06f * progress
+            }
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onCollapse) {
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.player_collapse),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onOpenQueue) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.List,
+                    contentDescription = stringResource(R.string.queue_title),
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BoxWithConstraints {
+                val edge = minOf(maxWidth, maxHeight)
+                TrackArtwork(
+                    artworkUri = current?.artworkUri,
+                    modifier = Modifier.size(edge),
+                    cornerRadius = 24.dp,
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+        ) {
+            Text(
+                text = current?.title.orEmpty(),
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = current?.artist.orEmpty(),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        PlaybackSlider(
+            state = state,
+            onSeek = actions.onSeek,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconToggleButton(
+                checked = state.shuffleEnabled,
+                onCheckedChange = { actions.onToggleShuffle() },
+                modifier = Modifier.semantics {
+                    stateDescription = shuffleState
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Shuffle,
+                    contentDescription = stringResource(R.string.player_shuffle),
+                    tint = if (state.shuffleEnabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+
+            IconButton(onClick = actions.onPrevious) {
+                Icon(
+                    imageVector = Icons.Filled.SkipPrevious,
+                    contentDescription = stringResource(R.string.player_previous),
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+
+            FilledIconButton(
+                onClick = actions.onTogglePlayPause,
+                modifier = Modifier.size(64.dp),
+            ) {
+                Icon(
+                    imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(
+                        if (state.isPlaying) R.string.player_pause else R.string.player_play,
+                    ),
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+
+            IconButton(onClick = actions.onNext) {
+                Icon(
+                    imageVector = Icons.Filled.SkipNext,
+                    contentDescription = stringResource(R.string.player_next),
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+
+            RepeatButton(
+                repeatMode = state.repeatMode,
+                onClick = actions.onCycleRepeat,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RepeatButton(
+    repeatMode: RepeatMode,
+    onClick: () -> Unit,
+) {
+    val active = repeatMode != RepeatMode.OFF
+    val repeatState = stringResource(
+        when (repeatMode) {
+            RepeatMode.OFF -> R.string.player_state_off
+            RepeatMode.ALL -> R.string.player_repeat_all
+            RepeatMode.ONE -> R.string.player_repeat_one
+        },
+    )
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.semantics {
+            stateDescription = repeatState
+        },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Filled.Repeat,
+                contentDescription = stringResource(R.string.player_repeat),
+                tint = if (active) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(28.dp),
+            )
+            if (repeatMode == RepeatMode.ONE) {
+                Text(
+                    text = stringResource(R.string.player_repeat_one_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaybackSlider(
+    state: PlaybackUiState,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val duration = state.durationMs
+    val maxValue = if (duration > 0L) duration.toFloat() else 1f
+    val sliderState = rememberSliderState(
+        value = state.positionMs.coerceIn(0L, duration.coerceAtLeast(0L)).toFloat(),
+        trackRange = 0f..maxValue,
+    )
+
+    LaunchedEffect(state.positionMs, duration) {
+        if (!sliderState.isDragging) {
+            sliderState.value = state.positionMs.coerceIn(0L, duration.coerceAtLeast(0L)).toFloat()
+        }
+    }
+
+    val displayPosition = if (sliderState.isDragging) {
+        sliderState.value.toLong()
+    } else {
+        state.positionMs
+    }
+
+    Column(modifier = modifier) {
+        Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
+            onValueChangeFinished = { onSeek(sliderState.value.toLong()) },
+            enabled = duration > 0L,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = formatTime(displayPosition),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = formatTime(duration),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun formatTime(ms: Long): String {
+    val totalSeconds = (ms / 1000L).coerceAtLeast(0L)
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return "%d:%02d".format(minutes, seconds)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NowPlayingPreview() {
+    val track = Track(
+        id = "preview-1",
+        title = "Aurora Drift",
+        artist = "Sonvra Test Tones",
+        album = "Debug Sessions",
+        durationMs = 24_000L,
+    )
+    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
+        NowPlayingScreen(
+            state = PlaybackUiState(
+                connected = true,
+                isPlaying = true,
+                current = track,
+                queue = listOf(track),
+                durationMs = 24_000L,
+                positionMs = 8_000L,
+                repeatMode = RepeatMode.ALL,
+            ),
+            actions = PlaybackActions(),
+            backProgress = 0f,
+            onCollapse = {},
+            onOpenQueue = {},
+        )
+    }
+}
