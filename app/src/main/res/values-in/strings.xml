@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sonvra</string>
+
+    <string name="nav_home">Beranda</string>
+    <string name="nav_search">Cari</string>
+    <string name="nav_library">Pustaka</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <string name="home_empty_title">Belum ada apa-apa</string>
+    <string name="home_empty_body">Putar lagu dan lagu itu akan muncul di sini.</string>
+    <string name="action_open_settings">Buka pengaturan</string>
+
+    <string name="search_placeholder">Cari lagu, album, artis</string>
+    <string name="filter_songs">Lagu</string>
+    <string name="filter_albums">Album</string>
+    <string name="filter_artists">Artis</string>
+    <string name="filter_playlists">Playlist</string>
+    <string name="search_empty_title">Belum ada sumber musik</string>
+    <string name="search_empty_body">Tambahkan sumber di Pengaturan untuk mencari katalog Anda.</string>
+
+    <string name="library_liked">Disukai</string>
+    <string name="library_downloads">Unduhan</string>
+    <string name="library_albums">Album</string>
+    <string name="library_artists">Artis</string>
+    <string name="library_playlists">Playlist</string>
+    <string name="library_empty_title">Pustaka Anda kosong</string>
+    <string name="library_empty_body">Lagu yang disukai, unduhan, dan playlist akan muncul di sini.</string>
+
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_appearance">Tampilan</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_dark">Gelap</string>
+    <string name="settings_dynamic_color">Warna dinamis</string>
+    <string name="settings_dynamic_color_desc">Gunakan warna wallpaper di Android 12 dan lebih baru.</string>
+    <string name="settings_dynamic_color_unsupported">Memerlukan Android 12 atau lebih baru.</string>
+    <string name="settings_amoled">Hitam pekat</string>
+    <string name="settings_amoled_desc">Gunakan latar hitam pada tema gelap.</string>
+    <string name="settings_sources">Sumber musik</string>
+    <string name="settings_sources_none">Belum ada sumber</string>
+    <string name="settings_sources_none_desc">Pengaturan sumber hadir di milestone berikutnya.</string>
+    <string name="settings_about">Tentang</string>
+    <string name="settings_version">Versi</string>
+    <string name="settings_license">Lisensi</string>
+    <string name="settings_license_value">GPL-3.0</string>
+</resources>
