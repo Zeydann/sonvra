@@ -66,6 +66,7 @@ import app.sonvra.ui.library.PlaylistDetailUiState
 import app.sonvra.ui.library.PlaylistViewModel
 import app.sonvra.ui.library.SearchUiState
 import app.sonvra.ui.player.MiniPlayer
+import app.sonvra.ui.player.LyricsUiState
 import app.sonvra.ui.player.NowPlayingScreen
 import app.sonvra.ui.player.PlaybackActions
 import app.sonvra.ui.player.QueueSheet
@@ -88,6 +89,11 @@ fun SonvraApp(
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
+    onFetchLyricsOnlineChange: (Boolean) -> Unit,
+    onClearLyricsCache: () -> Unit,
+    lyricsState: LyricsUiState,
+    onRequestLyrics: (Track) -> Unit,
+    onRetryLyrics: (Track) -> Unit,
 ) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -164,10 +170,13 @@ fun SonvraApp(
                 NowPlayingScreen(
                     state = playbackState,
                     actions = actions,
+                    lyricsState = lyricsState,
                     backProgress = backProgress,
                     onCollapse = { expanded = false },
                     onOpenQueue = { queueVisible = true },
                     onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
+                    onRequestLyrics = onRequestLyrics,
+                    onRetryLyrics = onRetryLyrics,
                     modifier = Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(key = "player-surface"),
                         animatedVisibilityScope = this,
@@ -188,6 +197,8 @@ fun SonvraApp(
                     onThemeModeChange = onThemeModeChange,
                     onDynamicColorChange = onDynamicColorChange,
                     onAmoledChange = onAmoledChange,
+                    onFetchLyricsOnlineChange = onFetchLyricsOnlineChange,
+                    onClearLyricsCache = onClearLyricsCache,
                     onRequestPermission = requestAudioPermission,
                     onOpenAppSettings = openAppSettings,
                     onExpandPlayer = { expanded = true },
@@ -236,6 +247,8 @@ private fun MainScaffold(
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
+    onFetchLyricsOnlineChange: (Boolean) -> Unit,
+    onClearLyricsCache: () -> Unit,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onExpandPlayer: () -> Unit,
@@ -401,6 +414,8 @@ private fun MainScaffold(
                         onThemeModeChange = onThemeModeChange,
                         onDynamicColorChange = onDynamicColorChange,
                         onAmoledChange = onAmoledChange,
+                        onFetchLyricsOnlineChange = onFetchLyricsOnlineChange,
+                        onClearLyricsCache = onClearLyricsCache,
                     )
                 }
             }

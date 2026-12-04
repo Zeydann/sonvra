@@ -2,7 +2,10 @@ package app.sonvra.core.data.library
 
 import android.content.Context
 import androidx.room.Room
+import app.sonvra.core.data.library.LyricsCacheDao
+import app.sonvra.core.data.lyrics.DefaultLyricsRepository
 import app.sonvra.core.domain.LibraryRepository
+import app.sonvra.core.domain.LyricsRepository
 import app.sonvra.core.domain.MusicSource
 import app.sonvra.core.domain.PlayHistoryRepository
 import app.sonvra.core.domain.PlaylistRepository
@@ -23,7 +26,10 @@ object LibraryDatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): SonvraDatabase =
         Room.databaseBuilder(context, SonvraDatabase::class.java, "sonvra.db")
-            .addMigrations(SonvraMigrations.MIGRATION_1_2)
+            .addMigrations(
+                SonvraMigrations.MIGRATION_1_2,
+                SonvraMigrations.MIGRATION_2_3,
+            )
             .build()
 
     @Provides
@@ -34,6 +40,9 @@ object LibraryDatabaseModule {
 
     @Provides
     fun provideTrackPlayDao(database: SonvraDatabase): TrackPlayDao = database.trackPlayDao()
+
+    @Provides
+    fun provideLyricsCacheDao(database: SonvraDatabase): LyricsCacheDao = database.lyricsCacheDao()
 }
 
 @Module
@@ -53,6 +62,10 @@ abstract class LibraryModule {
     abstract fun bindPlayHistoryRepository(
         repository: DefaultPlayHistoryRepository,
     ): PlayHistoryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLyricsRepository(repository: DefaultLyricsRepository): LyricsRepository
 
     @Binds
     abstract fun bindLibraryScanner(scanner: MediaStoreScanner): LibraryScanner

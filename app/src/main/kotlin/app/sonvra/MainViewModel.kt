@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.settings.ThemeMode
+import app.sonvra.core.domain.LyricsRepository
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 class MainViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val musicRepository: MusicRepository,
+    private val lyricsRepository: LyricsRepository,
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings.stateIn(
@@ -47,6 +49,14 @@ class MainViewModel @Inject constructor(
 
     fun setAmoled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAmoled(enabled) }
+    }
+
+    fun setFetchLyricsOnline(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setFetchLyricsOnline(enabled) }
+    }
+
+    fun clearLyricsCache() {
+        viewModelScope.launch { lyricsRepository.clearCache() }
     }
 
     private companion object {

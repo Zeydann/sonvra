@@ -53,6 +53,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))
     implementation(project(":core:playback"))
+    implementation(project(":lyrics-lrclib"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

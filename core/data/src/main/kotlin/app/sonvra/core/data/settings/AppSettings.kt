@@ -10,4 +10,5 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val amoled: Boolean = false,
+    val fetchLyricsOnline: Boolean = true,
 )

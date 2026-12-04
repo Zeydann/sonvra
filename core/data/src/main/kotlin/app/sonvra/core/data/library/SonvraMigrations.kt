@@ -2,7 +2,6 @@ package app.sonvra.core.data.library
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-
 /**
  * v2 adds playlists, playlist entries and play history. The v1 library table is
  * untouched, so favorites and cached metadata survive without a rebuild.
@@ -59,6 +58,28 @@ object SonvraMigrations {
                     "`sourceTrackId` TEXT NOT NULL, " +
                     "`playCount` INTEGER NOT NULL, " +
                     "`lastPlayedAtMs` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+            )
+        }
+    }
+
+    /** v3 adds the lyrics cache. No existing table is rewritten. */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `lyrics_cache` (" +
+                    "`sourceId` TEXT NOT NULL, " +
+                    "`sourceTrackId` TEXT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`artist` TEXT NOT NULL, " +
+                    "`albumName` TEXT, " +
+                    "`durationMs` INTEGER NOT NULL, " +
+                    "`providerId` TEXT NOT NULL, " +
+                    "`instrumental` INTEGER NOT NULL, " +
+                    "`plainText` TEXT, " +
+                    "`syncedLinesJson` TEXT, " +
+                    "`fetchedAtMs` INTEGER NOT NULL, " +
+                    "`lastAccessedAtMs` INTEGER NOT NULL, " +
                     "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
             )
         }

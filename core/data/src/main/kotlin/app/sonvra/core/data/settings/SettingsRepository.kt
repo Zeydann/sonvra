@@ -34,6 +34,7 @@ class SettingsRepository @Inject constructor(
                     ?: ThemeMode.SYSTEM,
                 dynamicColor = preferences[Keys.dynamicColor] ?: true,
                 amoled = preferences[Keys.amoled] ?: false,
+                fetchLyricsOnline = preferences[Keys.fetchLyricsOnline] ?: true,
             )
         }
         .distinctUntilChanged()
@@ -48,6 +49,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setAmoled(enabled: Boolean) {
         dataStore.edit { it[Keys.amoled] = enabled }
+    }
+
+    suspend fun setFetchLyricsOnline(enabled: Boolean) {
+        dataStore.edit { it[Keys.fetchLyricsOnline] = enabled }
     }
 
     fun libraryView(surface: LibrarySurface): Flow<LibraryView> = dataStore.data
@@ -89,5 +94,6 @@ class SettingsRepository @Inject constructor(
         val themeMode = stringPreferencesKey("theme_mode")
         val dynamicColor = booleanPreferencesKey("dynamic_color")
         val amoled = booleanPreferencesKey("amoled")
+        val fetchLyricsOnline = booleanPreferencesKey("fetch_lyrics_online")
     }
 }

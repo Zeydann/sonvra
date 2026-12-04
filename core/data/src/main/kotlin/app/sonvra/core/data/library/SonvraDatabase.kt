@@ -9,12 +9,14 @@ import androidx.room.RoomDatabase
         PlaylistEntity::class,
         PlaylistTrackEntity::class,
         TrackPlayEntity::class,
+        LyricsCacheEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class SonvraDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun trackPlayDao(): TrackPlayDao
+    abstract fun lyricsCacheDao(): LyricsCacheDao
 }

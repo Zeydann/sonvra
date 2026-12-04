@@ -68,7 +68,10 @@ class SonvraMigrationTest {
         v1.close()
 
         val db = Room.databaseBuilder(context, SonvraDatabase::class.java, name)
-            .addMigrations(SonvraMigrations.MIGRATION_1_2)
+            .addMigrations(
+                SonvraMigrations.MIGRATION_1_2,
+                SonvraMigrations.MIGRATION_2_3,
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -113,6 +116,24 @@ class SonvraMigrationTest {
 
         assertEquals(1, db.playlistDao().entriesOnce(playlistId).size)
         assertEquals(3, db.trackPlayDao().stats("local", "content://media/1")?.playCount)
+
+        db.lyricsCacheDao().put(
+            LyricsCacheEntity(
+                sourceId = "local",
+                sourceTrackId = "content://media/1",
+                title = "Kept",
+                artist = "Artist",
+                albumName = "Album",
+                durationMs = 3_000L,
+                providerId = "lrclib",
+                instrumental = false,
+                plainText = "words",
+                syncedLinesJson = null,
+                fetchedAtMs = 30L,
+                lastAccessedAtMs = 30L,
+            ),
+        )
+        assertEquals("words", db.lyricsCacheDao().find("local", "content://media/1")?.plainText)
 
         db.close()
         context.deleteDatabase(name)

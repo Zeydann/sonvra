@@ -20,6 +20,7 @@ import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.ui.SonvraApp
 import app.sonvra.ui.library.LibraryViewModel
 import app.sonvra.ui.library.PlaylistViewModel
+import app.sonvra.ui.player.LyricsViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -35,9 +36,11 @@ class MainActivity : ComponentActivity() {
             val playbackViewModel: PlaybackViewModel = hiltViewModel()
             val libraryViewModel: LibraryViewModel = hiltViewModel()
             val playlistViewModel: PlaylistViewModel = hiltViewModel()
+            val lyricsViewModel: LyricsViewModel = hiltViewModel()
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
             val playbackState by playbackViewModel.state.collectAsStateWithLifecycle()
             val debugTracks by mainViewModel.debugTracks.collectAsStateWithLifecycle()
+            val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
 
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -69,6 +72,16 @@ class MainActivity : ComponentActivity() {
                     onThemeModeChange = mainViewModel::setThemeMode,
                     onDynamicColorChange = mainViewModel::setDynamicColor,
                     onAmoledChange = mainViewModel::setAmoled,
+                    onFetchLyricsOnlineChange = mainViewModel::setFetchLyricsOnline,
+                    onClearLyricsCache = {
+                        mainViewModel.clearLyricsCache()
+                        lyricsViewModel.reset()
+                    },
+                    lyricsState = lyricsState,
+                    onRequestLyrics = lyricsViewModel::load,
+                    onRetryLyrics = { track ->
+                        lyricsViewModel.load(track, forceRefresh = true)
+                    },
                 )
             }
         }

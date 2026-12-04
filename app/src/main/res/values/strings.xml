@@ -37,6 +37,27 @@
     <string name="settings_version">Version</string>
     <string name="settings_license">License</string>
     <string name="settings_license_value">GPL-3.0</string>
+    <string name="settings_lyrics">Lyrics</string>
+    <string name="settings_lyrics_online">Fetch lyrics online</string>
+    <string name="settings_lyrics_online_desc">Sends the song title, artist, album, and duration to LRCLIB. Cached lyrics work offline.</string>
+    <string name="settings_lyrics_clear">Clear lyrics cache</string>
+    <string name="settings_lyrics_clear_desc">Removes every lyric stored on this device.</string>
+    <string name="settings_lyrics_cache_cleared">Lyrics cache cleared</string>
+
+    <string name="lyrics_show">Show lyrics</string>
+    <string name="lyrics_hide">Hide lyrics</string>
+    <string name="lyrics_loading">Looking for lyrics…</string>
+    <string name="lyrics_current_line">Current line</string>
+    <string name="lyrics_back_to_current">Back to current line</string>
+    <string name="lyrics_instrumental_title">Instrumental</string>
+    <string name="lyrics_instrumental_body">This track has no vocals.</string>
+    <string name="lyrics_not_found_title">No lyrics found</string>
+    <string name="lyrics_not_found_body">LRCLIB has no lyrics for this track.</string>
+    <string name="lyrics_disabled_title">Online lyrics are off</string>
+    <string name="lyrics_disabled_body">Turn on “Fetch lyrics online” in Settings to look up lyrics. Cached lyrics still appear here.</string>
+    <string name="lyrics_error_title">Could not load lyrics</string>
+    <string name="lyrics_error_body">Check your connection and try again.</string>
+    <string name="lyrics_error_retry">Try again</string>
 
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>

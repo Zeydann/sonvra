@@ -9,10 +9,17 @@ Material 3 only, single activity, Kotlin and Compose.
 
 ## Status
 
-Milestone 4 of 9: Room is the single source of truth for favorites, listening
-history and playlists, with full playlist editing (create, rename, delete with
-undo, reorder, unavailable tracks) and saved sorting and filtering across the
-library.
+Milestone 5 of 9: Now Playing shows synchronized lyrics from LRCLIB with
+line highlighting, auto-scroll, and tap-to-seek, backed by a local cache.
+
+## Lyrics
+
+Lyrics come from [LRCLIB](https://lrclib.net), an open, community-maintained
+lyrics database. Sonvra sends only the song title, artist, album, and duration
+to look up a match; no account, device identifier, or listening history is sent.
+Lyrics are cached on the device so they still appear offline. Turn off
+"Fetch lyrics online" in Settings to disable all lyric network requests; cached
+lyrics remain available.
 
 ## Build
 

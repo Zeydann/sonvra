@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
@@ -34,6 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,22 +52,32 @@ import app.sonvra.R
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.core.playback.RepeatMode
+import app.sonvra.core.domain.LyricLine
 import app.sonvra.core.domain.Track
 
 @Composable
 fun NowPlayingScreen(
     state: PlaybackUiState,
     actions: PlaybackActions,
+    lyricsState: LyricsUiState,
     backProgress: Float,
     onCollapse: () -> Unit,
     onOpenQueue: () -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    onRequestLyrics: (Track) -> Unit,
+    onRetryLyrics: (Track) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val current = state.current
     val shuffleState = stringResource(
         if (state.shuffleEnabled) R.string.player_state_on else R.string.player_state_off,
     )
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(showLyrics, current?.sourceId, current?.id) {
+        val track = current
+        if (showLyrics && track != null) onRequestLyrics(track)
+    }
 
     Column(
         modifier = modifier
@@ -89,6 +104,19 @@ fun NowPlayingScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = { showLyrics = !showLyrics }) {
+                Icon(
+                    imageVector = Icons.Filled.Lyrics,
+                    contentDescription = stringResource(
+                        if (showLyrics) R.string.lyrics_hide else R.string.lyrics_show,
+                    ),
+                    tint = if (showLyrics) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
             IconButton(
                 onClick = { current?.let(onAddToPlaylist) },
                 enabled = current != null,
@@ -113,13 +141,23 @@ fun NowPlayingScreen(
                 .padding(horizontal = 24.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            BoxWithConstraints {
-                val edge = minOf(maxWidth, maxHeight)
-                TrackArtwork(
-                    artworkUri = current?.artworkUri,
-                    modifier = Modifier.size(edge),
-                    cornerRadius = 24.dp,
+            if (showLyrics) {
+                LyricsPanel(
+                    state = lyricsState,
+                    positionMs = state.positionMs,
+                    onSeek = actions.onSeek,
+                    onRetry = { current?.let(onRetryLyrics) },
+                    modifier = Modifier.fillMaxSize(),
                 )
+            } else {
+                BoxWithConstraints {
+                    val edge = minOf(maxWidth, maxHeight)
+                    TrackArtwork(
+                        artworkUri = current?.artworkUri,
+                        modifier = Modifier.size(edge),
+                        cornerRadius = 24.dp,
+                    )
+                }
             }
         }
 
@@ -131,6 +169,7 @@ fun NowPlayingScreen(
             Text(
                 text = current?.title.orEmpty(),
                 style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -339,10 +378,18 @@ private fun NowPlayingPreview() {
                 repeatMode = RepeatMode.ALL,
             ),
             actions = PlaybackActions(),
+            lyricsState = LyricsUiState.Synced(
+                listOf(
+                    LyricLine(0L, "Aurora on the dashboard"),
+                    LyricLine(8_000L, "Drifting past the city line"),
+                ),
+            ),
             backProgress = 0f,
             onCollapse = {},
             onOpenQueue = {},
             onAddToPlaylist = {},
+            onRequestLyrics = {},
+            onRetryLyrics = {},
         )
     }
 }
