@@ -8,7 +8,9 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import app.sonvra.core.domain.LOCAL_SOURCE_ID
 import app.sonvra.core.domain.MusicRepository
+import app.sonvra.core.domain.PlayHistoryRepository
 import app.sonvra.core.domain.Quality
 import app.sonvra.core.domain.Stream
 import app.sonvra.core.domain.Track
@@ -39,6 +41,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class PlaybackManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val musicRepository: MusicRepository,
+    private val playHistoryRepository: PlayHistoryRepository,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -52,6 +55,21 @@ class PlaybackManager @Inject constructor(
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             publish(player)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val item = mediaItem ?: return
+            // Queue edits (add, remove, restore) also fire a transition for the
+            // same item; those are not listens and must not inflate play counts.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
+            val sourceId = item.mediaMetadata.extras
+                ?.getString(EXTRA_SOURCE_ID)
+                ?.takeIf { it.isNotBlank() }
+                ?: LOCAL_SOURCE_ID
+            if (item.mediaId.isBlank()) return
+            scope.launch {
+                playHistoryRepository.recordPlay(sourceId, item.mediaId)
+            }
         }
     }
 
@@ -115,6 +133,29 @@ class PlaybackManager @Inject constructor(
         controller.setMediaItems(resolved.map { it.second }, target, 0L)
         controller.prepare()
         controller.play()
+    }
+
+    /**
+     * Appends resolved tracks to the current queue. With an empty queue this
+     * starts playback so "add to queue" never behaves like a dead button.
+     */
+    suspend fun addToQueue(
+        tracks: List<Track>,
+        quality: Quality = Quality.BEST,
+    ) {
+        if (tracks.isEmpty()) return
+        val resolved = tracks.mapNotNull { track ->
+            musicRepository.resolve(track, quality)?.let { stream -> track.toMediaItem(stream) }
+        }
+        if (resolved.isEmpty()) return
+        val controller = awaitController() ?: return
+        if (controller.mediaItemCount == 0) {
+            controller.setMediaItems(resolved, 0, 0L)
+            controller.prepare()
+            controller.play()
+        } else {
+            controller.addMediaItems(resolved)
+        }
     }
 
     fun togglePlayPause() {
@@ -202,7 +243,10 @@ class PlaybackManager @Inject constructor(
                     .setArtist(artist)
                     .setAlbumTitle(album)
                     .setArtworkUri(artworkUri?.let(android.net.Uri::parse))
-                    .setExtras(android.os.Bundle().apply { putLong(EXTRA_DURATION_MS, durationMs) })
+                    .setExtras(android.os.Bundle().apply {
+                        putLong(EXTRA_DURATION_MS, durationMs)
+                        putString(EXTRA_SOURCE_ID, sourceId)
+                    })
                     .build(),
             )
             .build()
@@ -216,6 +260,7 @@ class PlaybackManager @Inject constructor(
             album = metadata.albumTitle?.toString(),
             durationMs = metadata.extras?.getLong(EXTRA_DURATION_MS) ?: 0L,
             artworkUri = metadata.artworkUri?.toString(),
+            sourceId = metadata.extras?.getString(EXTRA_SOURCE_ID).orEmpty(),
         )
     }
 
@@ -231,5 +276,6 @@ class PlaybackManager @Inject constructor(
     private companion object {
         const val PROGRESS_INTERVAL_MS = 500L
         const val EXTRA_DURATION_MS = "sonvra.durationMs"
+        const val EXTRA_SOURCE_ID = "sonvra.sourceId"
     }
 }

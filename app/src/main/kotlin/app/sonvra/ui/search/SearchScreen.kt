@@ -66,6 +66,7 @@ fun SearchScreen(
     onToggleFavorite: (Track) -> Unit,
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (Artist) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var tab by rememberSaveable { mutableStateOf(SearchTab.SONGS) }
@@ -153,6 +154,7 @@ fun SearchScreen(
                     tracks = state.songs,
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
+                    onAddToPlaylist = onAddToPlaylist,
                 )
 
                 SearchTab.ALBUMS -> SearchAlbumGrid(
@@ -180,6 +182,7 @@ private fun SearchSongList(
     tracks: List<Track>,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
 ) {
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -200,6 +203,7 @@ private fun SearchSongList(
                 track = track,
                 onClick = { onPlayTracks(tracks, index) },
                 onToggleFavorite = { onToggleFavorite(track) },
+                onAddToPlaylist = onAddToPlaylist,
             )
         }
     }
@@ -300,6 +304,7 @@ private fun SearchScreenPreview() {
             onToggleFavorite = {},
             onOpenAlbum = {},
             onOpenArtist = {},
+            onAddToPlaylist = {},
         )
     }
 }

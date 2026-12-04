@@ -19,6 +19,12 @@ internal fun LibraryTrackEntity.toDomain(): Track = Track(
     dateAddedSeconds = dateAddedSeconds,
 )
 
+internal fun LibraryTrackWithStats.toDomain(): Track =
+    track.toDomain().copy(
+        playCount = playCount,
+        lastPlayedAtMs = lastPlayedAtMs,
+    )
+
 internal fun AlbumRow.toDomain(): Album = Album(
     id = id.toString(),
     title = album,

@@ -19,6 +19,7 @@ import app.sonvra.core.data.settings.ThemeMode
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.ui.SonvraApp
 import app.sonvra.ui.library.LibraryViewModel
+import app.sonvra.ui.library.PlaylistViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
             val mainViewModel: MainViewModel = hiltViewModel()
             val playbackViewModel: PlaybackViewModel = hiltViewModel()
             val libraryViewModel: LibraryViewModel = hiltViewModel()
+            val playlistViewModel: PlaylistViewModel = hiltViewModel()
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
             val playbackState by playbackViewModel.state.collectAsStateWithLifecycle()
             val debugTracks by mainViewModel.debugTracks.collectAsStateWithLifecycle()
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
                     debugTracks = debugTracks,
                     actions = playbackViewModel.actions,
                     libraryViewModel = libraryViewModel,
+                    playlistViewModel = playlistViewModel,
                     onThemeModeChange = mainViewModel::setThemeMode,
                     onDynamicColorChange = mainViewModel::setDynamicColor,
                     onAmoledChange = mainViewModel::setAmoled,

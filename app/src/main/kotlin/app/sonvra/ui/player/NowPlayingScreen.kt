@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
@@ -55,6 +56,7 @@ fun NowPlayingScreen(
     backProgress: Float,
     onCollapse: () -> Unit,
     onOpenQueue: () -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val current = state.current
@@ -87,6 +89,15 @@ fun NowPlayingScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
+            IconButton(
+                onClick = { current?.let(onAddToPlaylist) },
+                enabled = current != null,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlaylistAdd,
+                    contentDescription = stringResource(R.string.playlist_add_to),
+                )
+            }
             IconButton(onClick = onOpenQueue) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.List,
@@ -331,6 +342,7 @@ private fun NowPlayingPreview() {
             backProgress = 0f,
             onCollapse = {},
             onOpenQueue = {},
+            onAddToPlaylist = {},
         )
     }
 }

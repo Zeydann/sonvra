@@ -16,6 +16,8 @@ data class Track(
     val sourceId: String = "",
     val isFavorite: Boolean = false,
     val dateAddedSeconds: Long = 0L,
+    val playCount: Int = 0,
+    val lastPlayedAtMs: Long = 0L,
 )
 
 /** A resolved stream. [lossless] reports what the source actually returns. */

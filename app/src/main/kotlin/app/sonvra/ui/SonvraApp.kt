@@ -50,14 +50,20 @@ import androidx.navigation.toRoute
 import app.sonvra.R
 import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.ThemeMode
+import app.sonvra.core.domain.DeletedPlaylist
+import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.ui.home.HomeScreen
+import app.sonvra.ui.library.AddToPlaylistSheet
 import app.sonvra.ui.library.AlbumDetailScreen
 import app.sonvra.ui.library.ArtistDetailScreen
 import app.sonvra.ui.library.LibraryScreen
 import app.sonvra.ui.library.LibraryUiState
 import app.sonvra.ui.library.LibraryViewModel
+import app.sonvra.ui.library.PlaylistDetailScreen
+import app.sonvra.ui.library.PlaylistDetailUiState
+import app.sonvra.ui.library.PlaylistViewModel
 import app.sonvra.ui.library.SearchUiState
 import app.sonvra.ui.player.MiniPlayer
 import app.sonvra.ui.player.NowPlayingScreen
@@ -78,6 +84,7 @@ fun SonvraApp(
     debugTracks: List<Track>,
     actions: PlaybackActions,
     libraryViewModel: LibraryViewModel,
+    playlistViewModel: PlaylistViewModel,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
@@ -85,11 +92,14 @@ fun SonvraApp(
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     var queueVisible by rememberSaveable { mutableStateOf(false) }
+    var addToPlaylistTracks by remember { mutableStateOf<List<Track>?>(null) }
     var backProgress by remember { mutableFloatStateOf(0f) }
     var notificationAsked by rememberSaveable { mutableStateOf(false) }
 
     val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
     val searchState by libraryViewModel.searchState.collectAsStateWithLifecycle()
+    val playlists by playlistViewModel.playlists.collectAsStateWithLifecycle()
+    val recentlyDeleted by playlistViewModel.recentlyDeleted.collectAsStateWithLifecycle()
 
     val notificationPermission = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -157,6 +167,7 @@ fun SonvraApp(
                     backProgress = backProgress,
                     onCollapse = { expanded = false },
                     onOpenQueue = { queueVisible = true },
+                    onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
                     modifier = Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(key = "player-surface"),
                         animatedVisibilityScope = this,
@@ -169,14 +180,18 @@ fun SonvraApp(
                     debugTracks = debugTracks,
                     actions = actions,
                     libraryViewModel = libraryViewModel,
+                    playlistViewModel = playlistViewModel,
                     libraryState = libraryState,
                     searchState = searchState,
+                    playlists = playlists,
+                    recentlyDeleted = recentlyDeleted,
                     onThemeModeChange = onThemeModeChange,
                     onDynamicColorChange = onDynamicColorChange,
                     onAmoledChange = onAmoledChange,
                     onRequestPermission = requestAudioPermission,
                     onOpenAppSettings = openAppSettings,
                     onExpandPlayer = { expanded = true },
+                    onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
                     modifier = Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(key = "player-surface"),
                         animatedVisibilityScope = this,
@@ -193,6 +208,16 @@ fun SonvraApp(
             onDismiss = { queueVisible = false },
         )
     }
+
+    addToPlaylistTracks?.let { tracks ->
+        AddToPlaylistSheet(
+            tracks = tracks,
+            playlists = playlists,
+            onDismiss = { addToPlaylistTracks = null },
+            onAdd = playlistViewModel::addTracks,
+            onCreate = playlistViewModel::createAndAdd,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
@@ -203,14 +228,18 @@ private fun MainScaffold(
     debugTracks: List<Track>,
     actions: PlaybackActions,
     libraryViewModel: LibraryViewModel,
+    playlistViewModel: PlaylistViewModel,
     libraryState: LibraryUiState,
     searchState: SearchUiState,
+    playlists: List<Playlist>,
+    recentlyDeleted: DeletedPlaylist?,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onExpandPlayer: () -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
     modifier: Modifier,
 ) {
     val navController = rememberNavController()
@@ -258,6 +287,7 @@ private fun MainScaffold(
                         onRefresh = libraryViewModel::refresh,
                         onPlayTracks = actions.onPlayTracks,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylist = onAddToPlaylist,
                     )
                 }
                 composable<SearchRoute> {
@@ -275,22 +305,41 @@ private fun MainScaffold(
                         onOpenArtist = { artist ->
                             navController.navigate(ArtistDetailRoute(artist.name))
                         },
+                        onAddToPlaylist = onAddToPlaylist,
                     )
                 }
                 composable<LibraryRoute> {
                     LibraryScreen(
                         state = libraryState,
+                        playlists = playlists,
+                        recentlyDeleted = recentlyDeleted,
                         onRequestPermission = onRequestPermission,
                         onOpenAppSettings = onOpenAppSettings,
                         onRefresh = libraryViewModel::refresh,
                         onPlayTracks = actions.onPlayTracks,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylist = onAddToPlaylist,
                         onOpenAlbum = { album ->
                             navController.navigate(AlbumDetailRoute(album.id))
                         },
                         onOpenArtist = { artist ->
                             navController.navigate(ArtistDetailRoute(artist.name))
                         },
+                        onSortFieldChange = libraryViewModel::setSortField,
+                        onToggleSortDirection = libraryViewModel::toggleSortDirection,
+                        onFilterChange = libraryViewModel::setFilter,
+                        onOpenPlaylist = { playlist ->
+                            navController.navigate(PlaylistDetailRoute(playlist.id))
+                        },
+                        onCreatePlaylist = playlistViewModel::create,
+                        onRenamePlaylist = { playlist, name ->
+                            playlistViewModel.rename(playlist.id, name)
+                        },
+                        onDeletePlaylist = { playlist ->
+                            playlistViewModel.delete(playlist.id)
+                        },
+                        onUndoDeletePlaylist = playlistViewModel::undoDelete,
+                        onDismissUndoDelete = playlistViewModel::dismissUndo,
                     )
                 }
                 composable<AlbumDetailRoute> { entry ->
@@ -305,6 +354,7 @@ private fun MainScaffold(
                         onBack = { navController.popBackStack() },
                         onPlayTracks = actions.onPlayTracks,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylist = onAddToPlaylist,
                     )
                 }
                 composable<ArtistDetailRoute> { entry ->
@@ -319,6 +369,30 @@ private fun MainScaffold(
                         onBack = { navController.popBackStack() },
                         onPlayTracks = actions.onPlayTracks,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylist = onAddToPlaylist,
+                    )
+                }
+                composable<PlaylistDetailRoute> { entry ->
+                    val route = entry.toRoute<PlaylistDetailRoute>()
+                    val detail by remember(route.playlistId) {
+                        playlistViewModel.detail(route.playlistId)
+                    }.collectAsStateWithLifecycle(initialValue = PlaylistDetailUiState())
+                    PlaylistDetailScreen(
+                        state = detail,
+                        onBack = { navController.popBackStack() },
+                        onRename = { name -> playlistViewModel.rename(route.playlistId, name) },
+                        onDelete = {
+                            playlistViewModel.delete(route.playlistId)
+                            navController.popBackStack()
+                        },
+                        onPlayTracks = actions.onPlayTracks,
+                        onShuffle = { shuffled -> actions.onPlayTracks(shuffled, 0) },
+                        onAddToQueue = actions.onAddToQueue,
+                        onRemoveEntry = playlistViewModel::removeEntry,
+                        onMoveEntry = { from, to ->
+                            playlistViewModel.moveEntry(route.playlistId, from, to)
+                        },
+                        onAddEntryToQueue = { track -> actions.onAddToQueue(listOf(track)) },
                     )
                 }
                 composable<SettingsRoute> {

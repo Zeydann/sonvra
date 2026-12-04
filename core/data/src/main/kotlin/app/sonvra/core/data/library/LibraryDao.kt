@@ -2,9 +2,17 @@ package app.sonvra.core.data.library
 
 import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+
+/** One library row plus its real play aggregate. */
+data class LibraryTrackWithStats(
+    @Embedded val track: LibraryTrackEntity,
+    @ColumnInfo(name = "playCount") val playCount: Int,
+    @ColumnInfo(name = "lastPlayedAtMs") val lastPlayedAtMs: Long,
+)
 
 /** Aggregated album row. [id] is the MediaStore album id as a string. */
 data class AlbumRow(
@@ -27,6 +35,23 @@ interface LibraryDao {
 
     @Query("SELECT * FROM library_tracks ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE")
     fun observeTracks(): Flow<List<LibraryTrackEntity>>
+
+    @Query(
+        "SELECT t.*, COALESCE(s.playCount, 0) AS playCount, " +
+            "COALESCE(s.lastPlayedAtMs, 0) AS lastPlayedAtMs " +
+            "FROM library_tracks t LEFT JOIN track_play_stats s " +
+            "ON s.sourceId = 'local' AND s.sourceTrackId = t.id " +
+            "ORDER BY t.title COLLATE NOCASE, t.artist COLLATE NOCASE",
+    )
+    fun observeTracksWithStats(): Flow<List<LibraryTrackWithStats>>
+
+    @Query(
+        "SELECT t.*, COALESCE(s.playCount, 0) AS playCount, " +
+            "COALESCE(s.lastPlayedAtMs, 0) AS lastPlayedAtMs " +
+            "FROM library_tracks t LEFT JOIN track_play_stats s " +
+            "ON s.sourceId = 'local' AND s.sourceTrackId = t.id",
+    )
+    suspend fun allTracksWithStats(): List<LibraryTrackWithStats>
 
     @Query("SELECT * FROM library_tracks WHERE isFavorite = 1 ORDER BY title COLLATE NOCASE")
     fun observeFavorites(): Flow<List<LibraryTrackEntity>>

@@ -34,6 +34,9 @@ data class LibraryScanResult(
  */
 interface LibraryRepository {
     fun tracks(): kotlinx.coroutines.flow.Flow<List<Track>>
+    fun librarySongs(view: LibraryView): kotlinx.coroutines.flow.Flow<List<Track>>
+    fun libraryAlbums(view: LibraryView): kotlinx.coroutines.flow.Flow<List<Album>>
+    fun libraryArtists(view: LibraryView): kotlinx.coroutines.flow.Flow<List<Artist>>
     fun favoriteTracks(): kotlinx.coroutines.flow.Flow<List<Track>>
     fun downloadedTracks(): kotlinx.coroutines.flow.Flow<List<Track>>
     fun recentTracks(limit: Int): kotlinx.coroutines.flow.Flow<List<Track>>

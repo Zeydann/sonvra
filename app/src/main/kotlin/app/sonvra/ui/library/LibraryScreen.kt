@@ -37,6 +37,11 @@ import app.sonvra.R
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
+import app.sonvra.core.domain.DeletedPlaylist
+import app.sonvra.core.domain.LibraryFilter
+import app.sonvra.core.domain.LibrarySortField
+import app.sonvra.core.domain.LibrarySurface
+import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.Track
 
 private enum class LibraryTab(@param:StringRes val labelRes: Int) {
@@ -52,13 +57,25 @@ private enum class LibraryTab(@param:StringRes val labelRes: Int) {
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
+    playlists: List<Playlist>,
+    recentlyDeleted: DeletedPlaylist?,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onRefresh: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (Artist) -> Unit,
+    onSortFieldChange: (LibrarySurface, LibrarySortField) -> Unit,
+    onToggleSortDirection: (LibrarySurface) -> Unit,
+    onFilterChange: (LibrarySurface, LibraryFilter) -> Unit,
+    onOpenPlaylist: (Playlist) -> Unit,
+    onCreatePlaylist: (String) -> Unit,
+    onRenamePlaylist: (Playlist, String) -> Unit,
+    onDeletePlaylist: (Playlist) -> Unit,
+    onUndoDeletePlaylist: () -> Unit,
+    onDismissUndoDelete: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.SONGS) }
 
@@ -122,23 +139,55 @@ fun LibraryScreen(
             }
         }
 
+        when (tab) {
+            LibraryTab.SONGS -> LibraryViewBar(
+                surface = LibrarySurface.SONGS,
+                view = state.views.songs,
+                filterArtists = state.filterArtists,
+                filterAlbums = state.filterAlbums,
+                onSortFieldChange = { onSortFieldChange(LibrarySurface.SONGS, it) },
+                onToggleDirection = { onToggleSortDirection(LibrarySurface.SONGS) },
+                onFilterChange = { onFilterChange(LibrarySurface.SONGS, it) },
+            )
+            LibraryTab.ALBUMS -> LibraryViewBar(
+                surface = LibrarySurface.ALBUMS,
+                view = state.views.albums,
+                filterArtists = state.filterArtists,
+                filterAlbums = state.filterAlbums,
+                onSortFieldChange = { onSortFieldChange(LibrarySurface.ALBUMS, it) },
+                onToggleDirection = { onToggleSortDirection(LibrarySurface.ALBUMS) },
+                onFilterChange = { onFilterChange(LibrarySurface.ALBUMS, it) },
+            )
+            LibraryTab.ARTISTS -> LibraryViewBar(
+                surface = LibrarySurface.ARTISTS,
+                view = state.views.artists,
+                filterArtists = state.filterArtists,
+                filterAlbums = state.filterAlbums,
+                onSortFieldChange = { onSortFieldChange(LibrarySurface.ARTISTS, it) },
+                onToggleDirection = { onToggleSortDirection(LibrarySurface.ARTISTS) },
+                onFilterChange = { onFilterChange(LibrarySurface.ARTISTS, it) },
+            )
+            else -> Unit
+        }
+
         Box(modifier = Modifier.weight(1f)) {
             when (tab) {
                 LibraryTab.SONGS -> SongList(
-                    tracks = state.songs,
+                    tracks = state.librarySongs,
                     emptyTitle = R.string.library_songs_empty_title,
                     emptyBody = R.string.library_songs_empty_body,
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
+                    onAddToPlaylist = onAddToPlaylist,
                 )
 
                 LibraryTab.ALBUMS -> AlbumGrid(
-                    albums = state.albums,
+                    albums = state.libraryAlbums,
                     onOpenAlbum = onOpenAlbum,
                 )
 
                 LibraryTab.ARTISTS -> ArtistList(
-                    artists = state.artists,
+                    artists = state.libraryArtists,
                     onOpenArtist = onOpenArtist,
                 )
 
@@ -148,6 +197,7 @@ fun LibraryScreen(
                     emptyBody = R.string.library_liked_empty_body,
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
+                    onAddToPlaylist = onAddToPlaylist,
                 )
 
                 LibraryTab.DOWNLOADS -> SongList(
@@ -156,12 +206,18 @@ fun LibraryScreen(
                     emptyBody = R.string.library_downloads_empty_body,
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
+                    onAddToPlaylist = onAddToPlaylist,
                 )
 
-                LibraryTab.PLAYLISTS -> LibraryMessage(
-                    title = stringResource(R.string.library_playlists_empty_title),
-                    body = stringResource(R.string.library_playlists_empty_body),
-                    modifier = Modifier.align(Alignment.Center),
+                LibraryTab.PLAYLISTS -> PlaylistsTabContent(
+                    playlists = playlists,
+                    recentlyDeleted = recentlyDeleted,
+                    onOpenPlaylist = onOpenPlaylist,
+                    onCreate = onCreatePlaylist,
+                    onRename = onRenamePlaylist,
+                    onDelete = onDeletePlaylist,
+                    onUndoDelete = onUndoDeletePlaylist,
+                    onDismissUndo = onDismissUndoDelete,
                 )
             }
         }
@@ -175,6 +231,7 @@ private fun SongList(
     @StringRes emptyBody: Int,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    onAddToPlaylist: ((Track) -> Unit)? = null,
 ) {
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -194,6 +251,7 @@ private fun SongList(
                 track = track,
                 onClick = { onPlayTracks(tracks, index) },
                 onToggleFavorite = { onToggleFavorite(track) },
+                onAddToPlaylist = onAddToPlaylist,
             )
         }
     }
@@ -296,13 +354,25 @@ private fun LibraryScreenPreview() {
                     Artist(id = "Sonvra Test Tones", name = "Sonvra Test Tones", trackCount = 2),
                 ),
             ),
+            playlists = emptyList(),
+            recentlyDeleted = null,
             onRequestPermission = {},
             onOpenAppSettings = {},
             onRefresh = {},
             onPlayTracks = { _, _ -> },
             onToggleFavorite = {},
+            onAddToPlaylist = {},
             onOpenAlbum = {},
             onOpenArtist = {},
+            onSortFieldChange = { _, _ -> },
+            onToggleSortDirection = {},
+            onFilterChange = { _, _ -> },
+            onOpenPlaylist = {},
+            onCreatePlaylist = {},
+            onRenamePlaylist = { _, _ -> },
+            onDeletePlaylist = {},
+            onUndoDeletePlaylist = {},
+            onDismissUndoDelete = {},
         )
     }
 }
@@ -313,13 +383,25 @@ private fun LibraryPermissionPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         LibraryScreen(
             state = LibraryUiState(permissionGranted = false),
+            playlists = emptyList(),
+            recentlyDeleted = null,
             onRequestPermission = {},
             onOpenAppSettings = {},
             onRefresh = {},
             onPlayTracks = { _, _ -> },
             onToggleFavorite = {},
+            onAddToPlaylist = {},
             onOpenAlbum = {},
             onOpenArtist = {},
+            onSortFieldChange = { _, _ -> },
+            onToggleSortDirection = {},
+            onFilterChange = { _, _ -> },
+            onOpenPlaylist = {},
+            onCreatePlaylist = {},
+            onRenamePlaylist = { _, _ -> },
+            onDeletePlaylist = {},
+            onUndoDeletePlaylist = {},
+            onDismissUndoDelete = {},
         )
     }
 }

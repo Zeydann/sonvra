@@ -28,6 +28,9 @@ class PlaybackViewModel @Inject constructor(
         onMoveQueueItem = playbackManager::moveQueueItem,
         onRemoveQueueItem = playbackManager::removeQueueItem,
         onQueueItemClick = playbackManager::seekToQueueItem,
+        onAddToQueue = { tracks ->
+            viewModelScope.launch { playbackManager.addToQueue(tracks) }
+        },
         onPlayTracks = { tracks, index ->
             viewModelScope.launch { playbackManager.play(tracks, index) }
         },

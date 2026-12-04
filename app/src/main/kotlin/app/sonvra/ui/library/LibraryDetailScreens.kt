@@ -47,6 +47,7 @@ fun AlbumDetailScreen(
     onBack: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
 ) {
     val title = album?.let { albumTitle(it) }
         ?: tracks.firstOrNull()?.album?.takeIf { it.isNotBlank() }
@@ -96,6 +97,7 @@ fun AlbumDetailScreen(
                     track = track,
                     onClick = { onPlayTracks(tracks, index) },
                     onToggleFavorite = { onToggleFavorite(track) },
+                    onAddToPlaylist = onAddToPlaylist,
                 )
             }
         }
@@ -166,6 +168,7 @@ fun ArtistDetailScreen(
     onBack: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
 ) {
     val name = artist?.name?.takeIf { it.isNotBlank() }
         ?: tracks.firstOrNull()?.artist?.takeIf { it.isNotBlank() }
@@ -211,6 +214,7 @@ fun ArtistDetailScreen(
                     track = track,
                     onClick = { onPlayTracks(tracks, index) },
                     onToggleFavorite = { onToggleFavorite(track) },
+                    onAddToPlaylist = onAddToPlaylist,
                 )
             }
         }
@@ -298,6 +302,7 @@ private fun AlbumDetailPreview() {
             onBack = {},
             onPlayTracks = { _, _ -> },
             onToggleFavorite = {},
+            onAddToPlaylist = {},
         )
     }
 }
@@ -316,6 +321,7 @@ private fun ArtistDetailPreview() {
             onBack = {},
             onPlayTracks = { _, _ -> },
             onToggleFavorite = {},
+            onAddToPlaylist = {},
         )
     }
 }

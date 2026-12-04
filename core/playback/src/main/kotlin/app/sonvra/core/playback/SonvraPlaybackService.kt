@@ -123,6 +123,7 @@ class SonvraPlaybackService : MediaSessionService() {
                 album = metadata.albumTitle?.toString(),
                 durationMs = metadata.extras?.getLong(EXTRA_DURATION_MS) ?: 0L,
                 artworkUri = metadata.artworkUri?.toString(),
+                sourceId = metadata.extras?.getString(EXTRA_SOURCE_ID).orEmpty(),
             )
         }
         if (entries.isEmpty()) return
@@ -152,6 +153,7 @@ class SonvraPlaybackService : MediaSessionService() {
                         .setArtworkUri(entry.artworkUri?.let(android.net.Uri::parse))
                         .setExtras(android.os.Bundle().apply {
                             putLong(EXTRA_DURATION_MS, entry.durationMs)
+                            putString(EXTRA_SOURCE_ID, entry.sourceId)
                         })
                         .build(),
                 )
@@ -166,5 +168,6 @@ class SonvraPlaybackService : MediaSessionService() {
     private companion object {
         const val SAVE_INTERVAL_MS = 5_000L
         const val EXTRA_DURATION_MS = "sonvra.durationMs"
+        const val EXTRA_SOURCE_ID = "sonvra.sourceId"
     }
 }

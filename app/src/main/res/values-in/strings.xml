@@ -86,12 +86,63 @@
     <string name="library_artists_empty_body">Artis muncul setelah ada file audio dengan tag artis di perangkat ini.</string>
     <string name="library_downloads_empty_title">Belum ada yang tersimpan</string>
     <string name="library_downloads_empty_body">File audio di perangkat ini muncul di sini, terbaru lebih dulu.</string>
-    <string name="library_playlists_empty_title">Playlist segera hadir</string>
-    <string name="library_playlists_empty_body">Dukungan playlist hadir di milestone berikutnya.</string>
+    <string name="library_playlists_empty_title">Belum ada playlist</string>
+    <string name="library_playlists_empty_body">Buat playlist untuk mengumpulkan lagu dari sumber apa pun.</string>
     <string name="library_favorite_add">Tambahkan ke lagu disukai</string>
     <string name="library_favorite_remove">Hapus dari lagu disukai</string>
     <string name="library_scan_error">Tidak dapat membaca musik Anda. Coba lagi.</string>
     <string name="library_summary">%1$s · %2$s</string>
+
+    <string name="track_more_actions">Tindakan lain</string>
+
+    <string name="sort_title">Judul</string>
+    <string name="sort_artist">Artis</string>
+    <string name="sort_album">Album</string>
+    <string name="sort_date_added">Tanggal ditambahkan</string>
+    <string name="sort_most_played">Paling sering diputar</string>
+    <string name="sort_duration">Durasi</string>
+    <string name="sort_ascending">Menaik</string>
+    <string name="sort_descending">Menurun</string>
+    <string name="sort_title_sheet">Urutkan berdasarkan</string>
+    <string name="filter_title_sheet">Filter</string>
+    <string name="filter_all">Semua</string>
+    <string name="filter_liked">Disukai</string>
+    <string name="filter_downloaded">Diunduh</string>
+    <string name="filter_clear">Hapus filter</string>
+    <string name="filter_by_artist">Berdasarkan artis</string>
+    <string name="filter_by_album">Berdasarkan album</string>
+    <string name="filter_artist_value">Artis: %1$s</string>
+    <string name="filter_album_value">Album: %1$s</string>
+
+    <string name="playlists_new">Playlist baru</string>
+    <string name="playlist_create_title">Playlist baru</string>
+    <string name="playlist_rename_title">Ubah nama playlist</string>
+    <string name="playlist_name_label">Nama playlist</string>
+    <string name="playlist_create_action">Buat</string>
+    <string name="playlist_save_action">Simpan</string>
+    <string name="playlist_cancel_action">Batal</string>
+    <string name="playlist_rename">Ubah nama</string>
+    <string name="playlist_delete">Hapus playlist</string>
+    <string name="playlist_deleted_named">%1$s dihapus</string>
+    <string name="action_undo">Urungkan</string>
+    <string name="playlist_count_duration">%1$s · %2$s</string>
+    <string name="playlist_duration_minutes">%1$d mnt</string>
+    <string name="playlist_duration_hours">%1$d jam %2$d mnt</string>
+    <string name="playlist_unavailable_label">%1$s · Tidak tersedia</string>
+    <string name="playlist_remove_track">Hapus dari playlist</string>
+    <string name="playlist_play_all">Putar semua</string>
+    <string name="playlist_shuffle">Putar acak</string>
+    <string name="playlist_add_to_queue">Tambahkan ke antrean</string>
+    <string name="playlist_empty_tracks_title">Playlist ini kosong</string>
+    <string name="playlist_empty_tracks_body">Gunakan menu lagu untuk menambahkan lagu.</string>
+    <string name="playlist_add_to">Tambahkan ke playlist</string>
+    <string name="playlist_added_to">Ditambahkan ke %1$s</string>
+    <string name="playlist_already_in">Sudah ada di %1$s</string>
+    <string name="playlist_choose_title">Tambahkan ke playlist</string>
+    <string name="playlist_new_option">Playlist baru</string>
+    <string name="playlist_move_up">Naikkan</string>
+    <string name="playlist_move_down">Turunkan</string>
+    <string name="playlist_reorder">Seret untuk mengurutkan</string>
 
     <string name="search_prompt_title">Cari di pustaka Anda</string>
     <string name="search_prompt_body">Ketik nama lagu, album, atau artis.</string>
@@ -103,5 +154,8 @@
     </plurals>
     <plurals name="library_album_count">
         <item quantity="other">%d album</item>
+    </plurals>
+    <plurals name="playlist_count">
+        <item quantity="other">%d playlist</item>
     </plurals>
 </resources>

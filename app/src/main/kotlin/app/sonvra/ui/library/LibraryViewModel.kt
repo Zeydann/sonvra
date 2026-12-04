@@ -7,9 +7,14 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
+import app.sonvra.core.domain.LibraryFilter
 import app.sonvra.core.domain.LibraryRepository
+import app.sonvra.core.domain.LibrarySortField
+import app.sonvra.core.domain.LibrarySurface
+import app.sonvra.core.domain.LibraryView
 import app.sonvra.core.domain.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,15 +31,39 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class LibraryViews(
+    val songs: LibraryView = LibraryView(),
+    val albums: LibraryView = LibraryView(),
+    val artists: LibraryView = LibraryView(),
+) {
+    fun of(surface: LibrarySurface): LibraryView = when (surface) {
+        LibrarySurface.SONGS -> songs
+        LibrarySurface.ALBUMS -> albums
+        LibrarySurface.ARTISTS -> artists
+    }
+
+    fun with(surface: LibrarySurface, view: LibraryView): LibraryViews = when (surface) {
+        LibrarySurface.SONGS -> copy(songs = view)
+        LibrarySurface.ALBUMS -> copy(albums = view)
+        LibrarySurface.ARTISTS -> copy(artists = view)
+    }
+}
+
 data class LibraryUiState(
     val permissionGranted: Boolean = false,
     val scanning: Boolean = false,
     val songs: List<Track> = emptyList(),
+    val librarySongs: List<Track> = emptyList(),
+    val libraryAlbums: List<Album> = emptyList(),
+    val libraryArtists: List<Artist> = emptyList(),
     val favorites: List<Track> = emptyList(),
     val downloads: List<Track> = emptyList(),
     val recent: List<Track> = emptyList(),
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
+    val views: LibraryViews = LibraryViews(),
+    val filterArtists: List<String> = emptyList(),
+    val filterAlbums: List<String> = emptyList(),
     val error: String? = null,
 )
 
@@ -53,6 +82,7 @@ data class SearchUiState(
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val repository: LibraryRepository,
+    private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -63,6 +93,12 @@ class LibraryViewModel @Inject constructor(
     private data class Lists(
         val songs: List<Track>,
         val favorites: List<Track>,
+        val albums: List<Album>,
+        val artists: List<Artist>,
+    )
+
+    private data class Viewed(
+        val songs: List<Track>,
         val albums: List<Album>,
         val artists: List<Artist>,
     )
@@ -81,22 +117,70 @@ class LibraryViewModel @Inject constructor(
         repository.recentTracks(RECENT_LIMIT),
     ) { downloads, recent -> downloads to recent }
 
+    val views: StateFlow<LibraryViews> = combine(
+        settingsRepository.libraryView(LibrarySurface.SONGS),
+        settingsRepository.libraryView(LibrarySurface.ALBUMS),
+        settingsRepository.libraryView(LibrarySurface.ARTISTS),
+    ) { songs, albums, artists ->
+        LibraryViews(songs = songs, albums = albums, artists = artists)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = LibraryViews(),
+    )
+
+    private val viewedLists: Flow<Viewed> = views.flatMapLatest { current ->
+        combine(
+            repository.librarySongs(current.songs),
+            repository.libraryAlbums(current.albums),
+            repository.libraryArtists(current.artists),
+        ) { songs, albums, artists ->
+            Viewed(songs = songs, albums = albums, artists = artists)
+        }
+    }
+
+    private data class Core(
+        val lists: Lists,
+        val extras: Pair<List<Track>, List<Track>>,
+        val viewed: Viewed,
+        val views: LibraryViews,
+    )
+
+    private val core: Flow<Core> = combine(lists, extras, viewedLists, views) {
+            current, extra, viewed, currentViews ->
+        Core(current, extra, viewed, currentViews)
+    }
+
     val state: StateFlow<LibraryUiState> = combine(
-        lists,
-        extras,
+        core,
         permission,
         scanning,
         error,
-    ) { current, extra, granted, isScanning, message ->
+    ) { current, granted, isScanning, message ->
+        val artists = current.lists.songs
+            .map { it.artist }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+        val albums = current.lists.songs
+            .mapNotNull { it.album?.takeIf(String::isNotBlank) }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
         LibraryUiState(
             permissionGranted = granted,
             scanning = isScanning,
-            songs = current.songs,
-            favorites = current.favorites,
-            downloads = extra.first,
-            recent = extra.second,
-            albums = current.albums,
-            artists = current.artists,
+            songs = current.lists.songs,
+            librarySongs = current.viewed.songs,
+            libraryAlbums = current.viewed.albums,
+            libraryArtists = current.viewed.artists,
+            favorites = current.lists.favorites,
+            downloads = current.extras.first,
+            recent = current.extras.second,
+            albums = current.lists.albums,
+            artists = current.lists.artists,
+            views = current.views,
+            filterArtists = artists,
+            filterAlbums = albums,
             error = message,
         )
     }.stateIn(
@@ -166,6 +250,25 @@ class LibraryViewModel @Inject constructor(
     fun albumTracks(albumId: String): Flow<List<Track>> = repository.albumTracks(albumId)
 
     fun artistTracks(artist: String): Flow<List<Track>> = repository.artistTracks(artist)
+
+    fun setSortField(surface: LibrarySurface, field: LibrarySortField) {
+        updateView(surface) { it.copy(sortField = field) }
+    }
+
+    fun toggleSortDirection(surface: LibrarySurface) {
+        updateView(surface) { it.copy(direction = it.direction.toggled()) }
+    }
+
+    fun setFilter(surface: LibrarySurface, filter: LibraryFilter) {
+        updateView(surface) { it.copy(filter = filter) }
+    }
+
+    private fun updateView(surface: LibrarySurface, transform: (LibraryView) -> LibraryView) {
+        val next = transform(views.value.of(surface))
+        viewModelScope.launch {
+            settingsRepository.setLibraryView(surface, next)
+        }
+    }
 
     private fun hasAudioPermission(): Boolean {
         val permissionName = if (Build.VERSION.SDK_INT >= 33) {

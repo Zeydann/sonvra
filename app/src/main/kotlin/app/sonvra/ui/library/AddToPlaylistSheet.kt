@@ -1,0 +1,225 @@
+package app.sonvra.ui.library
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.domain.Playlist
+import app.sonvra.core.domain.PlaylistAddResult
+import app.sonvra.core.domain.Track
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddToPlaylistSheet(
+    tracks: List<Track>,
+    playlists: List<Playlist>,
+    onDismiss: () -> Unit,
+    onAdd: suspend (Long, List<Track>) -> PlaylistAddResult,
+    onCreate: suspend (String, List<Track>) -> PlaylistAddResult,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var newPlaylistDialog by remember { mutableStateOf(false) }
+    var createdOutcome by remember { mutableStateOf<Pair<PlaylistAddResult, String>?>(null) }
+    val createdMessage = createdOutcome?.let { (result, name) ->
+        stringResource(
+            if (result == PlaylistAddResult.ADDED) {
+                R.string.playlist_added_to
+            } else {
+                R.string.playlist_already_in
+            },
+            name,
+        )
+    }
+
+    LaunchedEffect(createdMessage) {
+        if (createdMessage != null) {
+            snackbarHostState.showSnackbar(createdMessage)
+            createdOutcome = null
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Box(modifier = Modifier.fillMaxHeight(0.75f)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.playlist_choose_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable { newPlaylistDialog = true }
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        text = stringResource(R.string.playlist_new_option),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (playlists.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.library_playlists_empty_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                        items(playlists, key = { it.id }) { playlist ->
+                            val addedMessage = stringResource(
+                                R.string.playlist_added_to,
+                                playlist.name,
+                            )
+                            val alreadyMessage = stringResource(
+                                R.string.playlist_already_in,
+                                playlist.name,
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 64.dp)
+                                    .clickable {
+                                        scope.launch {
+                                            val result = onAdd(playlist.id, tracks)
+                                            snackbarHostState.showSnackbar(
+                                                if (result == PlaylistAddResult.ADDED) {
+                                                    addedMessage
+                                                } else {
+                                                    alreadyMessage
+                                                },
+                                            )
+                                        }
+                                    }
+                                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PlaylistCover(
+                                    artworkUris = playlist.coverArtworkUris,
+                                    modifier = Modifier.size(48.dp),
+                                    cornerRadius = 8.dp,
+                                )
+                                Spacer(Modifier.width(16.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = playlist.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = pluralStringResource(
+                                            R.plurals.library_song_count,
+                                            playlist.trackCount,
+                                            playlist.trackCount,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp),
+            )
+        }
+    }
+
+    if (newPlaylistDialog) {
+        PlaylistNameDialog(
+            title = stringResource(R.string.playlist_create_title),
+            confirmLabel = stringResource(R.string.playlist_create_action),
+            initial = "",
+            onDismiss = { newPlaylistDialog = false },
+            onConfirm = { name ->
+                newPlaylistDialog = false
+                scope.launch {
+                    val result = onCreate(name, tracks)
+                    createdOutcome = result to name.trim()
+                }
+            },
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AddToPlaylistSheetPreview() {
+    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
+        AddToPlaylistSheet(
+            tracks = listOf(
+                Track(
+                    id = "1",
+                    title = "Aurora Drift",
+                    artist = "Sonvra Test Tones",
+                ),
+            ),
+            playlists = listOf(
+                Playlist(id = 1, name = "Late night drive", trackCount = 2),
+                Playlist(id = 2, name = "Focus", trackCount = 1),
+            ),
+            onDismiss = {},
+            onAdd = { _, _ -> PlaylistAddResult.ADDED },
+            onCreate = { _, _ -> PlaylistAddResult.ADDED },
+        )
+    }
+}

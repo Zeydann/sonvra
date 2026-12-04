@@ -9,9 +9,10 @@ Material 3 only, single activity, Kotlin and Compose.
 
 ## Status
 
-Milestone 3 of 9: Media3 playback with background service and queue, plus the
-local device library (MediaStore scan, Room cache, songs, albums, artists,
-liked, downloads, and search).
+Milestone 4 of 9: Room is the single source of truth for favorites, listening
+history and playlists, with full playlist editing (create, rename, delete with
+undo, reorder, unavailable tracks) and saved sorting and filtering across the
+library.
 
 ## Build
 

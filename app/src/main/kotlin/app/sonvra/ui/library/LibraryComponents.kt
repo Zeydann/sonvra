@@ -1,34 +1,48 @@
 package app.sonvra.ui.library
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
 import app.sonvra.core.domain.Album
@@ -66,6 +80,7 @@ fun LibraryTrackRow(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
     showFavorite: Boolean = true,
+    onAddToPlaylist: ((Track) -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -118,7 +133,96 @@ fun LibraryTrackRow(
                 )
             }
         }
+        if (onAddToPlaylist != null) {
+            var menuOpen by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.track_more_actions),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlist_add_to)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.PlaylistAdd,
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onAddToPlaylist(track)
+                        },
+                    )
+                }
+            }
+        }
     }
+}
+
+/**
+ * A 0-4 cover collage. Missing slots keep the placeholder tile so the shape is
+ * stable while playlists are edited.
+ */
+@Composable
+fun PlaylistCover(
+    artworkUris: List<String>,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 12.dp,
+) {
+    val uris = artworkUris.take(4)
+    Box(
+        modifier = modifier.clip(RoundedCornerShape(cornerRadius)),
+    ) {
+        when (uris.size) {
+            0 -> TrackArtwork(
+                artworkUri = null,
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 0.dp,
+            )
+            1 -> TrackArtwork(
+                artworkUri = uris[0],
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 0.dp,
+            )
+            2 -> Row(modifier = Modifier.fillMaxSize()) {
+                CollageCell(uris[0], Modifier.weight(1f))
+                CollageCell(uris[1], Modifier.weight(1f))
+            }
+            3 -> Row(modifier = Modifier.fillMaxSize()) {
+                CollageCell(uris[0], Modifier.weight(1f))
+                Column(modifier = Modifier.weight(1f)) {
+                    CollageCell(uris[1], Modifier.weight(1f))
+                    CollageCell(uris[2], Modifier.weight(1f))
+                }
+            }
+            else -> Column(modifier = Modifier.fillMaxSize()) {
+                Row(modifier = Modifier.weight(1f)) {
+                    CollageCell(uris[0], Modifier.weight(1f))
+                    CollageCell(uris[1], Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.weight(1f)) {
+                    CollageCell(uris[2], Modifier.weight(1f))
+                    CollageCell(uris[3], Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollageCell(artworkUri: String, modifier: Modifier = Modifier) {
+    TrackArtwork(
+        artworkUri = artworkUri,
+        modifier = modifier.fillMaxSize(),
+        cornerRadius = 0.dp,
+    )
 }
 
 @Composable

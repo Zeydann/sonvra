@@ -111,6 +111,18 @@ class DefaultLibraryRepositoryTest {
 
         override fun observeTracks(): Flow<List<LibraryTrackEntity>> = tracks
 
+        override fun observeTracksWithStats(): Flow<List<LibraryTrackWithStats>> =
+            MutableStateFlow(
+                tracks.value.map {
+                    LibraryTrackWithStats(track = it, playCount = 0, lastPlayedAtMs = 0L)
+                },
+            )
+
+        override suspend fun allTracksWithStats(): List<LibraryTrackWithStats> =
+            tracks.value.map {
+                LibraryTrackWithStats(track = it, playCount = 0, lastPlayedAtMs = 0L)
+            }
+
         override fun observeFavorites(): Flow<List<LibraryTrackEntity>> =
             MutableStateFlow(tracks.value.filter { it.isFavorite })
 

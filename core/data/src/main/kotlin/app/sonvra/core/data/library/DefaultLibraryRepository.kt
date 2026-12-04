@@ -4,6 +4,7 @@ import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LibraryScanResult
+import app.sonvra.core.domain.LibraryView
 import app.sonvra.core.domain.Track
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +30,21 @@ class DefaultLibraryRepository @Inject constructor(
 
     override fun tracks(): Flow<List<Track>> =
         dao.observeTracks().map { rows -> rows.map { it.toDomain() } }
+
+    override fun librarySongs(view: LibraryView): Flow<List<Track>> =
+        dao.observeTracksWithStats().map { rows ->
+            LibraryViewLogic.apply(rows.map { it.toDomain() }, view)
+        }
+
+    override fun libraryAlbums(view: LibraryView): Flow<List<Album>> =
+        dao.observeTracksWithStats().map { rows ->
+            LibraryViewLogic.albums(rows.map { it.toDomain() }, view)
+        }
+
+    override fun libraryArtists(view: LibraryView): Flow<List<Artist>> =
+        dao.observeTracksWithStats().map { rows ->
+            LibraryViewLogic.artists(rows.map { it.toDomain() }, view)
+        }
 
     override fun favoriteTracks(): Flow<List<Track>> =
         dao.observeFavorites().map { rows -> rows.map { it.toDomain() } }

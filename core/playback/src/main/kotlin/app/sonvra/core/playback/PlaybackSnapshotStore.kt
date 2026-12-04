@@ -13,6 +13,7 @@ data class SavedQueueEntry(
     val album: String? = null,
     val durationMs: Long = 0L,
     val artworkUri: String? = null,
+    val sourceId: String = "",
 )
 
 @Serializable

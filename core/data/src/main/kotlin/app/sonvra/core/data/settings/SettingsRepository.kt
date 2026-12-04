@@ -6,6 +6,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.sonvra.core.domain.LibraryFilter
+import app.sonvra.core.domain.LibrarySortField
+import app.sonvra.core.domain.LibrarySurface
+import app.sonvra.core.domain.LibraryView
+import app.sonvra.core.domain.SortDirection
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +49,41 @@ class SettingsRepository @Inject constructor(
     suspend fun setAmoled(enabled: Boolean) {
         dataStore.edit { it[Keys.amoled] = enabled }
     }
+
+    fun libraryView(surface: LibrarySurface): Flow<LibraryView> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { preferences ->
+            val prefix = surface.keyPrefix()
+            LibraryView(
+                sortField = preferences[stringPreferencesKey("${prefix}_sort")]
+                    ?.let { stored ->
+                        LibrarySortField.entries.firstOrNull { it.name == stored }
+                    }
+                    ?: LibrarySortField.TITLE,
+                direction = preferences[stringPreferencesKey("${prefix}_direction")]
+                    ?.let { stored ->
+                        SortDirection.entries.firstOrNull { it.name == stored }
+                    }
+                    ?: SortDirection.ASCENDING,
+                filter = LibraryFilter.parse(
+                    preferences[stringPreferencesKey("${prefix}_filter")],
+                ),
+            )
+        }
+        .distinctUntilChanged()
+
+    suspend fun setLibraryView(surface: LibrarySurface, view: LibraryView) {
+        val prefix = surface.keyPrefix()
+        dataStore.edit {
+            it[stringPreferencesKey("${prefix}_sort")] = view.sortField.name
+            it[stringPreferencesKey("${prefix}_direction")] = view.direction.name
+            it[stringPreferencesKey("${prefix}_filter")] = view.filter.description()
+        }
+    }
+
+    private fun LibrarySurface.keyPrefix(): String = "library_${name.lowercase()}"
 
     private object Keys {
         val themeMode = stringPreferencesKey("theme_mode")

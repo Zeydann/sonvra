@@ -48,6 +48,7 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -102,11 +103,13 @@ fun HomeScreen(
                 debugTracks = debugTracks,
                 onPlayTracks = onPlayTracks,
                 onToggleFavorite = onToggleFavorite,
+                onAddToPlaylist = onAddToPlaylist,
             )
 
             debugTracks.isNotEmpty() -> DebugHome(
                 tracks = debugTracks,
                 onPlayTracks = onPlayTracks,
+                onAddToPlaylist = onAddToPlaylist,
             )
 
             else -> EmptyState(
@@ -125,6 +128,7 @@ private fun LibraryHome(
     debugTracks: List<Track>,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
@@ -169,6 +173,7 @@ private fun LibraryHome(
                 track = track,
                 onClick = { onPlayTracks(state.recent, index) },
                 onToggleFavorite = { onToggleFavorite(track) },
+                onAddToPlaylist = onAddToPlaylist,
             )
         }
         if (debugTracks.isNotEmpty()) {
@@ -186,6 +191,7 @@ private fun LibraryHome(
 private fun DebugHome(
     tracks: List<Track>,
     onPlayTracks: (List<Track>, Int) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
@@ -197,6 +203,7 @@ private fun DebugHome(
                 onClick = { onPlayTracks(tracks, index) },
                 onToggleFavorite = {},
                 showFavorite = false,
+                onAddToPlaylist = onAddToPlaylist,
             )
         }
     }
@@ -260,6 +267,7 @@ private fun HomeScreenPreview() {
             onRefresh = {},
             onPlayTracks = { _, _ -> },
             onToggleFavorite = {},
+            onAddToPlaylist = {},
         )
     }
 }
@@ -276,6 +284,7 @@ private fun HomePermissionPreview() {
             onRefresh = {},
             onPlayTracks = { _, _ -> },
             onToggleFavorite = {},
+            onAddToPlaylist = {},
         )
     }
 }
