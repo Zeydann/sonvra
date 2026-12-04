@@ -15,35 +15,46 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
-import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 
+/**
+ * Album art is optional, so the placeholder is always painted underneath the
+ * image. A request that never loads, or loads with transparency, still leaves a
+ * readable tile instead of a hole in the layout.
+ */
 @Composable
 fun TrackArtwork(
     artworkUri: String?,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 8.dp,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
-    val base = modifier.clip(shape)
-
-    if (artworkUri != null) {
-        AsyncImage(
-            model = artworkUri,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = base,
-        )
-    } else {
-        Box(
-            modifier = base.background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_sonvra_mark),
+    Box(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+        ArtworkPlaceholder(modifier = Modifier.fillMaxSize())
+        if (artworkUri != null) {
+            SubcomposeAsyncImage(
+                model = artworkUri,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.fillMaxSize(0.4f),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                loading = {},
+                error = {},
             )
         }
+    }
+}
+
+@Composable
+private fun ArtworkPlaceholder(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_sonvra_mark),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.fillMaxSize(0.4f),
+        )
     }
 }

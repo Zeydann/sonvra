@@ -1,14 +1,21 @@
 package app.sonvra.core.domain
 
+/** Source id for audio files already stored on the device. */
+const val LOCAL_SOURCE_ID = "local"
+
 /** A playable track. Stream location is resolved lazily by [MusicSource]. */
 data class Track(
     val id: String,
     val title: String,
     val artist: String,
     val album: String? = null,
+    val albumId: String? = null,
     val durationMs: Long = 0L,
     val artworkUri: String? = null,
+    val mimeType: String? = null,
     val sourceId: String = "",
+    val isFavorite: Boolean = false,
+    val dateAddedSeconds: Long = 0L,
 )
 
 /** A resolved stream. [lossless] reports what the source actually returns. */

@@ -29,7 +29,8 @@ class MainViewModel @Inject constructor(
 
     /** Only the debug build ships a music source, so this stays empty in release. */
     val debugTracks: StateFlow<List<Track>> = flow {
-        emit(if (BuildConfig.DEBUG) musicRepository.search(query = "") else emptyList())
+        val tracks = if (BuildConfig.DEBUG) musicRepository.search(query = "") else emptyList()
+        emit(tracks.filter { it.sourceId == DEBUG_SOURCE_ID })
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -46,5 +47,9 @@ class MainViewModel @Inject constructor(
 
     fun setAmoled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAmoled(enabled) }
+    }
+
+    private companion object {
+        const val DEBUG_SOURCE_ID = "debug-tones"
     }
 }

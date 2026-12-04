@@ -9,7 +9,9 @@ Material 3 only, single activity, Kotlin and Compose.
 
 ## Status
 
-Milestone 1 of 9: project skeleton, theme, navigation shell, adaptive icon.
+Milestone 3 of 9: Media3 playback with background service and queue, plus the
+local device library (MediaStore scan, Room cache, songs, albums, artists,
+liked, downloads, and search).
 
 ## Build
 

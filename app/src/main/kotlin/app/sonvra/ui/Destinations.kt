@@ -22,6 +22,12 @@ data object LibraryRoute
 @Serializable
 data object SettingsRoute
 
+@Serializable
+data class AlbumDetailRoute(val albumId: String)
+
+@Serializable
+data class ArtistDetailRoute(val artistName: String)
+
 internal enum class TopLevelDestination(
     val route: Any,
     val labelRes: Int,

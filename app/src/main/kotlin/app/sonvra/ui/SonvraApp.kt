@@ -1,8 +1,11 @@
 package app.sonvra.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -40,13 +46,19 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import app.sonvra.R
 import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.ThemeMode
 import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.ui.home.HomeScreen
+import app.sonvra.ui.library.AlbumDetailScreen
+import app.sonvra.ui.library.ArtistDetailScreen
 import app.sonvra.ui.library.LibraryScreen
+import app.sonvra.ui.library.LibraryUiState
+import app.sonvra.ui.library.LibraryViewModel
+import app.sonvra.ui.library.SearchUiState
 import app.sonvra.ui.player.MiniPlayer
 import app.sonvra.ui.player.NowPlayingScreen
 import app.sonvra.ui.player.PlaybackActions
@@ -65,6 +77,7 @@ fun SonvraApp(
     playbackState: PlaybackUiState,
     debugTracks: List<Track>,
     actions: PlaybackActions,
+    libraryViewModel: LibraryViewModel,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
@@ -75,9 +88,33 @@ fun SonvraApp(
     var backProgress by remember { mutableFloatStateOf(0f) }
     var notificationAsked by rememberSaveable { mutableStateOf(false) }
 
+    val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
+    val searchState by libraryViewModel.searchState.collectAsStateWithLifecycle()
+
     val notificationPermission = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { /* denied is fine, playback keeps working */ }
+
+    val audioPermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { libraryViewModel.refreshPermission() }
+
+    val requestAudioPermission: () -> Unit = {
+        audioPermission.launch(LibraryViewModel.AUDIO_PERMISSION)
+    }
+
+    val openAppSettings: () -> Unit = {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", context.packageName, null),
+            ),
+        )
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        libraryViewModel.refreshPermission()
+    }
 
     LaunchedEffect(playbackState.isPlaying) {
         if (playbackState.isPlaying && !notificationAsked && Build.VERSION.SDK_INT >= 33) {
@@ -131,9 +168,14 @@ fun SonvraApp(
                     playbackState = playbackState,
                     debugTracks = debugTracks,
                     actions = actions,
+                    libraryViewModel = libraryViewModel,
+                    libraryState = libraryState,
+                    searchState = searchState,
                     onThemeModeChange = onThemeModeChange,
                     onDynamicColorChange = onDynamicColorChange,
                     onAmoledChange = onAmoledChange,
+                    onRequestPermission = requestAudioPermission,
+                    onOpenAppSettings = openAppSettings,
                     onExpandPlayer = { expanded = true },
                     modifier = Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(key = "player-surface"),
@@ -160,9 +202,14 @@ private fun MainScaffold(
     playbackState: PlaybackUiState,
     debugTracks: List<Track>,
     actions: PlaybackActions,
+    libraryViewModel: LibraryViewModel,
+    libraryState: LibraryUiState,
+    searchState: SearchUiState,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
+    onRequestPermission: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     onExpandPlayer: () -> Unit,
     modifier: Modifier,
 ) {
@@ -204,16 +251,75 @@ private fun MainScaffold(
             ) {
                 composable<HomeRoute> {
                     HomeScreen(
-                        onOpenSettings = { navController.navigate(SettingsRoute) },
+                        library = libraryState,
                         debugTracks = debugTracks,
-                        onPlayTrack = { tracks, index -> actions.onPlayTracks(tracks, index) },
+                        onRequestPermission = onRequestPermission,
+                        onOpenAppSettings = onOpenAppSettings,
+                        onRefresh = libraryViewModel::refresh,
+                        onPlayTracks = actions.onPlayTracks,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
                     )
                 }
                 composable<SearchRoute> {
-                    SearchScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
+                    SearchScreen(
+                        state = searchState,
+                        permissionGranted = libraryState.permissionGranted,
+                        onQueryChange = libraryViewModel::onSearchQueryChange,
+                        onRequestPermission = onRequestPermission,
+                        onOpenAppSettings = onOpenAppSettings,
+                        onPlayTracks = actions.onPlayTracks,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onOpenAlbum = { album ->
+                            navController.navigate(AlbumDetailRoute(album.id))
+                        },
+                        onOpenArtist = { artist ->
+                            navController.navigate(ArtistDetailRoute(artist.name))
+                        },
+                    )
                 }
                 composable<LibraryRoute> {
-                    LibraryScreen()
+                    LibraryScreen(
+                        state = libraryState,
+                        onRequestPermission = onRequestPermission,
+                        onOpenAppSettings = onOpenAppSettings,
+                        onRefresh = libraryViewModel::refresh,
+                        onPlayTracks = actions.onPlayTracks,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onOpenAlbum = { album ->
+                            navController.navigate(AlbumDetailRoute(album.id))
+                        },
+                        onOpenArtist = { artist ->
+                            navController.navigate(ArtistDetailRoute(artist.name))
+                        },
+                    )
+                }
+                composable<AlbumDetailRoute> { entry ->
+                    val route = entry.toRoute<AlbumDetailRoute>()
+                    val album = libraryState.albums.firstOrNull { it.id == route.albumId }
+                    val tracks by remember(route.albumId) {
+                        libraryViewModel.albumTracks(route.albumId)
+                    }.collectAsStateWithLifecycle(initialValue = emptyList())
+                    AlbumDetailScreen(
+                        album = album,
+                        tracks = tracks,
+                        onBack = { navController.popBackStack() },
+                        onPlayTracks = actions.onPlayTracks,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
+                    )
+                }
+                composable<ArtistDetailRoute> { entry ->
+                    val route = entry.toRoute<ArtistDetailRoute>()
+                    val artist = libraryState.artists.firstOrNull { it.name == route.artistName }
+                    val tracks by remember(route.artistName) {
+                        libraryViewModel.artistTracks(route.artistName)
+                    }.collectAsStateWithLifecycle(initialValue = emptyList())
+                    ArtistDetailScreen(
+                        artist = artist,
+                        tracks = tracks,
+                        onBack = { navController.popBackStack() },
+                        onPlayTracks = actions.onPlayTracks,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
+                    )
                 }
                 composable<SettingsRoute> {
                     SettingsScreen(

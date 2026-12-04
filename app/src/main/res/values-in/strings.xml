@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sonvra</string>
 
@@ -7,25 +7,18 @@
     <string name="nav_library">Pustaka</string>
     <string name="nav_settings">Pengaturan</string>
 
-    <string name="home_empty_title">Belum ada apa-apa</string>
-    <string name="home_empty_body">Putar lagu dan lagu itu akan muncul di sini.</string>
-    <string name="action_open_settings">Buka pengaturan</string>
 
     <string name="search_placeholder">Cari lagu, album, artis</string>
     <string name="filter_songs">Lagu</string>
     <string name="filter_albums">Album</string>
     <string name="filter_artists">Artis</string>
     <string name="filter_playlists">Playlist</string>
-    <string name="search_empty_title">Belum ada sumber musik</string>
-    <string name="search_empty_body">Tambahkan sumber di Pengaturan untuk mencari katalog Anda.</string>
 
     <string name="library_liked">Disukai</string>
     <string name="library_downloads">Unduhan</string>
     <string name="library_albums">Album</string>
     <string name="library_artists">Artis</string>
     <string name="library_playlists">Playlist</string>
-    <string name="library_empty_title">Pustaka Anda kosong</string>
-    <string name="library_empty_body">Lagu yang disukai, unduhan, dan playlist akan muncul di sini.</string>
 
     <string name="settings_title">Pengaturan</string>
     <string name="settings_appearance">Tampilan</string>
@@ -68,4 +61,47 @@
     <string name="home_debug_title">Lagu uji</string>
     <string name="home_debug_body">Hanya di build debug. Nada dibuat untuk Sonvra, tanpa rekaman pihak ketiga.</string>
     <string name="home_debug_play_all">Putar semua</string>
+    <string name="home_recent_title">Baru ditambahkan</string>
+
+    <string name="action_back">Kembali</string>
+    <string name="action_refresh">Segarkan</string>
+    <string name="action_retry">Coba lagi</string>
+    <string name="action_play_all">Putar semua</string>
+
+    <string name="library_unknown_title">Judul tidak dikenal</string>
+    <string name="library_unknown_artist">Artis tidak dikenal</string>
+    <string name="library_unknown_album">Album tidak dikenal</string>
+    <string name="library_scanning">Memindai musik Anda…</string>
+    <string name="library_permission_title">Izinkan Sonvra membaca musik Anda</string>
+    <string name="library_permission_body">Sonvra membaca file audio di perangkat ini untuk menyusun pustaka Anda. Tidak ada yang diunggah.</string>
+    <string name="library_permission_action">Izinkan akses</string>
+    <string name="library_permission_settings">Buka pengaturan aplikasi</string>
+    <string name="library_songs_empty_title">Belum ada lagu</string>
+    <string name="library_songs_empty_body">Tambahkan file audio ke perangkat ini, lalu segarkan pustaka.</string>
+    <string name="library_liked_empty_title">Belum ada lagu disukai</string>
+    <string name="library_liked_empty_body">Ketuk hati pada lagu untuk menyimpannya di sini.</string>
+    <string name="library_albums_empty_title">Belum ada album</string>
+    <string name="library_albums_empty_body">Album disusun dari file audio di perangkat ini.</string>
+    <string name="library_artists_empty_title">Belum ada artis</string>
+    <string name="library_artists_empty_body">Artis muncul setelah ada file audio dengan tag artis di perangkat ini.</string>
+    <string name="library_downloads_empty_title">Belum ada yang tersimpan</string>
+    <string name="library_downloads_empty_body">File audio di perangkat ini muncul di sini, terbaru lebih dulu.</string>
+    <string name="library_playlists_empty_title">Playlist segera hadir</string>
+    <string name="library_playlists_empty_body">Dukungan playlist hadir di milestone berikutnya.</string>
+    <string name="library_favorite_add">Tambahkan ke lagu disukai</string>
+    <string name="library_favorite_remove">Hapus dari lagu disukai</string>
+    <string name="library_scan_error">Tidak dapat membaca musik Anda. Coba lagi.</string>
+    <string name="library_summary">%1$s · %2$s</string>
+
+    <string name="search_prompt_title">Cari di pustaka Anda</string>
+    <string name="search_prompt_body">Ketik nama lagu, album, atau artis.</string>
+    <string name="search_no_results_title">Tidak ada hasil</string>
+    <string name="search_no_results_body">Tidak ada di pustaka Anda yang cocok dengan “%1$s”.</string>
+
+    <plurals name="library_song_count">
+        <item quantity="other">%d lagu</item>
+    </plurals>
+    <plurals name="library_album_count">
+        <item quantity="other">%d album</item>
+    </plurals>
 </resources>
