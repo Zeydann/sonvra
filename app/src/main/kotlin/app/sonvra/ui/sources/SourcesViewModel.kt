@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.sonvra.core.data.source.ConnectionTest
 import app.sonvra.core.data.source.SourceDraft
 import app.sonvra.core.data.source.SourceRegistry
+import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.domain.SourceConfig
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
@@ -15,11 +16,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class SourceEditorState(
     val id: String? = null,
+    val type: SourceType = SourceType.SUBSONIC,
     val displayName: String = "",
     val serverUrl: String = "",
     val username: String = "",
@@ -37,6 +40,7 @@ data class SourceEditorState(
 @HiltViewModel
 class SourcesViewModel @Inject constructor(
     private val registry: SourceRegistry,
+    settings: SettingsRepository,
 ) : ViewModel() {
 
     val sources: StateFlow<List<SourceConfig>> = registry.configs.stateIn(
@@ -44,6 +48,14 @@ class SourcesViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList(),
     )
+
+    val ytMusicEnabled: StateFlow<Boolean> = settings.settings
+        .map { it.ytMusicEnabled }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
 
     private val _editor = MutableStateFlow<SourceEditorState?>(null)
     val editor: StateFlow<SourceEditorState?> = _editor.asStateFlow()
@@ -54,13 +66,14 @@ class SourcesViewModel @Inject constructor(
     private val _testResults = MutableStateFlow<Map<String, ConnectionTest>>(emptyMap())
     val testResults: StateFlow<Map<String, ConnectionTest>> = _testResults.asStateFlow()
 
-    fun openNew() {
-        _editor.value = SourceEditorState()
+    fun openNew(type: SourceType = SourceType.SUBSONIC) {
+        _editor.value = SourceEditorState(type = type)
     }
 
     fun open(config: SourceConfig) {
         _editor.value = SourceEditorState(
             id = config.id,
+            type = config.type,
             displayName = config.displayName,
             serverUrl = config.serverUrl,
             username = config.username,
@@ -82,7 +95,7 @@ class SourcesViewModel @Inject constructor(
         val editor = _editor.value ?: return
         val draft = SourceDraft(
             id = editor.id,
-            type = SourceType.SUBSONIC,
+            type = editor.type,
             displayName = editor.displayName,
             serverUrl = editor.serverUrl,
             username = editor.username,
@@ -111,7 +124,7 @@ class SourcesViewModel @Inject constructor(
         val editor = _editor.value ?: return
         val draft = SourceDraft(
             id = editor.id,
-            type = SourceType.SUBSONIC,
+            type = editor.type,
             displayName = editor.displayName,
             serverUrl = editor.serverUrl,
             username = editor.username,

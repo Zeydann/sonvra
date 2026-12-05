@@ -61,6 +61,7 @@ class DefaultMusicRepositoryTest {
             secrets = FakeSecrets(rows.associate { it.id to "secret" }),
             http = SourceHttp(CleartextPolicy()),
             factories = setOf(FakeFactory(sources)),
+            settings = SettingsRepository(FakePreferences()),
         )
         val quality = QualityPolicy(
             settings = SettingsRepository(FakePreferences()),

@@ -13,6 +13,7 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     val amoled: Boolean = false,
     val fetchLyricsOnline: Boolean = true,
+    val ytMusicEnabled: Boolean = false,
     val wifiQuality: QualityLevel = QualityLevel.LOSSLESS,
     val mobileQuality: QualityLevel = QualityLevel.HIGH,
 )

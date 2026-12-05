@@ -46,6 +46,11 @@ maintained release branches yet.
   Web API. Any unofficial service integration is kept in its own Gradle module
   so it can be removed without touching the rest of the app. Sonvra is not
   affiliated with Google, YouTube or Spotify.
+- **Optional YouTube Music source.** The `:source-ytmusic` module uses NewPipe
+  Extractor from JitPack, pinned to a tested version. It reads public content
+  only, sends no account cookies or credentials, is disabled by default, and has
+  a Settings kill switch that blocks every runtime path. It is not an official
+  YouTube or Google client.
 
 ## Out of scope
 

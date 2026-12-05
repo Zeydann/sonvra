@@ -18,6 +18,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 @Singleton
@@ -36,6 +37,7 @@ class SettingsRepository @Inject constructor(
                 dynamicColor = preferences[Keys.dynamicColor] ?: true,
                 amoled = preferences[Keys.amoled] ?: false,
                 fetchLyricsOnline = preferences[Keys.fetchLyricsOnline] ?: true,
+                ytMusicEnabled = preferences[Keys.ytMusicEnabled] ?: false,
                 wifiQuality = preferences[Keys.wifiQuality]?.toQuality() ?: QualityLevel.LOSSLESS,
                 mobileQuality = preferences[Keys.mobileQuality]?.toQuality() ?: QualityLevel.HIGH,
             )
@@ -57,6 +59,13 @@ class SettingsRepository @Inject constructor(
     suspend fun setFetchLyricsOnline(enabled: Boolean) {
         dataStore.edit { it[Keys.fetchLyricsOnline] = enabled }
     }
+
+    suspend fun setYtMusicEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.ytMusicEnabled] = enabled }
+    }
+
+    /** Snapshot for non-UI checks such as the source kill switch. */
+    suspend fun current(): AppSettings = settings.first()
 
     suspend fun setWifiQuality(level: QualityLevel) {
         dataStore.edit { it[Keys.wifiQuality] = level.name }
@@ -109,6 +118,7 @@ class SettingsRepository @Inject constructor(
         val dynamicColor = booleanPreferencesKey("dynamic_color")
         val amoled = booleanPreferencesKey("amoled")
         val fetchLyricsOnline = booleanPreferencesKey("fetch_lyrics_online")
+        val ytMusicEnabled = booleanPreferencesKey("ytmusic_enabled")
         val wifiQuality = stringPreferencesKey("quality_wifi")
         val mobileQuality = stringPreferencesKey("quality_mobile")
     }

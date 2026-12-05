@@ -65,16 +65,18 @@ fun SourcesScreen(
     onBrowse: (SourceConfig) -> Unit,
 ) {
     val sources by viewModel.sources.collectAsStateWithLifecycle()
+    val ytMusicEnabled by viewModel.ytMusicEnabled.collectAsStateWithLifecycle()
     val busyId by viewModel.busyId.collectAsStateWithLifecycle()
     val tests by viewModel.testResults.collectAsStateWithLifecycle()
     val editor by viewModel.editor.collectAsStateWithLifecycle()
+    var choosingType by remember { mutableStateOf(false) }
 
     SourcesContent(
         sources = sources,
         busyId = busyId,
         tests = tests,
         onBack = onBack,
-        onAdd = viewModel::openNew,
+        onAdd = { choosingType = true },
         onEdit = viewModel::open,
         onTest = viewModel::test,
         onDismissTest = viewModel::dismissTest,
@@ -84,6 +86,21 @@ fun SourcesScreen(
         onBrowse = onBrowse,
         onConfirmPin = viewModel::confirmPin,
     )
+
+    if (choosingType) {
+        AddSourceTypeDialog(
+            ytMusicEnabled = ytMusicEnabled,
+            onSubsonic = {
+                choosingType = false
+                viewModel.openNew(SourceType.SUBSONIC)
+            },
+            onYoutubeMusic = {
+                choosingType = false
+                viewModel.openNew(SourceType.YOUTUBE_MUSIC)
+            },
+            onDismiss = { choosingType = false },
+        )
+    }
 
     editor?.let { state ->
         SourceEditorDialog(
@@ -188,6 +205,54 @@ private fun SourcesContent(
 }
 
 @Composable
+private fun AddSourceTypeDialog(
+    ytMusicEnabled: Boolean,
+    onSubsonic: () -> Unit,
+    onYoutubeMusic: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.sources_add_choose)) },
+        text = {
+            Column {
+                ListItem(
+                    content = { Text(stringResource(R.string.sources_type_subsonic)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.sources_add_subsonic_desc))
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(onClick = onSubsonic),
+                )
+                ListItem(
+                    content = { Text(stringResource(R.string.sources_type_youtube_music)) },
+                    supportingContent = {
+                        Column {
+                            Text(stringResource(R.string.sources_add_youtube_desc))
+                            if (!ytMusicEnabled) {
+                                Text(
+                                    text = stringResource(R.string.sources_ytm_enable_first),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(enabled = ytMusicEnabled, onClick = onYoutubeMusic),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+@Composable
 private fun SourceRow(
     source: SourceConfig,
     busy: Boolean,
@@ -213,7 +278,11 @@ private fun SourceRow(
         supportingContent = {
             Column {
                 Text(
-                    text = source.serverUrl,
+                    text = if (source.type == SourceType.YOUTUBE_MUSIC) {
+                        stringResource(R.string.sources_ytm_public)
+                    } else {
+                        source.serverUrl
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -223,7 +292,15 @@ private fun SourceRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HealthChip(source.health, busy)
-                    CapabilityChip(stringResource(R.string.sources_cap_lossless))
+                    CapabilityChip(
+                        stringResource(
+                            if (source.type == SourceType.YOUTUBE_MUSIC) {
+                                R.string.sources_cap_lossy
+                            } else {
+                                R.string.sources_cap_lossless
+                            },
+                        ),
+                    )
                 }
             }
         },
@@ -238,16 +315,18 @@ private fun SourceRow(
                         )
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.sources_browse)) },
-                            onClick = {
-                                menuOpen = false
-                                onBrowse()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Filled.Search, contentDescription = null)
-                            },
-                        )
+                        if (source.type != SourceType.YOUTUBE_MUSIC) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.sources_browse)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onBrowse()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.Search, contentDescription = null)
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.sources_test)) },
                             onClick = {
@@ -421,7 +500,13 @@ private fun SourceEditorDialog(
                     }
                 }
                 Text(
-                    text = stringResource(R.string.sources_type_subsonic),
+                    text = stringResource(
+                        if (state.type == SourceType.YOUTUBE_MUSIC) {
+                            R.string.sources_type_youtube_music
+                        } else {
+                            R.string.sources_type_subsonic
+                        },
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                 )
                 OutlinedTextField(
@@ -433,62 +518,71 @@ private fun SourceEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = state.serverUrl,
-                    onValueChange = { value ->
-                        onChange { it.copy(serverUrl = value) }
-                    },
-                    label = { Text(stringResource(R.string.sources_field_url)) },
-                    placeholder = { Text("https://music.example.com") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.username,
-                    onValueChange = { value ->
-                        onChange { it.copy(username = value) }
-                    },
-                    label = { Text(stringResource(R.string.sources_field_username)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.password,
-                    onValueChange = { value ->
-                        onChange { it.copy(password = value) }
-                    },
-                    label = {
-                        Text(
-                            stringResource(
-                                if (state.hasStoredPassword) {
-                                    R.string.sources_field_password_keep
-                                } else {
-                                    R.string.sources_field_password
-                                },
-                            ),
-                        )
-                    },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
 
-                SwitchRow(
-                    title = stringResource(R.string.sources_allow_self_signed),
-                    description = stringResource(R.string.sources_allow_self_signed_desc),
-                    checked = state.allowSelfSigned,
-                    onCheckedChange = { value ->
-                        onChange { it.copy(allowSelfSigned = value) }
-                    },
-                )
-                SwitchRow(
-                    title = stringResource(R.string.sources_allow_cleartext),
-                    description = stringResource(R.string.sources_allow_cleartext_desc),
-                    checked = state.allowCleartext,
-                    onCheckedChange = { value ->
-                        onChange { it.copy(allowCleartext = value) }
-                    },
-                )
+                if (state.type == SourceType.YOUTUBE_MUSIC) {
+                    Text(
+                        text = stringResource(R.string.sources_ytm_legal),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = state.serverUrl,
+                        onValueChange = { value ->
+                            onChange { it.copy(serverUrl = value) }
+                        },
+                        label = { Text(stringResource(R.string.sources_field_url)) },
+                        placeholder = { Text("https://music.example.com") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = state.username,
+                        onValueChange = { value ->
+                            onChange { it.copy(username = value) }
+                        },
+                        label = { Text(stringResource(R.string.sources_field_username)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = state.password,
+                        onValueChange = { value ->
+                            onChange { it.copy(password = value) }
+                        },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (state.hasStoredPassword) {
+                                        R.string.sources_field_password_keep
+                                    } else {
+                                        R.string.sources_field_password
+                                    },
+                                ),
+                            )
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    SwitchRow(
+                        title = stringResource(R.string.sources_allow_self_signed),
+                        description = stringResource(R.string.sources_allow_self_signed_desc),
+                        checked = state.allowSelfSigned,
+                        onCheckedChange = { value ->
+                            onChange { it.copy(allowSelfSigned = value) }
+                        },
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.sources_allow_cleartext),
+                        description = stringResource(R.string.sources_allow_cleartext_desc),
+                        checked = state.allowCleartext,
+                        onCheckedChange = { value ->
+                            onChange { it.copy(allowCleartext = value) }
+                        },
+                    )
+                }
             }
         },
         confirmButton = {

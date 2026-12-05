@@ -59,6 +59,7 @@ data class SourceCapabilities(
 /** Source kinds the app can add at runtime, plus the two built-ins. */
 enum class SourceType {
     SUBSONIC,
+    YOUTUBE_MUSIC,
     LOCAL,
     DEBUG,
 }

@@ -221,7 +221,9 @@
     <string name="quality_low">Low</string>
     <string name="quality_dialog_note">A source that cannot provide a level falls back to the closest one it can.</string>
     <string name="settings_sources_manage">Manage sources</string>
-    <string name="settings_sources_manage_desc">Add a Subsonic or OpenSubsonic server, test it and set priority.</string>
+    <string name="settings_sources_manage_desc">Add a server or source, test it and set priority.</string>
+    <string name="settings_ytmusic">YouTube Music (unofficial)</string>
+    <string name="settings_ytmusic_desc">Allow the experimental source. Off by default; public content only, not affiliated with Google.</string>
     <string name="sources_title">Sources</string>
     <string name="sources_add">Add source</string>
     <string name="sources_add_title">Add source</string>
@@ -229,6 +231,13 @@
     <string name="sources_empty_title">No sources yet</string>
     <string name="sources_empty_body">Add a Subsonic or OpenSubsonic server to search and stream from it.</string>
     <string name="sources_type_subsonic">Subsonic / OpenSubsonic</string>
+    <string name="sources_type_youtube_music">YouTube Music (unofficial)</string>
+    <string name="sources_add_choose">Choose a source type</string>
+    <string name="sources_add_subsonic_desc">Your own Subsonic or OpenSubsonic server.</string>
+    <string name="sources_add_youtube_desc">Search public YouTube Music content. No account or cookies.</string>
+    <string name="sources_ytm_enable_first">Enable it in Settings first.</string>
+    <string name="sources_ytm_legal">Unofficial access to public content. Not affiliated with YouTube or Google. It can stop working at any time.</string>
+    <string name="sources_ytm_public">Public catalogue</string>
     <string name="sources_field_name">Name</string>
     <string name="sources_field_url">Server URL</string>
     <string name="sources_field_username">Username</string>
@@ -243,6 +252,7 @@
     <string name="sources_health_unreachable">Unreachable</string>
     <string name="sources_health_checking">Checking</string>
     <string name="sources_cap_lossless">Lossless</string>
+    <string name="sources_cap_lossy">Lossy</string>
     <string name="sources_menu">More actions</string>
     <string name="sources_browse">Browse</string>
     <string name="sources_test">Test connection</string>
@@ -285,5 +295,6 @@
     <string name="sources_error_certificate">The server certificate could not be verified.</string>
     <string name="sources_error_unavailable">The source is not available.</string>
     <string name="sources_error_unsupported">This server does not support that.</string>
+    <string name="sources_error_ytmusic_disabled">Enable YouTube Music in Settings before adding or using this source.</string>
     <string name="sources_error_malformed">The server sent a response Sonvra could not read.</string>
 </resources>

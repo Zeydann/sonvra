@@ -29,7 +29,10 @@ fun sourceErrorText(error: SourceError): String = when (error) {
     is SourceError.Server -> stringResource(R.string.sources_error_server, error.code)
     is SourceError.Certificate -> stringResource(R.string.sources_error_certificate)
     is SourceError.Unavailable -> stringResource(R.string.sources_error_unavailable)
-    is SourceError.Unsupported -> stringResource(R.string.sources_error_unsupported)
+    is SourceError.Unsupported -> when (error.detail) {
+        "YOUTUBE_DISABLED" -> stringResource(R.string.sources_error_ytmusic_disabled)
+        else -> stringResource(R.string.sources_error_unsupported)
+    }
     is SourceError.MalformedResponse -> stringResource(R.string.sources_error_malformed)
     is SourceError.Cancelled -> stringResource(R.string.sources_error_generic)
 }

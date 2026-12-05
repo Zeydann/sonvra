@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
                     onDynamicColorChange = mainViewModel::setDynamicColor,
                     onAmoledChange = mainViewModel::setAmoled,
                     onFetchLyricsOnlineChange = mainViewModel::setFetchLyricsOnline,
+                    onYtMusicEnabledChange = mainViewModel::setYtMusicEnabled,
                     onClearLyricsCache = {
                         mainViewModel.clearLyricsCache()
                         lyricsViewModel.reset()

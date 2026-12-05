@@ -9,10 +9,11 @@ Material 3 only, single activity, Kotlin and Compose.
 
 ## Status
 
-Milestone 6a of 9: pluggable sources. Subsonic and OpenSubsonic servers can be
+Milestone 6b of 9: pluggable sources. Subsonic and OpenSubsonic servers can be
 added, tested, prioritised, browsed and searched alongside the local library.
-Each source reports what it can actually deliver, and playback never upgrades a
-lossy stream to a lossless label.
+An optional, isolated YouTube Music module can search public tracks and resolve
+their audio. Each source reports what it can actually deliver, and playback
+never upgrades a lossy stream to a lossless label.
 
 ## Sources
 
@@ -33,6 +34,10 @@ a different recording from another source.
   it is confirmed again.
 - Cleartext HTTP is off by default. It can be enabled per source, applies only
   to that source's own host, and is rejected everywhere else.
+- YouTube Music is a separate, optional module using NewPipe Extractor against
+  public content only. It has no account, cookie or premium path, is off by
+  default, and can be switched off at any time in Settings. It is not an
+  official YouTube or Google client and may stop working without notice.
 
 ## Lyrics
 

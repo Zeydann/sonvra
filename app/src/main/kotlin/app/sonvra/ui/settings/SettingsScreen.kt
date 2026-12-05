@@ -57,6 +57,7 @@ fun SettingsScreen(
     onFetchLyricsOnlineChange: (Boolean) -> Unit,
     onClearLyricsCache: () -> Unit,
     onOpenSources: () -> Unit,
+    onYtMusicEnabledChange: (Boolean) -> Unit,
     onWifiQualityChange: (QualityLevel) -> Unit,
     onMobileQualityChange: (QualityLevel) -> Unit,
 ) {
@@ -184,6 +185,15 @@ fun SettingsScreen(
                 }
 
                 item { SectionHeader(stringResource(R.string.settings_sources)) }
+                item {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_ytmusic),
+                        description = stringResource(R.string.settings_ytmusic_desc),
+                        checked = settings.ytMusicEnabled,
+                        enabled = true,
+                        onCheckedChange = onYtMusicEnabledChange,
+                    )
+                }
                 item {
                     ListItem(
                         content = { Text(stringResource(R.string.settings_sources_manage)) },
@@ -372,6 +382,7 @@ private fun SettingsScreenPreview() {
             onFetchLyricsOnlineChange = {},
             onClearLyricsCache = {},
             onOpenSources = {},
+            onYtMusicEnabledChange = {},
             onWifiQualityChange = {},
             onMobileQualityChange = {},
         )

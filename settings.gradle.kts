@@ -11,6 +11,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://jitpack.io") {
+            content {
+                includeGroup("com.github.TeamNewPipe")
+            }
+        }
     }
 }
 
@@ -23,3 +28,4 @@ include(":core:domain")
 include(":core:playback")
 include(":lyrics-lrclib")
 include(":source-subsonic")
+include(":source-ytmusic")

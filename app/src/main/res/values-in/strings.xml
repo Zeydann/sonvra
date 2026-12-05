@@ -218,7 +218,9 @@
     <string name="quality_low">Rendah</string>
     <string name="quality_dialog_note">Sumber yang tidak bisa menyediakan level ini memakai level terdekat yang tersedia.</string>
     <string name="settings_sources_manage">Kelola sumber</string>
-    <string name="settings_sources_manage_desc">Tambahkan server Subsonic atau OpenSubsonic, uji, dan atur prioritas.</string>
+    <string name="settings_sources_manage_desc">Tambahkan server atau sumber, uji, dan atur prioritas.</string>
+    <string name="settings_ytmusic">YouTube Music (tidak resmi)</string>
+    <string name="settings_ytmusic_desc">Izinkan sumber eksperimental ini. Nonaktif secara bawaan; hanya konten publik, tidak berafiliasi dengan Google.</string>
     <string name="sources_title">Sumber</string>
     <string name="sources_add">Tambah sumber</string>
     <string name="sources_add_title">Tambah sumber</string>
@@ -226,6 +228,13 @@
     <string name="sources_empty_title">Belum ada sumber</string>
     <string name="sources_empty_body">Tambahkan server Subsonic atau OpenSubsonic untuk mencari dan memutar dari sana.</string>
     <string name="sources_type_subsonic">Subsonic / OpenSubsonic</string>
+    <string name="sources_type_youtube_music">YouTube Music (tidak resmi)</string>
+    <string name="sources_add_choose">Pilih jenis sumber</string>
+    <string name="sources_add_subsonic_desc">Server Subsonic atau OpenSubsonic milik Anda.</string>
+    <string name="sources_add_youtube_desc">Cari konten publik YouTube Music. Tanpa akun atau cookie.</string>
+    <string name="sources_ytm_enable_first">Aktifkan dulu di Pengaturan.</string>
+    <string name="sources_ytm_legal">Akses tidak resmi ke konten publik. Tidak berafiliasi dengan YouTube atau Google. Layanan ini bisa berhenti kapan saja.</string>
+    <string name="sources_ytm_public">Katalog publik</string>
     <string name="sources_field_name">Nama</string>
     <string name="sources_field_url">URL server</string>
     <string name="sources_field_username">Nama pengguna</string>
@@ -240,6 +249,7 @@
     <string name="sources_health_unreachable">Tidak terjangkau</string>
     <string name="sources_health_checking">Memeriksa</string>
     <string name="sources_cap_lossless">Lossless</string>
+    <string name="sources_cap_lossy">Lossy</string>
     <string name="sources_menu">Tindakan lain</string>
     <string name="sources_browse">Jelajahi</string>
     <string name="sources_test">Uji koneksi</string>
@@ -280,5 +290,6 @@
     <string name="sources_error_certificate">Sertifikat server tidak dapat diverifikasi.</string>
     <string name="sources_error_unavailable">Sumber tidak tersedia.</string>
     <string name="sources_error_unsupported">Server ini tidak mendukung hal tersebut.</string>
+    <string name="sources_error_ytmusic_disabled">Aktifkan YouTube Music di Pengaturan sebelum menambah atau memakai sumber ini.</string>
     <string name="sources_error_malformed">Server mengirim respons yang tidak dapat dibaca Sonvra.</string>
 </resources>

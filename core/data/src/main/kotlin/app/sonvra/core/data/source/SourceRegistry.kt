@@ -4,6 +4,7 @@ import app.sonvra.core.data.network.PinCapture
 import app.sonvra.core.data.network.SourceHttp
 import app.sonvra.core.data.network.TlsPinning
 import app.sonvra.core.data.network.sync
+import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.domain.MusicSource
 import app.sonvra.core.domain.SourceConfig
 import app.sonvra.core.domain.SourceError
@@ -55,6 +56,7 @@ class SourceRegistry @Inject constructor(
     private val secrets: SecretStore,
     private val http: SourceHttp,
     private val factories: Set<@JvmSuppressWildcards SourceFactory>,
+    private val settings: SettingsRepository,
 ) {
 
     private val mutex = Mutex()
@@ -73,11 +75,16 @@ class SourceRegistry @Inject constructor(
     suspend fun config(id: String): SourceConfig? = dao.byId(id)?.toDomain()
 
     suspend fun source(id: String): MusicSource? = mutex.withLock {
-        built[id]?.let { return@withLock it }
         val row = dao.byId(id) ?: return@withLock null
         if (!row.enabled) return@withLock null
-        val secret = secrets.get(id) ?: return@withLock null
         val config = row.toDomain()
+        if (!isAllowed(config)) return@withLock null
+        built[id]?.let { return@withLock it }
+        val secret = if (config.type.requiresSecret()) {
+            secrets.get(id) ?: return@withLock null
+        } else {
+            ""
+        }
         val factory = factories.firstOrNull { it.type == config.type } ?: return@withLock null
         factory.create(config, secret, http.clientFor(config)).also { built[id] = it }
     }
@@ -86,18 +93,25 @@ class SourceRegistry @Inject constructor(
     suspend fun activeSources(): List<MusicSource> {
         val rows = dao.enabled().map { it.toDomain() }
         http.policy.sync(dao.all().map { it.toDomain() })
-        return rows.mapNotNull { row -> if (secrets.get(row.id) == null) null else source(row.id) }
+        return rows.mapNotNull { row ->
+            if (row.type.requiresSecret() && secrets.get(row.id) == null) null else source(row.id)
+        }
     }
 
     suspend fun save(draft: SourceDraft): SourceResult<SourceConfig> {
-        val check = SourceUrl.validate(draft.serverUrl)
-        if (check !is UrlCheck.Ok) {
+        val isYtMusic = draft.type == SourceType.YOUTUBE_MUSIC
+        if (isYtMusic && !settings.current().ytMusicEnabled) {
+            return SourceResult.Failed(SourceError.Unsupported("YOUTUBE_DISABLED"))
+        }
+
+        val check = if (isYtMusic) null else SourceUrl.validate(draft.serverUrl)
+        if (!isYtMusic && check !is UrlCheck.Ok) {
             return SourceResult.Failed(SourceError.InvalidUrl((check as UrlCheck.Invalid).problem.name))
         }
-        if (check.cleartext && !draft.allowCleartext) {
+        if (!isYtMusic && check is UrlCheck.Ok && check.cleartext && !draft.allowCleartext) {
             return SourceResult.Failed(SourceError.InvalidUrl("CLEARTEXT_NOT_ALLOWED"))
         }
-        if (draft.username.isBlank()) {
+        if (!isYtMusic && draft.username.isBlank()) {
             return SourceResult.Failed(SourceError.InvalidInput("MISSING_USERNAME"))
         }
         if (factories.none { it.type == draft.type }) {
@@ -106,23 +120,25 @@ class SourceRegistry @Inject constructor(
 
         val existing = draft.id?.let { dao.byId(it) }
         val password = draft.password
-        if (existing == null && password.isNullOrBlank()) {
+        if (existing == null && !isYtMusic && password.isNullOrBlank()) {
             return SourceResult.Failed(SourceError.InvalidInput("MISSING_PASSWORD"))
         }
 
+        val normalizedUrl = if (isYtMusic) YOUTUBE_MUSIC_URL else (check as UrlCheck.Ok).normalized
         val now = System.currentTimeMillis()
         val id = existing?.id ?: UUID.randomUUID().toString()
         val row = if (existing == null) {
             SourceEntity(
                 id = id,
                 type = draft.type.name,
-                displayName = draft.displayName.trim().ifBlank { check.normalized },
-                serverUrl = check.normalized,
-                username = draft.username.trim(),
+                displayName = draft.displayName.trim()
+                    .ifBlank { if (isYtMusic) YOUTUBE_MUSIC_NAME else normalizedUrl },
+                serverUrl = normalizedUrl,
+                username = if (isYtMusic) "" else draft.username.trim(),
                 enabled = true,
                 priority = (dao.all().maxOfOrNull { it.priority } ?: -1) + 1,
-                allowSelfSigned = draft.allowSelfSigned,
-                allowCleartext = draft.allowCleartext,
+                allowSelfSigned = if (isYtMusic) false else draft.allowSelfSigned,
+                allowCleartext = if (isYtMusic) false else draft.allowCleartext,
                 certificatePin = null,
                 healthStatus = "unreachable",
                 healthDetail = "Not checked yet",
@@ -130,20 +146,32 @@ class SourceRegistry @Inject constructor(
                 createdAtMs = now,
             )
         } else {
-            val urlChanged = existing.serverUrl != check.normalized
-            val userChanged = existing.username != draft.username.trim()
-            val secretChanged = !password.isNullOrEmpty()
-            val keepPin = existing.allowSelfSigned && draft.allowSelfSigned && !urlChanged
+            val urlChanged = !isYtMusic && existing.serverUrl != normalizedUrl
+            val userChanged = !isYtMusic && existing.username != draft.username.trim()
+            val secretChanged = !isYtMusic && !password.isNullOrEmpty()
+            val keepPin = !isYtMusic &&
+                existing.allowSelfSigned &&
+                draft.allowSelfSigned &&
+                !urlChanged
             SourceEntity(
                 id = id,
                 type = existing.type,
-                displayName = draft.displayName.trim().ifBlank { check.normalized },
-                serverUrl = check.normalized,
-                username = draft.username.trim(),
+                displayName = draft.displayName.trim()
+                    .ifBlank { if (isYtMusic) YOUTUBE_MUSIC_NAME else normalizedUrl },
+                serverUrl = if (existing.type == SourceType.YOUTUBE_MUSIC.name) {
+                    YOUTUBE_MUSIC_URL
+                } else {
+                    normalizedUrl
+                },
+                username = if (existing.type == SourceType.YOUTUBE_MUSIC.name) {
+                    ""
+                } else {
+                    draft.username.trim()
+                },
                 enabled = existing.enabled,
                 priority = existing.priority,
-                allowSelfSigned = draft.allowSelfSigned,
-                allowCleartext = draft.allowCleartext,
+                allowSelfSigned = if (isYtMusic) false else draft.allowSelfSigned,
+                allowCleartext = if (isYtMusic) false else draft.allowCleartext,
                 certificatePin = if (keepPin) existing.certificatePin else null,
                 healthStatus = if (urlChanged || userChanged || secretChanged) {
                     "unreachable"
@@ -164,7 +192,7 @@ class SourceRegistry @Inject constructor(
             )
         }
 
-        if (!password.isNullOrEmpty()) secrets.put(id, password)
+        if (!isYtMusic && !password.isNullOrEmpty()) secrets.put(id, password)
         dao.upsert(row)
         invalidate(id)
         http.policy.sync(all())
@@ -198,9 +226,16 @@ class SourceRegistry @Inject constructor(
             SourceError.Unavailable("Source was deleted"),
         )
         val config = row.toDomain()
-        val secret = secrets.get(id) ?: return ConnectionTest.Failed(
-            SourceError.Unauthorized("Password is not stored"),
-        )
+        if (!isAllowed(config)) {
+            return ConnectionTest.Failed(SourceError.Unsupported("YOUTUBE_DISABLED"))
+        }
+        val secret = if (config.type.requiresSecret()) {
+            secrets.get(id) ?: return ConnectionTest.Failed(
+                SourceError.Unauthorized("Password is not stored"),
+            )
+        } else {
+            ""
+        }
         val factory = factories.firstOrNull { it.type == config.type }
             ?: return ConnectionTest.Failed(SourceError.Unsupported("source type"))
 
@@ -325,7 +360,17 @@ class SourceRegistry @Inject constructor(
     private fun invalidateAll() {
         built.clear()
     }
+
+    /** The kill switch applies to every runtime path, not only the editor. */
+    private suspend fun isAllowed(config: SourceConfig): Boolean =
+        config.type != SourceType.YOUTUBE_MUSIC || settings.current().ytMusicEnabled
 }
+
+/** Credential-less sources never block on a stored secret. */
+private fun SourceType.requiresSecret(): Boolean = this == SourceType.SUBSONIC
+
+private const val YOUTUBE_MUSIC_URL = "https://music.youtube.com"
+private const val YOUTUBE_MUSIC_NAME = "YouTube Music"
 
 internal fun SourceEntity.toDomain(): SourceConfig = SourceConfig(
     id = id,

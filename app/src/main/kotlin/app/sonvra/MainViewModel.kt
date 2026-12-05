@@ -60,6 +60,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setFetchLyricsOnline(enabled) }
     }
 
+    fun setYtMusicEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setYtMusicEnabled(enabled) }
+    }
+
     fun clearLyricsCache() {
         viewModelScope.launch { lyricsRepository.clearCache() }
     }

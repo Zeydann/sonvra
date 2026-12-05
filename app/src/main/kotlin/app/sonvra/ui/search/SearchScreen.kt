@@ -215,7 +215,7 @@ private fun SearchSongList(
             }
             itemsIndexed(
                 group.tracks,
-                key = { _, track -> ":" },
+                key = { index, track -> "${group.sourceId}:${track.id}:$index" },
             ) { index, track ->
                 LibraryTrackRow(
                     track = track,
