@@ -31,6 +31,17 @@ data class ArtistDetailRoute(val artistName: String)
 @Serializable
 data class PlaylistDetailRoute(val playlistId: Long)
 
+@Serializable
+data object SourcesRoute
+
+@Serializable
+data class SourceBrowseRoute(
+    val sourceId: String,
+    val kind: String,
+    val id: String? = null,
+    val title: String? = null,
+)
+
 internal enum class TopLevelDestination(
     val route: Any,
     val labelRes: Int,

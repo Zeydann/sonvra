@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
                         mainViewModel.clearLyricsCache()
                         lyricsViewModel.reset()
                     },
+                    onWifiQualityChange = mainViewModel::setWifiQuality,
+                    onMobileQualityChange = mainViewModel::setMobileQuality,
                     lyricsState = lyricsState,
                     onRequestLyrics = lyricsViewModel::load,
                     onRetryLyrics = { track ->

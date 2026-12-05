@@ -81,6 +81,7 @@ fun LibraryTrackRow(
     modifier: Modifier = Modifier,
     showFavorite: Boolean = true,
     onAddToPlaylist: ((Track) -> Unit)? = null,
+    sourceLabel: String? = null,
 ) {
     Row(
         modifier = modifier
@@ -109,6 +110,15 @@ fun LibraryTrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (sourceLabel != null) {
+                Text(
+                    text = sourceLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (showFavorite) {
             IconButton(onClick = onToggleFavorite) {

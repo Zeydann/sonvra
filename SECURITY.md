@@ -1,0 +1,54 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please do not open a public issue for a security problem. Use GitHub's private
+vulnerability reporting for this repository:
+
+<https://github.com/Zeydann/sonvra/security/advisories/new>
+
+Include the affected version or commit, the steps to reproduce, and the impact.
+You should get an acknowledgement within a few days. Please give a reasonable
+window to ship a fix before publishing details.
+
+## Supported versions
+
+Only the latest milestone build on the default branch is supported. There are no
+maintained release branches yet.
+
+## How Sonvra handles security
+
+- **No tracking.** No ads, analytics, telemetry, crash-reporting SDKs or
+  Firebase components are included. The app makes network requests only for
+  features the user turns on.
+- **No hosted media.** Sonvra is a client. It does not host, proxy or distribute
+  music. Sources connect directly to servers the user configures.
+- **Credentials.** Source passwords are stored encrypted with an AES-256/GCM
+  key held by Android Keystore. Ciphertext lives in `noBackupFilesDir`. The
+  source id is bound as associated data, so a secret cannot be decrypted under a
+  different source. Passwords are not written to URLs, logs or crash reports.
+  Use the in-app redaction helper when adding logging around requests.
+- **HTTPS by default.** Cleartext HTTP is denied by a single shared OkHttp
+  policy. A user may opt in per source; even then only that source's own host is
+  allowed, and redirects to other hosts are rejected. Lyrics and artwork stay
+  HTTPS-only. Media3 playback uses a host-scoped variant of the same gate
+  because Media3 does not carry the source tag.
+- **Bad certificates.** A self-signed certificate is never trusted silently.
+  Sonvra shows its SHA-256 fingerprint and requires confirmation, then stores
+  the pin per source. A changed fingerprint blocks the source until the user
+  confirms the new one.
+- **Least privilege.** The app requests audio read access, notifications for
+  playback, and foreground-service permissions. It does not request contacts,
+  location, camera, microphone or broad storage access.
+- **Backups.** `android:allowBackup="false"`, and secrets live outside any backup
+  location, so a device backup cannot carry another user's credentials.
+- **Third-party services.** Spotify import, when added, must use the official
+  Web API. Any unofficial service integration is kept in its own Gradle module
+  so it can be removed without touching the rest of the app. Sonvra is not
+  affiliated with Google, YouTube or Spotify.
+
+## Out of scope
+
+- A server the user configures being malicious or misconfigured.
+- Loss of data caused by clearing app storage or uninstalling the app.
+- Vulnerabilities in third-party servers, routers or operating systems.

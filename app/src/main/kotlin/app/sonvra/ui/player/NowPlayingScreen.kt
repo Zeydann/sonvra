@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -31,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
@@ -65,6 +67,7 @@ fun NowPlayingScreen(
     backProgress: Float,
     onCollapse: () -> Unit,
     onOpenQueue: () -> Unit,
+    onOpenStats: () -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onRequestLyrics: (Track) -> Unit,
     onRetryLyrics: (Track) -> Unit,
@@ -132,11 +135,41 @@ fun NowPlayingScreen(
                     contentDescription = stringResource(R.string.playlist_add_to),
                 )
             }
+            IconButton(onClick = onOpenStats) {
+                Icon(
+                    imageVector = Icons.Filled.GraphicEq,
+                    contentDescription = stringResource(R.string.stats_title),
+                )
+            }
             IconButton(onClick = onOpenQueue) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.List,
                     contentDescription = stringResource(R.string.queue_title),
                 )
+            }
+        }
+
+        state.issue?.let { issue ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = playbackIssueText(issue),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+                if (issue.retryable) {
+                    TextButton(onClick = actions.onRetryPlayback) {
+                        Text(stringResource(R.string.playback_retry))
+                    }
+                }
+                TextButton(onClick = actions.onDismissIssue) {
+                    Text(stringResource(R.string.action_close))
+                }
             }
         }
 
@@ -393,6 +426,7 @@ private fun NowPlayingPreview() {
             backProgress = 0f,
             onCollapse = {},
             onOpenQueue = {},
+            onOpenStats = {},
             onAddToPlaylist = {},
             onRequestLyrics = {},
             onRetryLyrics = {},

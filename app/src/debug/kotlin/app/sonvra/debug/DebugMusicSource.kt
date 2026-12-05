@@ -1,18 +1,25 @@
 ﻿package app.sonvra.debug
 
 import android.content.Context
-import app.sonvra.core.domain.MusicSource
-import app.sonvra.core.domain.Quality
-import app.sonvra.core.domain.SourceHealth
-import app.sonvra.core.domain.Stream
 import app.sonvra.R
+import app.sonvra.core.domain.BrowseNode
+import app.sonvra.core.domain.BrowsePage
+import app.sonvra.core.domain.MusicSource
+import app.sonvra.core.domain.QualityLevel
+import app.sonvra.core.domain.SearchPage
+import app.sonvra.core.domain.SourceCapabilities
+import app.sonvra.core.domain.SourceError
+import app.sonvra.core.domain.SourceHealth
+import app.sonvra.core.domain.SourceResult
+import app.sonvra.core.domain.SourceType
+import app.sonvra.core.domain.StreamHandle
 import app.sonvra.core.domain.Track
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Debug-only source. Exists because M2 has no real music source yet.
+ * Debug-only source.
  *
  * Audio files are synthesized for Sonvra and released as CC0-1.0:
  * `sonvra_debug_1.wav` (Aurora Drift), `sonvra_debug_2.wav` (Night Bus),
@@ -27,8 +34,14 @@ class DebugMusicSource @Inject constructor(
 ) : MusicSource {
 
     override val id: String = "debug-tones"
+    override val type: SourceType = SourceType.DEBUG
     override val displayName: String = "Sonvra test tones"
-    override val canServeLossless: Boolean = false
+    override val capabilities: SourceCapabilities = SourceCapabilities(
+        browse = false,
+        coverArt = false,
+        lossless = true,
+        maxBitrateKbps = 1411,
+    )
 
     private val tracks: List<Track> = listOf(
         Track(
@@ -63,22 +76,52 @@ class DebugMusicSource @Inject constructor(
         "debug-3" to R.raw.sonvra_debug_3,
     )
 
-    override suspend fun health(): SourceHealth = SourceHealth.OK
+    override suspend fun health(): SourceHealth = SourceHealth.Ok()
 
-    override suspend fun search(query: String, limit: Int): List<Track> {
-        if (query.isBlank()) return tracks.take(limit)
-        return tracks
-            .filter { it.title.contains(query, ignoreCase = true) }
-            .take(limit)
+    override suspend fun search(
+        query: String,
+        limit: Int,
+        cursor: String?,
+    ): SourceResult<SearchPage> {
+        val matches = if (query.isBlank()) {
+            tracks
+        } else {
+            tracks.filter { it.title.contains(query, ignoreCase = true) }
+        }
+        return SourceResult.Success(SearchPage(matches.take(limit)))
     }
 
-    override suspend fun stream(trackId: String, quality: Quality): Stream? {
-        val rawId = rawByTrackId[trackId] ?: return null
-        return Stream(
-            url = "android.resource://${context.packageName}/$rawId",
-            mimeType = "audio/wav",
-            lossless = false,
+    override suspend fun browse(node: BrowseNode): SourceResult<BrowsePage> =
+        SourceResult.Failed(SourceError.Unsupported("Debug source has no browse tree"))
+
+    override suspend fun stream(
+        track: Track,
+        level: QualityLevel,
+    ): SourceResult<StreamHandle> {
+        val rawId = rawByTrackId[track.id] ?: return SourceResult.Missing("track")
+        return SourceResult.Success(
+            StreamHandle(
+                url = "android.resource://${context.packageName}/$rawId",
+                mimeType = "audio/wav",
+                codec = "pcm",
+                bitrateKbps = 1_411,
+                sampleRateHz = 44_100,
+                bitDepth = 16,
+                lossless = true,
+                transcoded = false,
+                durationMs = track.durationMs,
+                sourceName = displayName,
+            ),
         )
     }
-}
 
+    override suspend fun coverArt(
+        coverArtId: String,
+        sizePx: Int?,
+    ): SourceResult<ByteArray> = SourceResult.Failed(
+        SourceError.Unsupported("Debug source has no artwork"),
+    )
+
+    override suspend fun star(trackId: String, starred: Boolean): SourceResult<Unit> =
+        SourceResult.Failed(SourceError.Unsupported("Debug source cannot star"))
+}

@@ -9,8 +9,30 @@ Material 3 only, single activity, Kotlin and Compose.
 
 ## Status
 
-Milestone 5 of 9: Now Playing shows synchronized lyrics from LRCLIB with
-line highlighting, auto-scroll, and tap-to-seek, backed by a local cache.
+Milestone 6a of 9: pluggable sources. Subsonic and OpenSubsonic servers can be
+added, tested, prioritised, browsed and searched alongside the local library.
+Each source reports what it can actually deliver, and playback never upgrades a
+lossy stream to a lossless label.
+
+## Sources
+
+Sources are isolated Gradle modules behind one contract. A track is always
+resolved through the source that issued its id; Sonvra never silently swaps in
+a different recording from another source.
+
+- Search fans out across enabled sources in priority order. Every group is
+  labelled with the source it came from, and a failing source shows its own
+  error instead of disappearing.
+- The Subsonic module uses the official API with token + per-request salt
+  authentication. The password is never placed in a URL.
+- Quality is chosen per connection (Wi-Fi or mobile data) in Settings. A
+  source that cannot provide lossless is asked for the closest lossy level and
+  its stream is never relabelled as lossless.
+- Self-signed certificates use trust-on-first-use: the SHA-256 fingerprint is
+  shown before it is trusted, and a changed fingerprint blocks the source until
+  it is confirmed again.
+- Cleartext HTTP is off by default. It can be enabled per source, applies only
+  to that source's own host, and is rejected everywhere else.
 
 ## Lyrics
 
@@ -36,6 +58,12 @@ Unit tests and lint:
 ./gradlew testDebugUnitTest
 ./gradlew lintDebug
 ```
+
+## Privacy and security
+
+Sonvra has no ads, trackers, analytics or Firebase SDKs. It hosts no media and
+is not affiliated with Google, YouTube or Spotify. See `SECURITY.md` for the
+full security policy and how to report a problem.
 
 ## License
 

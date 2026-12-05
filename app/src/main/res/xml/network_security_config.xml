@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  HTTP is permitted at the platform level only so an explicitly opted-in
+  source can be reached. The app still denies cleartext by default: every
+  request passes through CleartextPolicy in the shared OkHttp client, which
+  rejects plain HTTP unless the destination host belongs to a source whose
+  owner turned "Allow unencrypted HTTP" on. HTTPS stays the default.
+-->
 <network-security-config>
-    <!-- Sonvra only talks to HTTPS endpoints. -->
-    <base-config cleartextTrafficPermitted="false" />
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

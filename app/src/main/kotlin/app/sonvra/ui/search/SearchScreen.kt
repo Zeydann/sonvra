@@ -39,6 +39,7 @@ import app.sonvra.R
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
+import app.sonvra.core.domain.SourceSearchGroup
 import app.sonvra.core.domain.Track
 import app.sonvra.ui.library.AlbumGridCard
 import app.sonvra.ui.library.ArtistListRow
@@ -60,8 +61,6 @@ fun SearchScreen(
     state: SearchUiState,
     permissionGranted: Boolean,
     onQueryChange: (String) -> Unit,
-    onRequestPermission: () -> Unit,
-    onOpenAppSettings: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onOpenAlbum: (Album) -> Unit,
@@ -75,16 +74,12 @@ fun SearchScreen(
         TopAppBar(title = { Text(stringResource(R.string.nav_search)) })
 
         if (!permissionGranted) {
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                LibraryPermissionPrompt(
-                    onRequestPermission = onRequestPermission,
-                    onOpenAppSettings = onOpenAppSettings,
-                )
-            }
-            return@Column
+            Text(
+                text = stringResource(R.string.search_permission_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
         }
 
         OutlinedTextField(
@@ -152,6 +147,7 @@ fun SearchScreen(
             when (tab) {
                 SearchTab.SONGS -> SearchSongList(
                     tracks = state.songs,
+                    remote = state.remote,
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
                     onAddToPlaylist = onAddToPlaylist,
@@ -180,11 +176,13 @@ fun SearchScreen(
 @Composable
 private fun SearchSongList(
     tracks: List<Track>,
+    remote: List<SourceSearchGroup>,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
 ) {
-    if (tracks.isEmpty()) {
+    val remoteTracks = remote.filter { it.tracks.isNotEmpty() }
+    if (tracks.isEmpty() && remoteTracks.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 text = stringResource(R.string.search_no_results_title),
@@ -205,6 +203,39 @@ private fun SearchSongList(
                 onToggleFavorite = { onToggleFavorite(track) },
                 onAddToPlaylist = onAddToPlaylist,
             )
+        }
+        remoteTracks.forEach { group ->
+            item(key = "header:${group.sourceId}") {
+                Text(
+                    text = group.sourceName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+                )
+            }
+            itemsIndexed(
+                group.tracks,
+                key = { _, track -> ":" },
+            ) { index, track ->
+                LibraryTrackRow(
+                    track = track,
+                    onClick = { onPlayTracks(group.tracks, index) },
+                    onToggleFavorite = {},
+                    showFavorite = false,
+                    onAddToPlaylist = onAddToPlaylist,
+                    sourceLabel = group.sourceName,
+                )
+            }
+        }
+        remote.filter { it.tracks.isEmpty() && it.error != null }.forEach { group ->
+            item(key = "error:${group.sourceId}") {
+                Text(
+                    text = stringResource(R.string.search_source_failed, group.sourceName),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
@@ -298,8 +329,6 @@ private fun SearchScreenPreview() {
             ),
             permissionGranted = true,
             onQueryChange = {},
-            onRequestPermission = {},
-            onOpenAppSettings = {},
             onPlayTracks = { _, _ -> },
             onToggleFavorite = {},
             onOpenAlbum = {},

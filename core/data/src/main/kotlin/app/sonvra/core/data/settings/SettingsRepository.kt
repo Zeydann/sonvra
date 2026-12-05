@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.sonvra.core.domain.LibraryFilter
+import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.LibrarySortField
 import app.sonvra.core.domain.LibrarySurface
 import app.sonvra.core.domain.LibraryView
@@ -35,6 +36,8 @@ class SettingsRepository @Inject constructor(
                 dynamicColor = preferences[Keys.dynamicColor] ?: true,
                 amoled = preferences[Keys.amoled] ?: false,
                 fetchLyricsOnline = preferences[Keys.fetchLyricsOnline] ?: true,
+                wifiQuality = preferences[Keys.wifiQuality]?.toQuality() ?: QualityLevel.LOSSLESS,
+                mobileQuality = preferences[Keys.mobileQuality]?.toQuality() ?: QualityLevel.HIGH,
             )
         }
         .distinctUntilChanged()
@@ -54,6 +57,17 @@ class SettingsRepository @Inject constructor(
     suspend fun setFetchLyricsOnline(enabled: Boolean) {
         dataStore.edit { it[Keys.fetchLyricsOnline] = enabled }
     }
+
+    suspend fun setWifiQuality(level: QualityLevel) {
+        dataStore.edit { it[Keys.wifiQuality] = level.name }
+    }
+
+    suspend fun setMobileQuality(level: QualityLevel) {
+        dataStore.edit { it[Keys.mobileQuality] = level.name }
+    }
+
+    private fun String.toQuality(): QualityLevel =
+        QualityLevel.entries.firstOrNull { it.name == this } ?: QualityLevel.HIGH
 
     fun libraryView(surface: LibrarySurface): Flow<LibraryView> = dataStore.data
         .catch { error ->
@@ -95,5 +109,7 @@ class SettingsRepository @Inject constructor(
         val dynamicColor = booleanPreferencesKey("dynamic_color")
         val amoled = booleanPreferencesKey("amoled")
         val fetchLyricsOnline = booleanPreferencesKey("fetch_lyrics_online")
+        val wifiQuality = stringPreferencesKey("quality_wifi")
+        val mobileQuality = stringPreferencesKey("quality_mobile")
     }
 }

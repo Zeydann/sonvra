@@ -14,4 +14,6 @@ data class PlaybackActions(
     val onQueueItemClick: (Int) -> Unit = {},
     val onAddToQueue: (List<Track>) -> Unit = {},
     val onPlayTracks: (List<Track>, Int) -> Unit = { _, _ -> },
+    val onRetryPlayback: () -> Unit = {},
+    val onDismissIssue: () -> Unit = {},
 )

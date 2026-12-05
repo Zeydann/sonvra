@@ -9,13 +9,17 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import okhttp3.OkHttpClient
 import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import javax.inject.Named
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @AndroidEntryPoint
@@ -23,6 +27,10 @@ class SonvraPlaybackService : MediaSessionService() {
 
     @Inject
     lateinit var snapshotStore: PlaybackSnapshotStore
+
+    @Inject
+    @Named("playback")
+    lateinit var okHttpClient: OkHttpClient
 
     private lateinit var player: ExoPlayer
     private var mediaSession: MediaSession? = null
@@ -38,6 +46,9 @@ class SonvraPlaybackService : MediaSessionService() {
         super.onCreate()
 
         player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(OkHttpDataSource.Factory(okHttpClient)),
+            )
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -129,6 +140,11 @@ class SonvraPlaybackService : MediaSessionService() {
         val entries = (0 until player.mediaItemCount).mapNotNull { index ->
             val item = player.getMediaItemAt(index)
             val uri = item.localConfiguration?.uri?.toString() ?: return@mapNotNull null
+            // Never persist a remote stream URL: it carries per-request auth.
+            // Only local content can be replayed without re-resolving.
+            if (!uri.startsWith("content://") && !uri.startsWith("file://")) {
+                return@mapNotNull null
+            }
             val metadata = item.mediaMetadata
             SavedQueueEntry(
                 mediaId = item.mediaId,

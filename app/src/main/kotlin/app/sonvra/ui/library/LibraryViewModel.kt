@@ -15,6 +15,8 @@ import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LibrarySortField
 import app.sonvra.core.domain.LibrarySurface
 import app.sonvra.core.domain.LibraryView
+import app.sonvra.core.domain.MusicRepository
+import app.sonvra.core.domain.SourceSearchGroup
 import app.sonvra.core.domain.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -72,16 +75,20 @@ data class SearchUiState(
     val songs: List<Track> = emptyList(),
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
+    val remote: List<SourceSearchGroup> = emptyList(),
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
+    val hasRemoteTracks: Boolean get() = remote.any { it.tracks.isNotEmpty() }
     val isEmpty: Boolean
-        get() = hasQuery && songs.isEmpty() && albums.isEmpty() && artists.isEmpty()
+        get() = hasQuery && songs.isEmpty() && albums.isEmpty() && artists.isEmpty() &&
+            !hasRemoteTracks
 }
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val repository: LibraryRepository,
+    private val musicRepository: MusicRepository,
     private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -201,8 +208,15 @@ class LibraryViewModel @Inject constructor(
                     repository.searchTracks(value),
                     repository.searchAlbums(value),
                     repository.searchArtists(value),
-                ) { songs, albums, artists ->
-                    SearchUiState(query = value, songs = songs, albums = albums, artists = artists)
+                    flow { emit(musicRepository.searchAll(value)) },
+                ) { songs, albums, artists, remote ->
+                    SearchUiState(
+                        query = value,
+                        songs = songs,
+                        albums = albums,
+                        artists = artists,
+                        remote = remote,
+                    )
                 }
             }
         }

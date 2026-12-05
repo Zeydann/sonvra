@@ -16,6 +16,36 @@ enum class RepeatMode {
     }
 }
 
+/** What the player is actually decoding, as opposed to what was requested. */
+data class PlaybackStats(
+    val sourceName: String = "",
+    val codec: String? = null,
+    val mimeType: String? = null,
+    val bitrateKbps: Int? = null,
+    val sampleRateHz: Int? = null,
+    val bitDepth: Int? = null,
+    val lossless: Boolean = false,
+    val transcoded: Boolean = false,
+    val fromPlayer: Boolean = false,
+)
+
+enum class PlaybackIssueKind {
+    NETWORK,
+    TIMEOUT,
+    UNAUTHORIZED,
+    FORBIDDEN,
+    NOT_FOUND,
+    SERVER,
+    SOURCE_UNAVAILABLE,
+    UNKNOWN,
+}
+
+data class PlaybackIssue(
+    val kind: PlaybackIssueKind,
+    val code: Int? = null,
+    val retryable: Boolean = true,
+)
+
 data class PlaybackUiState(
     val connected: Boolean = false,
     val isPlaying: Boolean = false,
@@ -27,6 +57,8 @@ data class PlaybackUiState(
     val bufferedPositionMs: Long = 0L,
     val shuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
+    val stats: PlaybackStats = PlaybackStats(),
+    val issue: PlaybackIssue? = null,
 )
 
 /** Pure index math for the queue sheet drag handle. */

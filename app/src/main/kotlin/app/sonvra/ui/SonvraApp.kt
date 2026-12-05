@@ -69,6 +69,13 @@ import app.sonvra.ui.player.MiniPlayer
 import app.sonvra.ui.player.LyricsUiState
 import app.sonvra.ui.player.NowPlayingScreen
 import app.sonvra.ui.player.PlaybackActions
+import app.sonvra.ui.player.StatsForNerdsSheet
+import app.sonvra.ui.sources.BrowseViewModel
+import app.sonvra.ui.sources.SourceBrowseScreen
+import app.sonvra.ui.sources.SourcesScreen
+import app.sonvra.ui.sources.SourcesViewModel
+import app.sonvra.core.domain.BrowseKind
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.sonvra.ui.player.QueueSheet
 import app.sonvra.ui.search.SearchScreen
 import app.sonvra.ui.settings.SettingsScreen
@@ -91,6 +98,8 @@ fun SonvraApp(
     onAmoledChange: (Boolean) -> Unit,
     onFetchLyricsOnlineChange: (Boolean) -> Unit,
     onClearLyricsCache: () -> Unit,
+    onWifiQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
+    onMobileQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
     lyricsState: LyricsUiState,
     onRequestLyrics: (Track) -> Unit,
     onRetryLyrics: (Track) -> Unit,
@@ -98,6 +107,7 @@ fun SonvraApp(
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     var queueVisible by rememberSaveable { mutableStateOf(false) }
+    var statsVisible by rememberSaveable { mutableStateOf(false) }
     var addToPlaylistTracks by remember { mutableStateOf<List<Track>?>(null) }
     var backProgress by remember { mutableFloatStateOf(0f) }
     var notificationAsked by rememberSaveable { mutableStateOf(false) }
@@ -174,6 +184,7 @@ fun SonvraApp(
                     backProgress = backProgress,
                     onCollapse = { expanded = false },
                     onOpenQueue = { queueVisible = true },
+                    onOpenStats = { statsVisible = true },
                     onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
                     onRequestLyrics = onRequestLyrics,
                     onRetryLyrics = onRetryLyrics,
@@ -199,6 +210,8 @@ fun SonvraApp(
                     onAmoledChange = onAmoledChange,
                     onFetchLyricsOnlineChange = onFetchLyricsOnlineChange,
                     onClearLyricsCache = onClearLyricsCache,
+                    onWifiQualityChange = onWifiQualityChange,
+                    onMobileQualityChange = onMobileQualityChange,
                     onRequestPermission = requestAudioPermission,
                     onOpenAppSettings = openAppSettings,
                     onExpandPlayer = { expanded = true },
@@ -210,6 +223,13 @@ fun SonvraApp(
                 )
             }
         }
+    }
+
+    if (statsVisible) {
+        StatsForNerdsSheet(
+            stats = playbackState.stats,
+            onDismiss = { statsVisible = false },
+        )
     }
 
     if (queueVisible) {
@@ -249,6 +269,8 @@ private fun MainScaffold(
     onAmoledChange: (Boolean) -> Unit,
     onFetchLyricsOnlineChange: (Boolean) -> Unit,
     onClearLyricsCache: () -> Unit,
+    onWifiQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
+    onMobileQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onExpandPlayer: () -> Unit,
@@ -308,8 +330,6 @@ private fun MainScaffold(
                         state = searchState,
                         permissionGranted = libraryState.permissionGranted,
                         onQueryChange = libraryViewModel::onSearchQueryChange,
-                        onRequestPermission = onRequestPermission,
-                        onOpenAppSettings = onOpenAppSettings,
                         onPlayTracks = actions.onPlayTracks,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
                         onOpenAlbum = { album ->
@@ -416,6 +436,42 @@ private fun MainScaffold(
                         onAmoledChange = onAmoledChange,
                         onFetchLyricsOnlineChange = onFetchLyricsOnlineChange,
                         onClearLyricsCache = onClearLyricsCache,
+                        onOpenSources = { navController.navigate(SourcesRoute) },
+                        onWifiQualityChange = onWifiQualityChange,
+                        onMobileQualityChange = onMobileQualityChange,
+                    )
+                }
+                composable<SourcesRoute> {
+                    val sourcesViewModel: SourcesViewModel = hiltViewModel()
+                    SourcesScreen(
+                        viewModel = sourcesViewModel,
+                        onBack = { navController.popBackStack() },
+                        onBrowse = { source ->
+                            navController.navigate(
+                                SourceBrowseRoute(
+                                    sourceId = source.id,
+                                    kind = BrowseKind.ARTISTS.name,
+                                    title = source.displayName,
+                                ),
+                            )
+                        },
+                    )
+                }
+                composable<SourceBrowseRoute> { entry ->
+                    val route = entry.toRoute<SourceBrowseRoute>()
+                    val browseViewModel: BrowseViewModel = hiltViewModel()
+                    SourceBrowseScreen(
+                        viewModel = browseViewModel,
+                        title = route.title,
+                        onBack = { navController.popBackStack() },
+                        onOpen = { kind, id, title ->
+                            navController.navigate(
+                                SourceBrowseRoute(route.sourceId, kind.name, id, title),
+                            )
+                        },
+                        onPlayTracks = actions.onPlayTracks,
+                        onAddToQueue = actions.onAddToQueue,
+                        onAddToPlaylist = onAddToPlaylist,
                     )
                 }
             }

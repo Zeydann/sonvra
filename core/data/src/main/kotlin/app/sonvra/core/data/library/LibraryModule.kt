@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import app.sonvra.core.data.library.LyricsCacheDao
 import app.sonvra.core.data.lyrics.DefaultLyricsRepository
+import app.sonvra.core.data.source.SourceDao
+import app.sonvra.core.data.source.SourceTrackDao
 import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LyricsRepository
 import app.sonvra.core.domain.MusicSource
@@ -29,6 +31,7 @@ object LibraryDatabaseModule {
             .addMigrations(
                 SonvraMigrations.MIGRATION_1_2,
                 SonvraMigrations.MIGRATION_2_3,
+                SonvraMigrations.MIGRATION_3_4,
             )
             .build()
 
@@ -43,6 +46,12 @@ object LibraryDatabaseModule {
 
     @Provides
     fun provideLyricsCacheDao(database: SonvraDatabase): LyricsCacheDao = database.lyricsCacheDao()
+
+    @Provides
+    fun provideSourceDao(database: SonvraDatabase): SourceDao = database.sourceDao()
+
+    @Provides
+    fun provideSourceTrackDao(database: SonvraDatabase): SourceTrackDao = database.sourceTrackDao()
 }
 
 @Module

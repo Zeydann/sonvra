@@ -1,5 +1,7 @@
 package app.sonvra.core.data.settings
 
+import app.sonvra.core.domain.QualityLevel
+
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
@@ -11,4 +13,6 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     val amoled: Boolean = false,
     val fetchLyricsOnline: Boolean = true,
+    val wifiQuality: QualityLevel = QualityLevel.LOSSLESS,
+    val mobileQuality: QualityLevel = QualityLevel.HIGH,
 )

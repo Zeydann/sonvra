@@ -54,6 +54,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:playback"))
     implementation(project(":lyrics-lrclib"))
+    implementation(project(":source-subsonic"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

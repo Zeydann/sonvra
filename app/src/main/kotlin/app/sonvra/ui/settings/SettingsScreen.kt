@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,12 +21,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -37,6 +43,7 @@ import app.sonvra.BuildConfig
 import app.sonvra.R
 import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.ThemeMode
+import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import kotlinx.coroutines.launch
 
@@ -49,11 +56,40 @@ fun SettingsScreen(
     onAmoledChange: (Boolean) -> Unit,
     onFetchLyricsOnlineChange: (Boolean) -> Unit,
     onClearLyricsCache: () -> Unit,
+    onOpenSources: () -> Unit,
+    onWifiQualityChange: (QualityLevel) -> Unit,
+    onMobileQualityChange: (QualityLevel) -> Unit,
 ) {
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val cacheClearedMessage = stringResource(R.string.settings_lyrics_cache_cleared)
+    var qualityTarget by remember { mutableStateOf<QualityTarget?>(null) }
+
+    qualityTarget?.let { target ->
+        QualityDialog(
+            title = stringResource(
+                if (target == QualityTarget.WIFI) {
+                    R.string.settings_quality_wifi
+                } else {
+                    R.string.settings_quality_mobile
+                },
+            ),
+            selected = if (target == QualityTarget.WIFI) {
+                settings.wifiQuality
+            } else {
+                settings.mobileQuality
+            },
+            onSelect = { level ->
+                when (target) {
+                    QualityTarget.WIFI -> onWifiQualityChange(level)
+                    QualityTarget.MOBILE -> onMobileQualityChange(level)
+                }
+                qualityTarget = null
+            },
+            onDismiss = { qualityTarget = null },
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -119,13 +155,44 @@ fun SettingsScreen(
                     )
                 }
 
+                item { SectionHeader(stringResource(R.string.settings_quality)) }
+                item {
+                    ListItem(
+                        content = { Text(stringResource(R.string.settings_quality_wifi)) },
+                        supportingContent = { Text(settings.wifiQuality.label()) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { qualityTarget = QualityTarget.WIFI },
+                    )
+                }
+                item {
+                    ListItem(
+                        content = { Text(stringResource(R.string.settings_quality_mobile)) },
+                        supportingContent = { Text(settings.mobileQuality.label()) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { qualityTarget = QualityTarget.MOBILE },
+                    )
+                }
+                item {
+                    Text(
+                        text = stringResource(R.string.settings_quality_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+
                 item { SectionHeader(stringResource(R.string.settings_sources)) }
                 item {
                     ListItem(
-                        content = { Text(stringResource(R.string.settings_sources_none)) },
+                        content = { Text(stringResource(R.string.settings_sources_manage)) },
                         supportingContent = {
-                            Text(stringResource(R.string.settings_sources_none_desc))
+                            Text(stringResource(R.string.settings_sources_manage_desc))
                         },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(onClick = onOpenSources),
                     )
                 }
 
@@ -227,6 +294,66 @@ private fun SwitchSetting(
     )
 }
 
+private enum class QualityTarget { WIFI, MOBILE }
+
+@Composable
+private fun QualityLevel.label(): String = stringResource(
+    when (this) {
+        QualityLevel.LOSSLESS -> R.string.quality_lossless
+        QualityLevel.HIGH -> R.string.quality_high
+        QualityLevel.MEDIUM -> R.string.quality_medium
+        QualityLevel.LOW -> R.string.quality_low
+    },
+)
+
+@Composable
+private fun QualityDialog(
+    title: String,
+    selected: QualityLevel,
+    onSelect: (QualityLevel) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                QualityLevel.entries.forEach { level ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(
+                                selected = level == selected,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(level) },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = level == selected, onClick = null)
+                        Text(
+                            text = level.label(),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.quality_dialog_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
+}
+
 private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.theme_system
     ThemeMode.LIGHT -> R.string.theme_light
@@ -244,6 +371,9 @@ private fun SettingsScreenPreview() {
             onAmoledChange = {},
             onFetchLyricsOnlineChange = {},
             onClearLyricsCache = {},
+            onOpenSources = {},
+            onWifiQualityChange = {},
+            onMobileQualityChange = {},
         )
     }
 }

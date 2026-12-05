@@ -1,27 +1,140 @@
 package app.sonvra.core.data.music
 
+import app.sonvra.core.data.quality.QualityPolicy
+import app.sonvra.core.data.source.SourceRegistry
+import app.sonvra.core.domain.BrowseNode
+import app.sonvra.core.domain.BrowsePage
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.MusicSource
-import app.sonvra.core.domain.Quality
-import app.sonvra.core.domain.Stream
+import app.sonvra.core.domain.QualityLevel
+import app.sonvra.core.domain.QualitySelection
+import app.sonvra.core.domain.SourceError
+import app.sonvra.core.domain.SourceResult
+import app.sonvra.core.domain.SourceSearchGroup
+import app.sonvra.core.domain.StreamHandle
 import app.sonvra.core.domain.Track
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Singleton
 class DefaultMusicRepository @Inject constructor(
-    private val sources: Set<@JvmSuppressWildcards MusicSource>,
+    private val fixedSources: Set<@JvmSuppressWildcards MusicSource>,
+    private val registry: SourceRegistry,
+    private val qualityPolicy: QualityPolicy,
 ) : MusicRepository {
 
-    override suspend fun search(query: String, limit: Int): List<Track> =
-        sources
-            .sortedBy { it.id }
-            .flatMap { source ->
-                runCatching { source.search(query, limit) }.getOrDefault(emptyList())
+    override suspend fun searchAll(
+        query: String,
+        limit: Int,
+    ): List<SourceSearchGroup> = coroutineScope {
+        // A blank query feeds the debug home fixtures only. Remote sources are
+        // never asked to dump their whole catalogue for an empty search box.
+        val sources = if (query.isBlank()) {
+            fixedSources.sortedBy { it.id }
+        } else {
+            fixedSources.sortedBy { it.id } + registry.activeSources()
+        }
+        sources.map { source ->
+            async {
+                if (!source.capabilities.search) {
+                    return@async group(source, emptyList(), null)
+                }
+                val result = withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
+                    source.search(query, limit)
+                }
+                when (result) {
+                    null -> group(source, emptyList(), SourceError.Timeout("Search timed out"))
+                    is SourceResult.Success -> group(source, result.value.tracks, null)
+                    is SourceResult.Missing -> group(source, emptyList(), null)
+                    is SourceResult.Failed -> group(source, emptyList(), result.error)
+                }
             }
+        }.awaitAll()
+    }
 
-    override suspend fun resolve(track: Track, quality: Quality): Stream? =
-        sources
-            .firstOrNull { it.id == track.sourceId }
-            ?.let { source -> runCatching { source.stream(track.id, quality) }.getOrNull() }
+    /**
+     * A track is resolved only by the source that issued its id. Falling back
+     * to another source would silently play a different recording, which is
+     * worse than showing an error.
+     */
+    override suspend fun resolve(
+        track: Track,
+        level: QualityLevel?,
+    ): SourceResult<StreamHandle> {
+        val source = allSources().firstOrNull { it.id == track.sourceId }
+            ?: return SourceResult.Failed(
+                SourceError.Unavailable("Source for this track is disabled or deleted"),
+            )
+        val requested = level ?: qualityPolicy.currentLevel()
+        val effective = QualitySelection.effective(requested, source.capabilities)
+        return source.stream(track, effective).let { result ->
+            when (result) {
+                is SourceResult.Success -> SourceResult.Success(
+                    result.value.copy(
+                        sourceName = source.displayName,
+                        lossless = result.value.lossless && source.capabilities.lossless,
+                    ),
+                )
+                is SourceResult.Missing -> result
+                is SourceResult.Failed -> result
+            }
+        }
+    }
+
+    override suspend fun browse(
+        sourceId: String,
+        node: BrowseNode,
+    ): SourceResult<BrowsePage> {
+        val source = registry.source(sourceId)
+            ?: return SourceResult.Failed(SourceError.Unavailable("Source is not available"))
+        if (!source.capabilities.browse) {
+            return SourceResult.Failed(SourceError.Unsupported("Browse"))
+        }
+        return source.browse(node)
+    }
+
+    override suspend fun coverArt(
+        sourceId: String,
+        artworkId: String,
+        sizePx: Int?,
+    ): SourceResult<ByteArray> {
+        val source = registry.source(sourceId)
+            ?: return SourceResult.Failed(SourceError.Unavailable("Source is not available"))
+        return source.coverArt(artworkId, sizePx)
+    }
+
+    override suspend fun star(track: Track, starred: Boolean): SourceResult<Unit> {
+        val source = allSources().firstOrNull { it.id == track.sourceId }
+            ?: return SourceResult.Failed(SourceError.Unavailable("Source is not available"))
+        return source.star(track.id, starred)
+    }
+
+    override suspend fun sourceNames(): Map<String, String> {
+        val remote = registry.all().associate { it.id to it.displayName }
+        val fixed = fixedSources.associate { it.id to it.displayName }
+        return fixed + remote
+    }
+
+    private suspend fun allSources(): List<MusicSource> =
+        fixedSources.sortedBy { it.id } + registry.activeSources()
+
+    private fun group(
+        source: MusicSource,
+        tracks: List<Track>,
+        error: SourceError?,
+    ) = SourceSearchGroup(
+        sourceId = source.id,
+        sourceName = source.displayName,
+        sourceType = source.type,
+        tracks = tracks,
+        error = error,
+    )
+
+    private companion object {
+        const val SEARCH_TIMEOUT_MS = 8_000L
+    }
 }

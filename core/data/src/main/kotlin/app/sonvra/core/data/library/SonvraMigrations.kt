@@ -84,4 +84,58 @@ object SonvraMigrations {
             )
         }
     }
+
+    /**
+     * v4 adds configured sources and the remote catalogue cache. Existing
+     * favourites, history, playlists and cached lyrics are not touched.
+     */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sources` (" +
+                    "`id` TEXT NOT NULL, " +
+                    "`type` TEXT NOT NULL, " +
+                    "`displayName` TEXT NOT NULL, " +
+                    "`serverUrl` TEXT NOT NULL, " +
+                    "`username` TEXT NOT NULL, " +
+                    "`enabled` INTEGER NOT NULL, " +
+                    "`priority` INTEGER NOT NULL, " +
+                    "`allowSelfSigned` INTEGER NOT NULL, " +
+                    "`allowCleartext` INTEGER NOT NULL, " +
+                    "`certificatePin` TEXT, " +
+                    "`healthStatus` TEXT NOT NULL, " +
+                    "`healthDetail` TEXT, " +
+                    "`lastCheckedAtMs` INTEGER NOT NULL, " +
+                    "`createdAtMs` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sources_priority` " +
+                    "ON `sources` (`priority`)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `source_tracks` (" +
+                    "`sourceId` TEXT NOT NULL, " +
+                    "`sourceTrackId` TEXT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`artist` TEXT NOT NULL, " +
+                    "`album` TEXT, " +
+                    "`albumId` TEXT, " +
+                    "`durationMs` INTEGER NOT NULL, " +
+                    "`artworkUri` TEXT, " +
+                    "`mimeType` TEXT, " +
+                    "`isFavorite` INTEGER NOT NULL, " +
+                    "`lastSyncedAtMs` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_source_tracks_sourceId` " +
+                    "ON `source_tracks` (`sourceId`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_source_tracks_lastSyncedAtMs` " +
+                    "ON `source_tracks` (`lastSyncedAtMs`)",
+            )
+        }
+    }
 }

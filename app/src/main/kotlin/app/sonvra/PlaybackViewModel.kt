@@ -34,6 +34,8 @@ class PlaybackViewModel @Inject constructor(
         onPlayTracks = { tracks, index ->
             viewModelScope.launch { playbackManager.play(tracks, index) }
         },
+        onRetryPlayback = playbackManager::retry,
+        onDismissIssue = playbackManager::dismissIssue,
     )
 
     fun play(tracks: List<Track>, index: Int) {

@@ -7,6 +7,7 @@ import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.settings.ThemeMode
 import app.sonvra.core.domain.LyricsRepository
 import app.sonvra.core.domain.MusicRepository
+import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -31,7 +32,11 @@ class MainViewModel @Inject constructor(
 
     /** Only the debug build ships a music source, so this stays empty in release. */
     val debugTracks: StateFlow<List<Track>> = flow {
-        val tracks = if (BuildConfig.DEBUG) musicRepository.search(query = "") else emptyList()
+        val tracks = if (BuildConfig.DEBUG) {
+            musicRepository.searchAll(query = "").flatMap { it.tracks }
+        } else {
+            emptyList()
+        }
         emit(tracks.filter { it.sourceId == DEBUG_SOURCE_ID })
     }.stateIn(
         scope = viewModelScope,
@@ -57,6 +62,14 @@ class MainViewModel @Inject constructor(
 
     fun clearLyricsCache() {
         viewModelScope.launch { lyricsRepository.clearCache() }
+    }
+
+    fun setWifiQuality(level: QualityLevel) {
+        viewModelScope.launch { settingsRepository.setWifiQuality(level) }
+    }
+
+    fun setMobileQuality(level: QualityLevel) {
+        viewModelScope.launch { settingsRepository.setMobileQuality(level) }
     }
 
     private companion object {
