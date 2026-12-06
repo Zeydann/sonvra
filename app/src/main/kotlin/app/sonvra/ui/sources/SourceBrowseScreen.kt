@@ -15,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,7 +88,7 @@ fun SourceBrowseScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator()
+                SonvraLoadingIndicator()
             }
             state.error != null -> Box(
                 modifier = Modifier.fillMaxSize(),

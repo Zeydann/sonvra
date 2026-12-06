@@ -22,7 +22,7 @@ import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -122,9 +122,8 @@ fun LibraryTrackRow(
             }
         }
         if (loading) {
-            CircularProgressIndicator(
+            SonvraLoadingIndicator(
                 modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -407,9 +406,8 @@ fun LibraryScanningIndicator(modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularProgressIndicator(
+        SonvraLoadingIndicator(
             modifier = Modifier.size(18.dp),
-            strokeWidth = 2.dp,
         )
         Spacer(Modifier.width(12.dp))
         Text(
