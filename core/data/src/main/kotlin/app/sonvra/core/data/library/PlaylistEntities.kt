@@ -61,7 +61,10 @@ data class PlaylistTrackEntity(
     val addedAtMs: Long,
 )
 
-/** Aggregate start count per (sourceId, sourceTrackId). */
+/**
+ * Aggregate start count per (sourceId, sourceTrackId). Metadata is snapshotted
+ * on each play so a remote track stays readable in Recents while offline.
+ */
 @Entity(
     tableName = "track_play_stats",
     primaryKeys = ["sourceId", "sourceTrackId"],
@@ -69,6 +72,29 @@ data class PlaylistTrackEntity(
 data class TrackPlayEntity(
     val sourceId: String,
     val sourceTrackId: String,
+    val playCount: Int,
+    val lastPlayedAtMs: Long,
+    val title: String = "",
+    val artist: String = "",
+    val album: String? = null,
+    val durationMs: Long = 0L,
+    val artworkUri: String? = null,
+    val mimeType: String? = null,
+)
+
+/**
+ * One Recents row. Local metadata is preferred from `library_tracks` (it stays
+ * fresh after a rescan) and remote metadata comes from the play snapshot.
+ */
+data class RecentPlayRow(
+    val sourceId: String,
+    val sourceTrackId: String,
+    val title: String,
+    val artist: String,
+    val album: String?,
+    val durationMs: Long,
+    val artworkUri: String?,
+    val mimeType: String?,
     val playCount: Int,
     val lastPlayedAtMs: Long,
 )

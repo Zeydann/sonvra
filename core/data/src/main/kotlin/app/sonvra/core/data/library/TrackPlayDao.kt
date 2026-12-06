@@ -25,4 +25,26 @@ interface TrackPlayDao {
 
     @Query("SELECT * FROM track_play_stats ORDER BY lastPlayedAtMs DESC LIMIT :limit")
     suspend fun recentPlays(limit: Int): List<TrackPlayEntity>
+
+    /**
+     * Recents across every source. Local rows join `library_tracks` so a rescan
+     * refresh keeps the title and cover current; remote rows fall back to the
+     * snapshot written when the play was recorded.
+     */
+    @Query(
+        "SELECT s.sourceId AS sourceId, s.sourceTrackId AS sourceTrackId, " +
+            "COALESCE(NULLIF(t.title, ''), s.title, '') AS title, " +
+            "COALESCE(NULLIF(t.artist, ''), s.artist, '') AS artist, " +
+            "COALESCE(t.album, s.album) AS album, " +
+            "CASE WHEN t.id IS NOT NULL THEN t.durationMs ELSE s.durationMs END AS durationMs, " +
+            "COALESCE(t.artworkUri, s.artworkUri) AS artworkUri, " +
+            "COALESCE(t.mimeType, s.mimeType) AS mimeType, " +
+            "s.playCount AS playCount, s.lastPlayedAtMs AS lastPlayedAtMs " +
+            "FROM track_play_stats s " +
+            "LEFT JOIN library_tracks t " +
+            "ON s.sourceId = 'local' AND s.sourceTrackId = t.id " +
+            "WHERE s.lastPlayedAtMs > 0 AND (t.id IS NOT NULL OR s.title != '') " +
+            "ORDER BY s.lastPlayedAtMs DESC LIMIT :limit",
+    )
+    fun observeRecentPlays(limit: Int): kotlinx.coroutines.flow.Flow<List<RecentPlayRow>>
 }

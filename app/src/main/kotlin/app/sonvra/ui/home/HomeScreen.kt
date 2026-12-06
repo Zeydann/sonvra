@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,8 +72,9 @@ import app.sonvra.ui.library.LibraryUiState
 import app.sonvra.ui.player.TrackArtwork
 import kotlin.math.ceil
 
-private const val RECENTS_PER_PAGE = 8
-private const val RECENTS_COLUMNS = 2
+private const val RECENTS_ROWS = 4
+private val SectionSpacing = 24.dp
+private val RecentRowHeight = 64.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -233,7 +233,7 @@ private fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 8.dp, top = SectionSpacing, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -287,6 +287,7 @@ private fun HeroCard(track: Track, onClick: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
             cornerRadius = 20.dp,
             contentScale = ContentScale.Crop,
+            contentDescription = "${track.title} by ${track.artist}",
         )
         Box(
             modifier = Modifier
@@ -348,35 +349,27 @@ private fun RecentsPager(
     onAddToPlaylist: (Track) -> Unit,
 ) {
     val domainTracks = remember(tracks) { tracks.map { it.track } }
-    val pages = ceil(tracks.size.toFloat() / RECENTS_PER_PAGE).toInt().coerceAtLeast(1)
+    val pages = ceil(tracks.size.toFloat() / RECENTS_ROWS).toInt().coerceAtLeast(1)
     val pagerState = rememberPagerState { pages }
     HorizontalPager(
         state = pagerState,
         contentPadding = PaddingValues(horizontal = 16.dp),
         pageSpacing = 12.dp,
     ) { page ->
-        val start = page * RECENTS_PER_PAGE
-        val slice = tracks.drop(start).take(RECENTS_PER_PAGE)
-        Column(modifier = Modifier.heightIn(min = (4 * 72).dp)) {
-            slice.withIndex().chunked(RECENTS_COLUMNS).forEach { rowItems ->
-                Row(
+        val start = page * RECENTS_ROWS
+        val slice = tracks.drop(start).take(RECENTS_ROWS)
+        // Height follows the rows this page actually has; the pager itself is
+        // as tall as its tallest page, so a short page never pads every shelf.
+        Column(modifier = Modifier.fillMaxWidth()) {
+            slice.forEachIndexed { localIndex, item ->
+                RecentCell(
+                    track = item.track,
+                    index = start + localIndex,
+                    onPlayTracks = onPlayTracks,
+                    tracks = domainTracks,
+                    onAddToPlaylist = onAddToPlaylist,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    rowItems.forEach { (localIndex, item) ->
-                        RecentCell(
-                            track = item.track,
-                            index = start + localIndex,
-                            onPlayTracks = onPlayTracks,
-                            tracks = domainTracks,
-                            onAddToPlaylist = onAddToPlaylist,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (rowItems.size < RECENTS_COLUMNS) {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
+                )
             }
         }
     }
@@ -393,7 +386,7 @@ private fun RecentCell(
 ) {
     Row(
         modifier = modifier
-            .height(72.dp)
+            .height(RecentRowHeight)
             .clip(RoundedCornerShape(12.dp))
             .clickable { onPlayTracks(tracks, index) }
             .padding(vertical = 4.dp, horizontal = 4.dp),

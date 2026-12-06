@@ -154,4 +154,26 @@ object SonvraMigrations {
             )
         }
     }
+
+    /**
+     * v6 snapshots play metadata. Existing rows keep counting; the new columns
+     * default empty, and the Recents query joins the library for local rows so
+     * old plays still resolve their title and cover.
+     */
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `track_play_stats` ADD COLUMN `title` TEXT NOT NULL DEFAULT ''",
+            )
+            db.execSQL(
+                "ALTER TABLE `track_play_stats` ADD COLUMN `artist` TEXT NOT NULL DEFAULT ''",
+            )
+            db.execSQL("ALTER TABLE `track_play_stats` ADD COLUMN `album` TEXT")
+            db.execSQL(
+                "ALTER TABLE `track_play_stats` ADD COLUMN `durationMs` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL("ALTER TABLE `track_play_stats` ADD COLUMN `artworkUri` TEXT")
+            db.execSQL("ALTER TABLE `track_play_stats` ADD COLUMN `mimeType` TEXT")
+        }
+    }
 }

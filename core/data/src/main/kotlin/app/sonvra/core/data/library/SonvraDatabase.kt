@@ -20,7 +20,7 @@ import app.sonvra.core.data.source.SourceTrackEntity
         SourceTrackEntity::class,
         HomeCacheEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class SonvraDatabase : RoomDatabase() {

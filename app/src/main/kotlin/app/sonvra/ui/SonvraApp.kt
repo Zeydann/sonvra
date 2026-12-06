@@ -103,6 +103,7 @@ import kotlinx.coroutines.CancellationException
 fun SonvraApp(
     settings: AppSettings,
     playbackState: PlaybackUiState,
+    progress: kotlinx.coroutines.flow.StateFlow<app.sonvra.core.playback.PlaybackProgress>,
     debugTracks: List<Track>,
     actions: PlaybackActions,
     libraryViewModel: LibraryViewModel,
@@ -195,6 +196,7 @@ fun SonvraApp(
             if (showPlayer) {
                 NowPlayingScreen(
                     state = playbackState,
+                    progress = progress,
                     actions = actions,
                     lyricsState = lyricsState,
                     backProgress = backProgress,
@@ -213,6 +215,7 @@ fun SonvraApp(
                 MainScaffold(
                     settings = settings,
                     playbackState = playbackState,
+                    progress = progress,
                     debugTracks = debugTracks,
                     actions = actions,
                     libraryViewModel = libraryViewModel,
@@ -304,6 +307,7 @@ private const val README_URL = "https://github.com/Zeydann/sonvra#youtube-music-
 private fun MainScaffold(
     settings: AppSettings,
     playbackState: PlaybackUiState,
+    progress: kotlinx.coroutines.flow.StateFlow<app.sonvra.core.playback.PlaybackProgress>,
     debugTracks: List<Track>,
     actions: PlaybackActions,
     libraryViewModel: LibraryViewModel,
@@ -589,6 +593,7 @@ private fun MainScaffold(
             if (playerVisible) {
                 MiniPlayer(
                     state = playbackState,
+                    progress = progress,
                     actions = actions,
                     onExpand = onExpandPlayer,
                     modifier = modifier,

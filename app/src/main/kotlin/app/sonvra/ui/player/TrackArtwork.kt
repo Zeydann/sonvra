@@ -33,6 +33,7 @@ fun TrackArtwork(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 8.dp,
     contentScale: ContentScale = ContentScale.Crop,
+    contentDescription: String? = null,
 ) {
     val context = LocalContext.current
     val request = remember(artworkUri, context) {
@@ -48,7 +49,7 @@ fun TrackArtwork(
         if (request != null) {
             SubcomposeAsyncImage(
                 model = request,
-                contentDescription = null,
+                contentDescription = contentDescription,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
                 loading = {},

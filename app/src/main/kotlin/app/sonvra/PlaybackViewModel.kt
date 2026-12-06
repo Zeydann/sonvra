@@ -15,6 +15,7 @@ class PlaybackViewModel @Inject constructor(
 ) : ViewModel() {
 
     val state = playbackManager.state
+    val progress = playbackManager.progress
 
     val actions: PlaybackActions = PlaybackActions(
         onTogglePlayPause = playbackManager::togglePlayPause,

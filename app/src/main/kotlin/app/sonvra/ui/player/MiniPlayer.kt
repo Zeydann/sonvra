@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,22 +29,27 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.Track
+import app.sonvra.core.playback.PlaybackProgress
 import app.sonvra.core.playback.PlaybackUiState
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun MiniPlayer(
     state: PlaybackUiState,
+    progress: StateFlow<PlaybackProgress>,
     actions: PlaybackActions,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val current = state.current ?: state.loadingTrack ?: return
     val loadingDescription = stringResource(R.string.player_loading_track, current.title)
-    val fraction = if (state.durationMs > 0L) {
-        (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f)
+    val playbackProgress by progress.collectAsStateWithLifecycle()
+    val fraction = if (playbackProgress.durationMs > 0L) {
+        (playbackProgress.positionMs.toFloat() / playbackProgress.durationMs).coerceIn(0f, 1f)
     } else {
         0f
     }
@@ -149,6 +155,9 @@ private fun MiniPlayerPreview() {
                 current = track,
                 durationMs = 24_000L,
                 positionMs = 6_000L,
+            ),
+            progress = kotlinx.coroutines.flow.MutableStateFlow(
+                PlaybackProgress(positionMs = 6_000L, durationMs = 24_000L),
             ),
             actions = PlaybackActions(),
             onExpand = {},

@@ -15,6 +15,7 @@ import app.sonvra.core.domain.LibrarySortField
 import app.sonvra.core.domain.LibraryView
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.MusicSource
+import app.sonvra.core.domain.PlayHistoryRepository
 import app.sonvra.core.domain.SortDirection
 import app.sonvra.core.domain.SourceAlbum
 import app.sonvra.core.domain.SourceAlbumDetail
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -52,6 +54,7 @@ class DefaultHomeFeedRepository @Inject constructor(
     private val settings: SettingsRepository,
     private val cacheDao: HomeCacheDao,
     private val historyDao: TrackPlayDao,
+    private val playHistory: PlayHistoryRepository,
 ) : HomeFeedRepository {
 
     private val remoteSemaphore = Semaphore(MAX_PARALLEL_REMOTE)
@@ -61,7 +64,7 @@ class DefaultHomeFeedRepository @Inject constructor(
     override val refreshFailed: Flow<Boolean> = refreshFailedState
 
     override fun feed(): Flow<HomeFeed> = combine(
-        library.recentlyPlayedTracks(RECENTS_LIMIT),
+        playHistory.recent(RECENTS_LIMIT),
         library.recentTracks(NEW_LIMIT),
         settings.settings,
         cacheDao.observeAll(),
@@ -90,45 +93,39 @@ class DefaultHomeFeedRepository @Inject constructor(
         remoteFailures.set(0)
         val artists = topArtistNames()
         val historyIds = historySeeds(source.id)
-        val now = System.currentTimeMillis()
-        val rows = mutableListOf<HomeCacheEntity>()
 
-        // Albums & singles, seeded by the artists actually in the local library.
-        val albums = fetchAlbums(source, artists)
-        if (albums.isNotEmpty()) {
-            rows += HomeCacheCodec.row(
-                HomeSection(
-                    id = SECTION_ALBUMS,
-                    type = HomeSectionType.ALBUMS,
-                    albums = albums,
-                    isRemote = true,
-                ),
-                now,
-            )
+        // One job per shelf family, each written to Room the moment it is ready.
+        // The feed observes that table, so shelves paint progressively instead of
+        // waiting for the slowest mix. Partial failure only loses its own shelf.
+        coroutineScope {
+            launch {
+                isolated { HomeFeedLogic.albumShelf(fetchAlbums(source, artists)) }
+                    ?.let { writeShelf(it) }
+            }
+            launch {
+                isolated { HomeFeedLogic.mixShelf(fetchMixes(source, historyIds)) }
+                    ?.let { writeShelf(it) }
+            }
+            launch {
+                isolated { fetchArtistShelves(artists) }
+                    ?.forEach { writeShelf(it) }
+            }
         }
 
-        // Because you listened to: mixes seeded by real play history.
-        val mixTracks = fetchMixes(source, historyIds)
-        if (mixTracks.isNotEmpty()) {
-            rows += HomeCacheCodec.row(
-                HomeSection(
-                    id = SECTION_MIX,
-                    type = HomeSectionType.BECAUSE_YOU_LISTENED,
-                    tracks = mixTracks.map { HomeTrack(it) },
-                    isRemote = true,
-                ),
-                now,
-            )
-        }
-
-        // From <artist>: real search results, one shelf per top artist.
-        fetchArtistShelves(artists).forEach { section -> rows += HomeCacheCodec.row(section, now) }
-
-        if (rows.isNotEmpty()) {
-            cacheDao.clear()
-            cacheDao.upsertAll(rows)
-        }
         refreshFailedState.value = remoteFailures.get() > 0
+    }
+
+    private suspend fun writeShelf(section: HomeSection) {
+        cacheDao.upsertAll(listOf(HomeCacheCodec.row(section, System.currentTimeMillis())))
+    }
+
+    /** One failing shelf counts a failure but cannot cancel its siblings. */
+    private suspend fun <T> isolated(block: suspend () -> T?): T? {
+        val result = runCatching { block() }
+        val error = result.exceptionOrNull()
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        if (error != null) remoteFailures.incrementAndGet()
+        return result.getOrNull()
     }
 
     override suspend fun albumDetail(
@@ -235,8 +232,9 @@ class DefaultHomeFeedRepository @Inject constructor(
     ): List<HomeSection> = coroutineScope {
         artists.take(MAX_ARTISTS).map { artist ->
             async {
-                val groups = remoteValue { SourceResult.Success(music.searchAll(artist, ARTIST_LIMIT)) }
-                    ?: return@async null
+                val groups = remoteValue {
+                    SourceResult.Success(music.searchAll(artist, ARTIST_LIMIT))
+                } ?: return@async null
                 val tracks = groups
                     .filter { it.sourceType == SourceType.YOUTUBE_MUSIC }
                     .flatMap { it.tracks }
@@ -289,7 +287,7 @@ class DefaultHomeFeedRepository @Inject constructor(
         )
     }
 
-    /** Runs one remote call inside the shared 2-permit limit and a hard timeout. */
+    /** Runs one remote call inside the shared permit limit and a hard timeout. */
     private suspend fun <T> remoteValue(block: suspend () -> SourceResult<T>): T? {
         val value = withTimeoutOrNull(REMOTE_TIMEOUT_MS) {
             remoteSemaphore.withPermit {
@@ -314,7 +312,7 @@ class DefaultHomeFeedRepository @Inject constructor(
         const val CACHE_TTL_MS = 6 * 60 * 60 * 1_000L
         const val REMOTE_TIMEOUT_MS = 3_000L
         const val ALBUM_TIMEOUT_MS = 8_000L
-        const val MAX_PARALLEL_REMOTE = 2
+        const val MAX_PARALLEL_REMOTE = 4
         const val MAX_ARTISTS = 2
         const val MAX_MIX_SEEDS = 3
         const val HISTORY_SCAN = 60

@@ -1,6 +1,9 @@
 package app.sonvra.core.data.home
 
 import app.sonvra.core.domain.HomeSection
+import app.sonvra.core.domain.HomeSectionType
+import app.sonvra.core.domain.HomeAlbum
+import app.sonvra.core.domain.HomeTrack
 import app.sonvra.core.domain.Track
 
 /**
@@ -32,4 +35,43 @@ internal object HomeFeedLogic {
     /** Remote shelves must disappear entirely when the source kill switch is off. */
     fun visibleSections(sections: List<HomeSection>, remoteEnabled: Boolean): List<HomeSection> =
         if (remoteEnabled) sections else sections.filterNot { it.isRemote }
+
+    /** A shelf is absent when its own result is empty; a failed sibling cannot hide it. */
+    fun albumShelf(albums: List<HomeAlbum>): HomeSection? =
+        if (albums.isEmpty()) {
+            null
+        } else {
+            HomeSection(
+                id = "albums",
+                type = HomeSectionType.ALBUMS,
+                albums = albums,
+                isRemote = true,
+            )
+        }
+
+    fun mixShelf(tracks: List<Track>): HomeSection? =
+        if (tracks.isEmpty()) {
+            null
+        } else {
+            HomeSection(
+                id = "mix",
+                type = HomeSectionType.BECAUSE_YOU_LISTENED,
+                tracks = tracks.map { HomeTrack(it) },
+                isRemote = true,
+            )
+        }
+
+    /**
+     * Combines independent shelf results. Null means "that family failed or had
+     * nothing"; the surviving shelves are returned unchanged.
+     */
+    fun remoteShelves(
+        albums: HomeSection?,
+        mix: HomeSection?,
+        artistShelves: List<HomeSection>,
+    ): List<HomeSection> = buildList {
+        albums?.let(::add)
+        mix?.let(::add)
+        addAll(artistShelves)
+    }
 }

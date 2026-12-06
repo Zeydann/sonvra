@@ -54,8 +54,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.playback.PlaybackProgress
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.core.playback.RepeatMode
 import app.sonvra.core.domain.LyricLine
@@ -64,6 +66,7 @@ import app.sonvra.core.domain.Track
 @Composable
 fun NowPlayingScreen(
     state: PlaybackUiState,
+    progress: kotlinx.coroutines.flow.StateFlow<PlaybackProgress>,
     actions: PlaybackActions,
     lyricsState: LyricsUiState,
     backProgress: Float,
@@ -76,9 +79,10 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
 ) {
     val current = state.current
+    val playbackProgress by progress.collectAsStateWithLifecycle()
     // Feed the lyrics panel through a stable provider so the 500 ms position
     // updates do not recompose the panel or its lines.
-    val lyricsPosition = rememberUpdatedState(state.positionMs)
+    val lyricsPosition = rememberUpdatedState(playbackProgress.positionMs)
     val lyricsPositionProvider = remember { { lyricsPosition.value } }
     val shuffleState = stringResource(
         if (state.shuffleEnabled) R.string.player_state_on else R.string.player_state_off,
@@ -239,7 +243,8 @@ fun NowPlayingScreen(
         }
 
         PlaybackSlider(
-            state = state,
+            positionMs = playbackProgress.positionMs,
+            durationMs = playbackProgress.durationMs,
             onSeek = actions.onSeek,
             modifier = Modifier
                 .fillMaxWidth()
@@ -355,27 +360,28 @@ private fun RepeatButton(
 
 @Composable
 private fun PlaybackSlider(
-    state: PlaybackUiState,
+    positionMs: Long,
+    durationMs: Long,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val duration = state.durationMs
+    val duration = durationMs
     val maxValue = if (duration > 0L) duration.toFloat() else 1f
     val sliderState = rememberSliderState(
-        value = state.positionMs.coerceIn(0L, duration.coerceAtLeast(0L)).toFloat(),
+        value = positionMs.coerceIn(0L, duration.coerceAtLeast(0L)).toFloat(),
         trackRange = 0f..maxValue,
     )
 
-    LaunchedEffect(state.positionMs, duration) {
+    LaunchedEffect(positionMs, duration) {
         if (!sliderState.isDragging) {
-            sliderState.value = state.positionMs.coerceIn(0L, duration.coerceAtLeast(0L)).toFloat()
+            sliderState.value = positionMs.coerceIn(0L, duration.coerceAtLeast(0L)).toFloat()
         }
     }
 
     val displayPosition = if (sliderState.isDragging) {
         sliderState.value.toLong()
     } else {
-        state.positionMs
+        positionMs
     }
 
     Column(modifier = modifier) {
@@ -431,6 +437,9 @@ private fun NowPlayingPreview() {
                 durationMs = 24_000L,
                 positionMs = 8_000L,
                 repeatMode = RepeatMode.ALL,
+            ),
+            progress = kotlinx.coroutines.flow.MutableStateFlow(
+                PlaybackProgress(positionMs = 8_000L, durationMs = 24_000L),
             ),
             actions = PlaybackActions(),
             lyricsState = LyricsUiState.Synced(

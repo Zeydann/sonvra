@@ -56,6 +56,9 @@ class PlaybackManager @Inject constructor(
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
+    private val _progress = MutableStateFlow(PlaybackProgress())
+    val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
+
     /** Stream facts for the stats sheet, keyed by "sourceId:trackId". */
     private val handles = mutableMapOf<String, StreamHandle>()
 
@@ -66,6 +69,9 @@ class PlaybackManager @Inject constructor(
     private var playGeneration = 0
     private var autoRetriedKey: String? = null
     private var lastPlayRequest: Pair<List<Track>, Int>? = null
+    private var pendingPlay: Track? = null
+    private var pendingRecorded = false
+    private var pendingPositionMs = 0L
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -76,26 +82,37 @@ class PlaybackManager @Inject constructor(
             if (playbackState == Player.STATE_READY) {
                 _state.value = _state.value.copy(loading = false, loadingTrack = null)
             }
+            if (playbackState == Player.STATE_ENDED) {
+                finalizePending(ended = true)
+            }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val item = mediaItem ?: return
-            // Queue edits (add, remove, restore) also fire a transition for the
-            // same item; those are not listens and must not inflate play counts.
-            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
             val sourceId = item.mediaMetadata.extras
                 ?.getString(EXTRA_SOURCE_ID)
                 ?.takeIf { it.isNotBlank() }
                 ?: LOCAL_SOURCE_ID
             if (item.mediaId.isBlank()) return
+            val key = "$sourceId:${item.mediaId}"
+            // Queue edits (add, remove, restore) also fire a transition for the
+            // same item; those are not listens and must not inflate play counts.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
+                pendingPlay?.key() == key
+            ) {
+                return
+            }
+            // Close the previous item before the new one becomes current: its
+            // last observed position is the only evidence of a short track.
+            finalizePending(ended = false)
             // A fresh item deserves a fresh retry budget; the old key must not
             // block a later expiry on the next track.
-            if (_state.value.current?.key() != "$sourceId:${item.mediaId}") {
+            if (_state.value.current?.key() != key) {
                 autoRetriedKey = null
             }
-            scope.launch {
-                playHistoryRepository.recordPlay(sourceId, item.mediaId)
-            }
+            pendingPlay = item.toTrack().copy(sourceId = sourceId)
+            pendingRecorded = false
+            pendingPositionMs = 0L
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -139,12 +156,12 @@ class PlaybackManager @Inject constructor(
             while (isActive) {
                 controllerFlow.value?.let { controller ->
                     if (controller.isPlaying) {
-                        val base = _state.value
-                        _state.value = base.copy(
-                            positionMs = controller.currentPosition.coerceAtLeast(0L),
-                            bufferedPositionMs = controller.bufferedPosition.coerceAtLeast(0L),
-                            durationMs = controller.duration.validDuration(),
-                        )
+                        val position = controller.currentPosition.coerceAtLeast(0L)
+                        val duration = controller.duration.validDuration()
+                        val buffered = controller.bufferedPosition.coerceAtLeast(0L)
+                        pendingPositionMs = position
+                        maybeRecordPending(position)
+                        _progress.value = PlaybackProgress(position, duration, buffered)
                     }
                 }
                 delay(PROGRESS_INTERVAL_MS)
@@ -187,6 +204,12 @@ class PlaybackManager @Inject constructor(
         }
         handles[tracks[start].key()] = handle
         val item = tracks[start].toMediaItem(handle)
+        // Arm the play rule before the transition fires: the first track of a
+        // new queue also arrives as PLAYLIST_CHANGED and would be skipped.
+        finalizePending(ended = false)
+        pendingPlay = tracks[start]
+        pendingRecorded = false
+        pendingPositionMs = 0L
 
         // Replacing media items does not regenerate ExoPlayer's shuffle
         // permutation. If the queue is created while shuffle is already on,
@@ -432,6 +455,10 @@ class PlaybackManager @Inject constructor(
         val queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
         val current = player.currentMediaItem?.toTrack()
         val previous = _state.value
+        val position = player.currentPosition.coerceAtLeast(0L)
+        val duration = player.duration.validDuration()
+        val buffered = player.bufferedPosition.coerceAtLeast(0L)
+        _progress.value = PlaybackProgress(position, duration, buffered)
         _state.value = PlaybackUiState(
             connected = true,
             isPlaying = player.isPlaying,
@@ -440,9 +467,9 @@ class PlaybackManager @Inject constructor(
             loadingTrack = previous.loadingTrack,
             queue = queue,
             currentIndex = player.currentMediaItemIndex.coerceAtLeast(0),
-            positionMs = player.currentPosition.coerceAtLeast(0L),
-            durationMs = player.duration.validDuration(),
-            bufferedPositionMs = player.bufferedPosition.coerceAtLeast(0L),
+            positionMs = position,
+            durationMs = duration,
+            bufferedPositionMs = buffered,
             shuffleEnabled = player.shuffleModeEnabled,
             repeatMode = player.repeatMode.toRepeatMode(),
             stats = statsOf(player, current),
@@ -517,6 +544,26 @@ class PlaybackManager @Inject constructor(
         is SourceError.Unsupported, is SourceError.InvalidUrl, is SourceError.InvalidInput,
         is SourceError.MalformedResponse, is SourceError.Certificate, is SourceError.Cancelled,
         -> PlaybackIssue(PlaybackIssueKind.UNKNOWN, retryable = false)
+    }
+
+    private fun maybeRecordPending(positionMs: Long) {
+        val track = pendingPlay ?: return
+        if (pendingRecorded) return
+        if (PlayRecordRule.qualifies(positionMs, track.durationMs, ended = false)) {
+            recordPending(track)
+        }
+    }
+
+    private fun finalizePending(ended: Boolean) {
+        val track = pendingPlay ?: return
+        if (!pendingRecorded && PlayRecordRule.qualifies(pendingPositionMs, track.durationMs, ended)) {
+            recordPending(track)
+        }
+    }
+
+    private fun recordPending(track: Track) {
+        pendingRecorded = true
+        scope.launch { playHistoryRepository.recordPlay(track) }
     }
 
     private fun Track.key(): String = "$sourceId:$id"

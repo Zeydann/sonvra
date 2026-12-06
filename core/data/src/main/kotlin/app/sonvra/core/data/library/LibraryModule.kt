@@ -36,6 +36,7 @@ object LibraryDatabaseModule {
                 SonvraMigrations.MIGRATION_2_3,
                 SonvraMigrations.MIGRATION_3_4,
                 SonvraMigrations.MIGRATION_4_5,
+                SonvraMigrations.MIGRATION_5_6,
             )
             .build()
 

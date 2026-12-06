@@ -25,6 +25,19 @@ internal fun LibraryTrackWithStats.toDomain(): Track =
         lastPlayedAtMs = lastPlayedAtMs,
     )
 
+internal fun RecentPlayRow.toDomain(): Track = Track(
+    id = sourceTrackId,
+    title = title,
+    artist = artist,
+    album = album,
+    durationMs = durationMs,
+    artworkUri = artworkUri,
+    mimeType = mimeType,
+    sourceId = sourceId,
+    playCount = playCount,
+    lastPlayedAtMs = lastPlayedAtMs,
+)
+
 internal fun AlbumRow.toDomain(): Album = Album(
     id = id.toString(),
     title = album,

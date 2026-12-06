@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
             val lyricsViewModel: LyricsViewModel = hiltViewModel()
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
             val playbackState by playbackViewModel.state.collectAsStateWithLifecycle()
+            val playbackProgress = playbackViewModel.progress
             val debugTracks by mainViewModel.debugTracks.collectAsStateWithLifecycle()
             val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
 
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
                 SonvraApp(
                     settings = settings,
                     playbackState = playbackState,
+                    progress = playbackProgress,
                     debugTracks = debugTracks,
                     actions = playbackViewModel.actions,
                     libraryViewModel = libraryViewModel,

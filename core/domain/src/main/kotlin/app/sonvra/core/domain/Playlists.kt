@@ -52,7 +52,14 @@ interface PlaylistRepository {
     suspend fun moveEntry(playlistId: Long, from: Int, to: Int)
 }
 
-/** Records starts so "most played" is real, not guessed. */
+/**
+ * Records qualified plays so Recents and "most played" are real, not guessed.
+ * The whole [Track] is passed so a remote entry can be rendered offline from
+ * its own metadata snapshot.
+ */
 interface PlayHistoryRepository {
-    suspend fun recordPlay(sourceId: String, sourceTrackId: String)
+    suspend fun recordPlay(track: Track)
+
+    /** Played tracks from every source, newest first. */
+    fun recent(limit: Int): kotlinx.coroutines.flow.Flow<List<Track>>
 }

@@ -63,6 +63,17 @@ data class PlaybackUiState(
     val issue: PlaybackIssue? = null,
 )
 
+/**
+ * Fast-changing playback position, split out of [PlaybackUiState] so a 2 Hz
+ * progress tick cannot recompose the whole app. Only the player chrome and the
+ * mini player collect it.
+ */
+data class PlaybackProgress(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val bufferedPositionMs: Long = 0L,
+)
+
 /** Pure index math for the queue sheet drag handle. */
 object QueueDrag {
     fun targetIndex(from: Int, dragDyPx: Float, rowHeightPx: Int, size: Int): Int {
