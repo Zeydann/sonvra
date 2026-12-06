@@ -125,6 +125,7 @@ fun HomeScreen(
             !it.isRemote && (it.type == HomeSectionType.RECENTS || it.type == HomeSectionType.NEW_IN_LIBRARY)
         }
 
+
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -142,6 +143,7 @@ fun HomeScreen(
                         onOpenAlbum = onOpenAlbum,
                         onMoodQuery = onOpenMoodQuery,
                         onShowAll = onShowAll,
+                        onRetry = onRefresh,
                     )
                 }
                 if (showSkeleton) {
@@ -182,6 +184,7 @@ private fun HomeSectionView(
     onOpenAlbum: (HomeAlbum) -> Unit,
     onMoodQuery: (String) -> Unit,
     onShowAll: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     when (section.type) {
         HomeSectionType.HERO -> if (section.tracks.isNotEmpty()) {
@@ -196,6 +199,12 @@ private fun HomeSectionView(
         HomeSectionType.ALBUMS -> if (section.albums.isNotEmpty()) {
             SectionHeader(title = stringResource(R.string.home_albums_title))
             AlbumRow(section.albums, onOpenAlbum)
+        } else {
+            ShelfState(
+                title = stringResource(R.string.home_albums_title),
+                section = section,
+                onRetry = onRetry,
+            )
         }
 
         HomeSectionType.FROM_ARTIST -> if (section.tracks.isNotEmpty()) {
@@ -206,11 +215,23 @@ private fun HomeSectionView(
                 ),
             )
             TrackCardRow(section.tracks, onPlayTracks)
+        } else {
+            ShelfState(
+                title = stringResource(R.string.home_from_your_artists),
+                section = section,
+                onRetry = onRetry,
+            )
         }
 
         HomeSectionType.BECAUSE_YOU_LISTENED -> if (section.tracks.isNotEmpty()) {
             SectionHeader(title = stringResource(R.string.home_because_title))
             TrackCardRow(section.tracks, onPlayTracks)
+        } else {
+            ShelfState(
+                title = stringResource(R.string.home_because_title),
+                section = section,
+                onRetry = onRetry,
+            )
         }
 
         HomeSectionType.MOODS -> MoodsSection(
@@ -247,6 +268,60 @@ private fun SectionHeader(
         )
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction) { Text(actionLabel) }
+        }
+    }
+}
+
+@Composable
+private fun ShelfState(
+    title: String,
+    section: HomeSection,
+    onRetry: () -> Unit,
+) {
+    SectionHeader(title = title)
+    if (section.loading) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            repeat(3) {
+                Column(modifier = Modifier.width(148.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.8f)
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.home_shelf_error),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.action_retry))
+            }
         }
     }
 }

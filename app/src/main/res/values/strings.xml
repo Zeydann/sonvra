@@ -306,7 +306,9 @@
     <string name="home_recents_title">Recently played</string>
     <string name="home_albums_title">Albums &amp; singles</string>
     <string name="home_from_artist">From %1$s</string>
+    <string name="home_from_your_artists">From your top artists</string>
     <string name="home_because_title">Because you listened to</string>
+    <string name="home_shelf_error">Could not load this shelf.</string>
     <string name="home_mood_title">Find your mood</string>
     <string name="home_show_all">Show all</string>
     <string name="home_new_title">New in your library</string>

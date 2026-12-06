@@ -301,7 +301,9 @@
     <string name="home_recents_title">Baru diputar</string>
     <string name="home_albums_title">Album &amp; singel</string>
     <string name="home_from_artist">Dari %1$s</string>
+    <string name="home_from_your_artists">Dari artis teratas Anda</string>
     <string name="home_because_title">Karena Anda mendengarkan</string>
+    <string name="home_shelf_error">Rak ini tidak dapat dimuat.</string>
     <string name="home_mood_title">Temukan suasana hati</string>
     <string name="home_show_all">Lihat semua</string>
     <string name="home_new_title">Baru di pustaka Anda</string>
