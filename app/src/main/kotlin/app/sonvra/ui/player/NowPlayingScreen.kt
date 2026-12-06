@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +55,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
+import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.playback.PlaybackProgress
 import app.sonvra.core.playback.PlaybackUiState
@@ -218,10 +218,7 @@ fun NowPlayingScreen(
             if (state.loading) {
                 // Sits over the artwork so the cover stays in place while the
                 // first stream URL is resolved.
-                CircularProgressIndicator(
-                    modifier = Modifier.size(48.dp),
-                    strokeWidth = 3.dp,
-                )
+                SonvraLoadingIndicator(modifier = Modifier.size(48.dp))
             }
         }
 
@@ -232,7 +229,7 @@ fun NowPlayingScreen(
         ) {
             Text(
                 text = current?.title.orEmpty(),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
