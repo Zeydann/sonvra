@@ -15,15 +15,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,15 +28,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.components.ExpressiveTopBar
 import app.sonvra.ui.player.TrackArtwork
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumDetailScreen(
     album: Album?,
@@ -57,17 +56,7 @@ fun AlbumDetailScreen(
         ?: stringResource(R.string.library_unknown_artist)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
-                }
-            },
-        )
+        ExpressiveTopBar(title = title, onBack = onBack)
 
         if (tracks.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -81,7 +70,12 @@ fun AlbumDetailScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            contentPadding = PaddingValues(
+                start = SonvraSpacing.Small,
+                end = SonvraSpacing.Small,
+                bottom = SonvraSpacing.Medium,
+            ),
+            verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
         ) {
             item {
                 AlbumHeader(
@@ -115,20 +109,23 @@ private fun AlbumHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                horizontal = SonvraSpacing.Small,
+                vertical = SonvraSpacing.Medium,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrackArtwork(
             artworkUri = artworkUri,
-            modifier = Modifier.size(128.dp),
-            cornerRadius = 12.dp,
+            modifier = Modifier.size(SonvraSizes.DetailArtwork),
+            shape = SonvraShapes.Artwork,
             contentDescription = "${title} by ${artist}",
         )
-        Spacer(Modifier.width(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.width(SonvraSpacing.Medium))
+        Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -148,20 +145,26 @@ private fun AlbumHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(4.dp))
-            FilledTonalButton(onClick = onPlayAll) {
+            Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
+            FilledTonalButton(
+                onClick = onPlayAll,
+                shape = SonvraShapes.Stadium,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = null,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(SonvraSpacing.Small))
                 Text(stringResource(R.string.action_play_all))
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArtistDetailScreen(
     artist: Artist?,
@@ -176,17 +179,7 @@ fun ArtistDetailScreen(
         ?: stringResource(R.string.library_unknown_artist)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(text = name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
-                }
-            },
-        )
+        ExpressiveTopBar(title = name, onBack = onBack)
 
         if (tracks.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -200,7 +193,12 @@ fun ArtistDetailScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            contentPadding = PaddingValues(
+                start = SonvraSpacing.Small,
+                end = SonvraSpacing.Small,
+                bottom = SonvraSpacing.Medium,
+            ),
+            verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
         ) {
             item {
                 ArtistHeader(
@@ -232,20 +230,23 @@ private fun ArtistHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                horizontal = SonvraSpacing.Small,
+                vertical = SonvraSpacing.Medium,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrackArtwork(
             artworkUri = artworkUri,
-            modifier = Modifier.size(128.dp),
-            cornerRadius = 64.dp,
+            modifier = Modifier.size(SonvraSizes.DetailArtwork),
+            shape = SonvraShapes.Pill,
             contentDescription = name,
         )
-        Spacer(Modifier.width(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.width(SonvraSpacing.Medium))
+        Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall)) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -258,13 +259,20 @@ private fun ArtistHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(4.dp))
-            FilledTonalButton(onClick = onPlayAll) {
+            Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
+            FilledTonalButton(
+                onClick = onPlayAll,
+                shape = SonvraShapes.Stadium,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = null,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(SonvraSpacing.Small))
                 Text(stringResource(R.string.action_play_all))
             }
         }

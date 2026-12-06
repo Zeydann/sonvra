@@ -462,6 +462,7 @@ private fun MainScaffold(
                         },
                         onUndoDeletePlaylist = playlistViewModel::undoDelete,
                         onDismissUndoDelete = playlistViewModel::dismissUndo,
+                        currentTrack = playbackState.current,
                     )
                 }
                 composable<AlbumDetailRoute> { entry ->

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -33,8 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
+import app.sonvra.core.designsystem.theme.connectedShape
 import app.sonvra.core.domain.LibraryFilter
 import app.sonvra.core.domain.LibraryFilterKind
 import app.sonvra.core.domain.LibrarySortField
@@ -55,17 +59,24 @@ fun LibraryViewBar(
     var sortOpen by remember { mutableStateOf(false) }
     var filterOpen by remember { mutableStateOf(false) }
 
+    val hasClear = view.filter.kind != LibraryFilterKind.ALL
+    val chipCount = if (hasClear) 3 else 2
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = SonvraSpacing.Small, vertical = SonvraSpacing.ExtraSmall),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AssistChip(
             onClick = { sortOpen = true },
             label = { Text(stringResource(sortLabel(view.sortField))) },
+            shape = connectedShape(0, chipCount),
+            colors = AssistChipDefaults.assistChipColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
             leadingIcon = {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Sort,
@@ -92,6 +103,10 @@ fun LibraryViewBar(
         AssistChip(
             onClick = { filterOpen = true },
             label = { Text(filterLabel(view.filter)) },
+            shape = connectedShape(1, chipCount),
+            colors = AssistChipDefaults.assistChipColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Filled.FilterList,
@@ -99,10 +114,14 @@ fun LibraryViewBar(
                 )
             },
         )
-        if (view.filter.kind != LibraryFilterKind.ALL) {
+        if (hasClear) {
             AssistChip(
                 onClick = { onFilterChange(LibraryFilter()) },
                 label = { Text(stringResource(R.string.filter_clear)) },
+                shape = connectedShape(2, chipCount),
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
             )
         }
     }
@@ -145,13 +164,21 @@ private fun SortSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Small,
+            ),
+        ) {
             Text(
                 text = stringResource(R.string.sort_title_sheet),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.padding(
+                    horizontal = SonvraSpacing.Small,
+                    vertical = SonvraSpacing.Small,
+                ),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small)) {
                 FilterChip(
                     selected = current.direction == SortDirection.ASCENDING,
                     onClick = {
@@ -194,7 +221,10 @@ private fun FilterSheet(
                 Text(
                     text = stringResource(R.string.filter_title_sheet),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(
+                        horizontal = SonvraSpacing.Large,
+                        vertical = SonvraSpacing.Small,
+                    ),
                 )
             }
             item {
@@ -254,7 +284,10 @@ private fun SectionHeader(text: String) {
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+        modifier = Modifier.padding(
+            horizontal = SonvraSpacing.Large,
+            vertical = SonvraSpacing.Small,
+        ),
     )
 }
 
@@ -267,16 +300,16 @@ private fun ChoiceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = SonvraSizes.TouchTarget)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.ExtraSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = onClick)
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = SonvraSpacing.Small),
         )
     }
 }

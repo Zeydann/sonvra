@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
@@ -45,6 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.Track
@@ -83,31 +85,57 @@ fun LibraryTrackRow(
     onAddToPlaylist: ((Track) -> Unit)? = null,
     sourceLabel: String? = null,
     loading: Boolean = false,
+    current: Boolean = false,
 ) {
+    val container = if (current) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val content = if (current) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val secondary = if (current) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(SonvraShapes.Card)
+            .background(container)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                horizontal = SonvraSpacing.Small,
+                vertical = SonvraSpacing.Small,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrackArtwork(
             artworkUri = track.artworkUri,
-            modifier = Modifier.size(48.dp),
-            cornerRadius = 8.dp,
+            modifier = Modifier.size(SonvraSizes.Medium),
+            shape = SonvraShapes.Small,
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(SonvraSpacing.Medium))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = trackTitle(track),
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (current) {
+                    MaterialTheme.typography.titleMediumEmphasized
+                } else {
+                    MaterialTheme.typography.bodyLarge
+                },
+                color = content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = trackSubtitle(track),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -123,9 +151,9 @@ fun LibraryTrackRow(
         }
         if (loading) {
             SonvraLoadingIndicator(
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(SonvraSizes.Glyph),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(SonvraSpacing.Small))
         }
         if (showFavorite) {
             IconButton(onClick = onToggleFavorite) {
@@ -142,10 +170,10 @@ fun LibraryTrackRow(
                             R.string.library_favorite_add
                         },
                     ),
-                    tint = if (track.isFavorite) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = when {
+                        current -> content
+                        track.isFavorite -> MaterialTheme.colorScheme.primary
+                        else -> secondary
                     },
                 )
             }
@@ -157,7 +185,7 @@ fun LibraryTrackRow(
                     Icon(
                         imageVector = Icons.Filled.MoreVert,
                         contentDescription = stringResource(R.string.track_more_actions),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = secondary,
                     )
                 }
                 DropdownMenu(
@@ -250,21 +278,23 @@ fun AlbumGridCard(
 ) {
     Column(
         modifier = modifier
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(4.dp),
+            .padding(SonvraSpacing.Small),
     ) {
         TrackArtwork(
             artworkUri = album.artworkUri,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            cornerRadius = 12.dp,
+            shape = SonvraShapes.Small,
             contentDescription = "${albumTitle(album)} by ${albumArtist(album)}",
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
             text = albumTitle(album),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleSmallEmphasized,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -296,21 +326,26 @@ fun ArtistListRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                horizontal = SonvraSpacing.Small,
+                vertical = SonvraSpacing.Small,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrackArtwork(
             artworkUri = artist.artworkUri,
-            modifier = Modifier.size(48.dp),
-            cornerRadius = 24.dp,
+            modifier = Modifier.size(SonvraSizes.Medium),
+            shape = SonvraShapes.Pill,
             contentDescription = artist.name,
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(SonvraSpacing.Medium))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = artist.name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -336,7 +371,10 @@ fun LibraryPermissionPrompt(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 24.dp),
+            .padding(
+                horizontal = SonvraSpacing.ExtraLarge,
+                vertical = SonvraSpacing.Large,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -345,14 +383,14 @@ fun LibraryPermissionPrompt(
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
             text = stringResource(R.string.library_permission_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(SonvraSpacing.Medium))
         Button(onClick = onRequestPermission) {
             Text(stringResource(R.string.library_permission_action))
         }
@@ -373,7 +411,10 @@ fun LibraryMessage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 24.dp),
+            .padding(
+                horizontal = SonvraSpacing.ExtraLarge,
+                vertical = SonvraSpacing.Large,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -382,7 +423,7 @@ fun LibraryMessage(
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
             text = body,
             style = MaterialTheme.typography.bodyMedium,
@@ -390,7 +431,7 @@ fun LibraryMessage(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(SonvraSpacing.Medium))
             Button(onClick = onAction) {
                 Text(actionLabel)
             }
@@ -403,30 +444,20 @@ fun LibraryScanningIndicator(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Small,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SonvraLoadingIndicator(
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(SonvraSizes.Glyph),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(SonvraSpacing.Medium))
         Text(
             text = stringResource(R.string.library_scanning),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-fun LibraryRefreshButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    IconButton(onClick = onClick, modifier = modifier) {
-        Icon(
-            imageVector = Icons.Filled.Refresh,
-            contentDescription = stringResource(R.string.action_refresh),
         )
     }
 }

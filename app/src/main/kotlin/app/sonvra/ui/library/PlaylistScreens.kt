@@ -1,5 +1,6 @@
 package app.sonvra.ui.library
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,7 +41,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -64,12 +65,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.DeletedPlaylist
 import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.PlaylistTrack
 import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.QueueDrag
+import app.sonvra.ui.components.ExpressiveTopBar
+import app.sonvra.ui.components.TonalCircleAction
 import app.sonvra.ui.player.TrackArtwork
 
 @Composable
@@ -106,7 +112,10 @@ fun PlaylistsTabContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(
+                        horizontal = SonvraSpacing.Small,
+                        vertical = SonvraSpacing.Small,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -119,9 +128,16 @@ fun PlaylistsTabContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                FilledTonalButton(onClick = { dialog = PlaylistNameDialog.Create }) {
+                FilledTonalButton(
+                    onClick = { dialog = PlaylistNameDialog.Create },
+                    shape = SonvraShapes.Stadium,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                ) {
                     Icon(imageVector = Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(SonvraSpacing.Small))
                     Text(stringResource(R.string.playlists_new))
                 }
             }
@@ -136,7 +152,12 @@ fun PlaylistsTabContent(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 16.dp),
+                    contentPadding = PaddingValues(
+                        start = SonvraSpacing.Small,
+                        end = SonvraSpacing.Small,
+                        bottom = SonvraSpacing.Medium,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
                 ) {
                     items(playlists, key = { it.id }) { playlist ->
                         PlaylistRow(
@@ -153,7 +174,7 @@ fun PlaylistsTabContent(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(16.dp),
+                .padding(SonvraSpacing.Medium),
         )
     }
 
@@ -200,20 +221,25 @@ private fun PlaylistRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                horizontal = SonvraSpacing.Small,
+                vertical = SonvraSpacing.Small,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaylistCover(
             artworkUris = playlist.coverArtworkUris,
-            modifier = Modifier.size(56.dp),
-            cornerRadius = 8.dp,
+            modifier = Modifier.size(SonvraSizes.Large),
+            cornerRadius = SonvraSizes.Small,
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(SonvraSpacing.Medium))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = playlist.name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -279,30 +305,16 @@ fun PlaylistDetailScreen(
     var dragOffset by remember { mutableFloatStateOf(0f) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    text = playlist?.name ?: stringResource(R.string.library_playlists),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
-                }
-            },
+        ExpressiveTopBar(
+            title = playlist?.name ?: stringResource(R.string.library_playlists),
+            onBack = onBack,
             actions = {
                 Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.track_more_actions),
-                        )
-                    }
+                    TonalCircleAction(
+                        icon = Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.track_more_actions),
+                        onClick = { menuOpen = true },
+                    )
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.playlist_rename)) },
@@ -338,7 +350,12 @@ fun PlaylistDetailScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            contentPadding = PaddingValues(
+                start = SonvraSpacing.Small,
+                end = SonvraSpacing.Small,
+                bottom = SonvraSpacing.Medium,
+            ),
+            verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
         ) {
             item {
                 PlaylistHeader(
@@ -416,25 +433,25 @@ fun PlaylistDetailScreen(
                                 }
                             }
                         }
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = SonvraSpacing.Medium),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.DragHandle,
                         contentDescription = stringResource(R.string.playlist_reorder),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(SonvraSizes.Glyph),
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(SonvraSpacing.Medium))
                     TrackArtwork(
                         artworkUri = entry.track.artworkUri,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(SonvraSizes.Small)
                             .alpha(if (entry.isAvailable) 1f else 0.45f),
-                        cornerRadius = 6.dp,
+                        shape = SonvraShapes.Small,
                         contentDescription = "${entry.track.title} by ${entry.track.artist}",
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(SonvraSpacing.Medium))
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -500,19 +517,22 @@ private fun PlaylistHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                horizontal = SonvraSpacing.Small,
+                vertical = SonvraSpacing.Medium,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaylistCover(
             artworkUris = playlist?.coverArtworkUris.orEmpty(),
-            modifier = Modifier.size(128.dp),
-            cornerRadius = 12.dp,
+            modifier = Modifier.size(SonvraSizes.DetailArtwork),
+            cornerRadius = SonvraSizes.Small,
         )
-        Spacer(Modifier.width(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.width(SonvraSpacing.Medium))
+        Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall)) {
             Text(
                 text = playlist?.name.orEmpty(),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -525,34 +545,33 @@ private fun PlaylistHeader(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
             ) {
                 FilledTonalButton(
                     onClick = { onPlayTracks(available, 0) },
                     enabled = available.isNotEmpty(),
+                    shape = SonvraShapes.GroupOuter,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                 ) {
                     Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(SonvraSpacing.Small))
                     Text(stringResource(R.string.playlist_play_all))
                 }
-                IconButton(
+                TonalCircleAction(
+                    icon = Icons.Filled.Shuffle,
+                    contentDescription = stringResource(R.string.playlist_shuffle),
                     onClick = { onShuffle(available.shuffled()) },
                     enabled = available.isNotEmpty(),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Shuffle,
-                        contentDescription = stringResource(R.string.playlist_shuffle),
-                    )
-                }
-                IconButton(
+                )
+                TonalCircleAction(
+                    icon = Icons.AutoMirrored.Filled.QueueMusic,
+                    contentDescription = stringResource(R.string.playlist_add_to_queue),
                     onClick = { onAddToQueue(available) },
                     enabled = available.isNotEmpty(),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = stringResource(R.string.playlist_add_to_queue),
-                    )
-                }
+                )
             }
         }
     }

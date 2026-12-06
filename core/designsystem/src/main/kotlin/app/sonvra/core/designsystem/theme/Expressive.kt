@@ -54,6 +54,15 @@ object SonvraSizes {
 
     /** Large mood tile height; width comes from the two-column grid. */
     val MoodTile: Dp = 112.dp
+
+    /** Minimum width for adaptive grid cells (albums, playlists). */
+    val GridMinCell: Dp = 152.dp
+
+    /** Inline glyph / small loading indicator inside a row. */
+    val Glyph: Dp = 20.dp
+
+    /** Detail-screen artwork (album, artist, playlist header). */
+    val DetailArtwork: Dp = 128.dp
 }
 
 /** Spacing steps. Features use these instead of one-off dp values. */
