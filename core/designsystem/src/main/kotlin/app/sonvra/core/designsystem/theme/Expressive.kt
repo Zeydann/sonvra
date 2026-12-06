@@ -51,6 +51,13 @@ object SonvraSizes {
     /** Home hero carousel card, square and intentionally oversized. */
     val HeroCard: Dp = 300.dp
 
+    /**
+     * Hero card edge for a given window height: the full square, or a smaller
+     * one on short landscape windows so the carousel never owns the screen.
+     */
+    fun heroCardSize(windowHeight: Dp): Dp =
+        if (windowHeight < 480.dp) (windowHeight * 0.42f).coerceAtLeast(140.dp) else HeroCard
+
     /** Shelf card widths, shared by every horizontal row on Home. */
     val TrackCardWidth: Dp = 148.dp
     val AlbumCardWidth: Dp = 180.dp

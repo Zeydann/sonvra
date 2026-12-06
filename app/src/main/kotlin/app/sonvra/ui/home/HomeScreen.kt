@@ -52,11 +52,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.sonvra.R
 import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
@@ -335,18 +338,20 @@ private fun HeroCarousel(
 ) {
     val domainTracks = remember(tracks) { tracks.map { it.track } }
     val state = rememberCarouselState { domainTracks.size }
+    val heroSize = SonvraSizes.heroCardSize(LocalConfiguration.current.screenHeightDp.dp)
     HorizontalUncontainedCarousel(
         state = state,
-        itemWidth = SonvraSizes.HeroCard,
+        itemWidth = heroSize,
         modifier = Modifier
             .fillMaxWidth()
-            .height(SonvraSizes.HeroCard)
+            .height(heroSize)
             .padding(top = SonvraSpacing.Small),
         itemSpacing = SonvraSpacing.Small,
         contentPadding = PaddingValues(horizontal = SonvraSpacing.Medium),
     ) { index ->
         HeroCard(
             track = domainTracks[index],
+            size = heroSize,
             onClick = { onPlayTracks(domainTracks, index) },
         )
     }
@@ -355,10 +360,11 @@ private fun HeroCarousel(
 @Composable
 private fun HeroCard(
     track: Track,
+    size: Dp,
     onClick: () -> Unit,
 ) {
     val startY = with(LocalDensity.current) {
-        (SonvraSizes.HeroCard * 0.72f).toPx()
+        (size * 0.72f).toPx()
     }
     Box(
         modifier = Modifier
@@ -396,7 +402,7 @@ private fun HeroCard(
             Text(
                 text = track.title,
                 style = MaterialTheme.typography.titleLargeEmphasized,
-                maxLines = 2,
+                maxLines = if (size < SonvraSizes.HeroCard) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
