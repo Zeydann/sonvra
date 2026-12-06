@@ -11,7 +11,7 @@ Material 3 only, single activity, Kotlin and Compose.
 
 Milestone 6b of 9: pluggable sources. Subsonic and OpenSubsonic servers can be
 added, tested, prioritised, browsed and searched alongside the local library.
-An optional, isolated YouTube Music module can search public tracks and resolve
+The built-in YouTube Music module can search public tracks and resolve
 their audio. Each source reports what it can actually deliver, and playback
 never upgrades a lossy stream to a lossless label.
 
@@ -34,10 +34,19 @@ a different recording from another source.
   it is confirmed again.
 - Cleartext HTTP is off by default. It can be enabled per source, applies only
   to that source's own host, and is rejected everywhere else.
-- YouTube Music is a separate, optional module using NewPipe Extractor against
-  public content only. It has no account, cookie or premium path, is off by
-  default, and can be switched off at any time in Settings. It is not an
-  official YouTube or Google client and may stop working without notice.
+- YouTube Music is a separate, isolated module using NewPipe Extractor against
+  public content only. It has no account, cookie or premium path. It is enabled
+  by default but can be switched off at any time in Settings; when off, it is
+  absent from search, playback and warm-up.
+
+### YouTube Music (unofficial)
+
+Sonvra's YouTube Music source accesses only public content through an
+unofficial extractor. It is not affiliated with Google or YouTube, hosts no
+media, sends no account cookies or credentials, and may stop working without
+notice. The first run shows a one-time notice linking here. The kill switch in
+Settings ("YouTube Music (unofficial)") removes the source from search
+fan-out and blocks playback immediately, including after a restart.
 
 ## Lyrics
 

@@ -12,4 +12,10 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+*.key
 .DS_Store

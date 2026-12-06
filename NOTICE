@@ -29,9 +29,10 @@ NewPipe Extractor
 
 The optional `:source-ytmusic` module uses NewPipe Extractor
 (https://github.com/TeamNewPipe/NewPipeExtractor), Copyright Team NewPipe,
-licensed under GPL-3.0-or-later. It is pinned to a tested version and is disabled
-by default; enabling it is the user's choice. It accesses only public content,
-sends no account cookies, and is not an official YouTube or Google client.
+licensed under GPL-3.0-or-later. It is pinned to a tested version and accesses
+only public content. It is enabled by default and can be switched off at any
+time in Settings. It sends no account cookies and is not an official YouTube or
+Google client.
 
 Study reference
 

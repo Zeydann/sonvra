@@ -48,9 +48,9 @@ maintained release branches yet.
   affiliated with Google, YouTube or Spotify.
 - **Optional YouTube Music source.** The `:source-ytmusic` module uses NewPipe
   Extractor from JitPack, pinned to a tested version. It reads public content
-  only, sends no account cookies or credentials, is disabled by default, and has
-  a Settings kill switch that blocks every runtime path. It is not an official
-  YouTube or Google client.
+  only, sends no account cookies or credentials, is enabled by default on a
+  fresh install, and has a Settings kill switch that blocks every runtime path
+  (search, playback, warm-up). It is not an official YouTube or Google client.
 
 ## Out of scope
 
