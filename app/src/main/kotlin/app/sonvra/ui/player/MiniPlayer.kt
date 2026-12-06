@@ -1,4 +1,6 @@
-﻿package app.sonvra.ui.player
+﻿@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package app.sonvra.ui.player
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
+import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.PlaybackProgress
@@ -103,10 +105,7 @@ fun MiniPlayer(
                             .semantics { contentDescription = loadingDescription },
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
+                        SonvraLoadingIndicator(modifier = Modifier.size(24.dp))
                     }
                 } else {
                     IconButton(onClick = actions.onTogglePlayPause) {
@@ -120,19 +119,17 @@ fun MiniPlayer(
                 }
             }
             if (state.loading) {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp),
-                    gapSize = 0.dp,
+                        .height(4.dp),
                 )
             } else {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp),
-                    gapSize = 0.dp,
+                        .height(4.dp),
                 )
             }
         }
