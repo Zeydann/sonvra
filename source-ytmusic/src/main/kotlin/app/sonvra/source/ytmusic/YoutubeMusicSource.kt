@@ -6,6 +6,8 @@ import app.sonvra.core.domain.MusicSource
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.SearchPage
 import app.sonvra.core.domain.SourceArtwork
+import app.sonvra.core.domain.SourceAlbum
+import app.sonvra.core.domain.SourceAlbumDetail
 import app.sonvra.core.domain.SourceCapabilities
 import app.sonvra.core.domain.SourceConfig
 import app.sonvra.core.domain.SourceError
@@ -28,8 +30,12 @@ import org.schabi.newpipe.extractor.exceptions.HttpResponseException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.exceptions.YoutubeMusicPremiumContentException
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeMixPlaylistExtractor
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeMusicSearchExtractor
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubePlaylistLinkHandlerFactory
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -149,7 +155,9 @@ internal class YoutubeMusicSource(
             return@withContext SourceResult.Failed(SourceError.InvalidInput("artwork host"))
         }
         sourceCall {
-            val request = Request.Builder().url(coverArtId).build()
+            val request = Request.Builder()
+                .url(YoutubeMusicMapper.resizedArtworkUrl(coverArtId, sizePx))
+                .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw HttpResponseException(
                     org.schabi.newpipe.extractor.downloader.Response(
@@ -167,6 +175,88 @@ internal class YoutubeMusicSource(
 
     override suspend fun star(trackId: String, starred: Boolean): SourceResult<Unit> =
         SourceResult.Failed(SourceError.Unsupported("Starring"))
+
+    /** Radio/mix for one seed track: `list=RD<videoId>`, 25 public items in practice. */
+    override suspend fun mix(
+        seedTrackId: String,
+        limit: Int,
+    ): SourceResult<List<Track>> = withContext(Dispatchers.IO) {
+        sourceCall {
+            YoutubeParsingHelper.getYoutubeMusicClientVersion()
+            val url = "https://www.youtube.com/watch?v=$seedTrackId&list=RD$seedTrackId"
+            val handler = YoutubePlaylistLinkHandlerFactory.getInstance().fromUrl(url)
+            val extractor = YoutubeMixPlaylistExtractor(service, handler)
+            extractor.fetchPage()
+            extractor.initialPage.items
+                .filterIsInstance<StreamInfoItem>()
+                .mapNotNull { it.toTrack() }
+                .take(limit.coerceAtLeast(1))
+        }
+    }
+
+    override suspend fun searchAlbums(
+        query: String,
+        limit: Int,
+    ): SourceResult<List<SourceAlbum>> = withContext(Dispatchers.IO) {
+        sourceCall {
+            YoutubeParsingHelper.getYoutubeMusicClientVersion()
+            val handler = service.searchQHFactory.fromQuery(
+                query,
+                listOf(YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS),
+                "",
+            )
+            val extractor = YoutubeMusicSearchExtractor(service, handler)
+            extractor.fetchPage()
+            extractor.initialPage.items
+                .filterIsInstance<PlaylistInfoItem>()
+                .mapNotNull { it.toAlbum() }
+                .take(limit.coerceAtLeast(1))
+        }
+    }
+
+    override suspend fun albumDetail(
+        albumId: String,
+    ): SourceResult<SourceAlbumDetail> = withContext(Dispatchers.IO) {
+        sourceCall {
+            YoutubeParsingHelper.getYoutubeMusicClientVersion()
+            val info = PlaylistInfo.getInfo(
+                service,
+                "https://www.youtube.com/playlist?list=$albumId",
+            )
+            val tracks = info.relatedItems
+                .filterIsInstance<StreamInfoItem>()
+                .mapNotNull { it.toTrack() }
+            val title = info.name
+                ?.removePrefix("Album – ")
+                ?.removePrefix("Album - ")
+                ?.trim()
+                .orEmpty()
+            SourceAlbumDetail(
+                album = SourceAlbum(
+                    id = albumId,
+                    title = title.ifBlank { UNKNOWN_ARTIST },
+                    artist = info.uploaderName?.trim().orEmpty()
+                        .ifBlank { tracks.firstOrNull()?.artist.orEmpty() },
+                    artworkUri = bestThumbnail(info.thumbnails)
+                        ?.let { SourceArtwork.uri(id, it) },
+                    trackCount = tracks.size,
+                ),
+                tracks = tracks,
+            )
+        }
+    }
+
+    private fun PlaylistInfoItem.toAlbum(): SourceAlbum? {
+        val playlistId = YoutubeMusicMapper.playlistIdFromUrl(url) ?: return null
+        val albumTitle = name?.trim().orEmpty().ifBlank { return null }
+        return SourceAlbum(
+            id = playlistId,
+            title = albumTitle,
+            artist = uploaderName?.trim().orEmpty().ifBlank { UNKNOWN_ARTIST },
+            artworkUri = bestThumbnail(thumbnails)?.let { SourceArtwork.uri(id, it) },
+            trackCount = streamCount.toInt(),
+        )
+    }
 
     private fun searchPage(query: String, limit: Int): SearchPage {
         // The extractor reads a cached YouTube Music client version from a

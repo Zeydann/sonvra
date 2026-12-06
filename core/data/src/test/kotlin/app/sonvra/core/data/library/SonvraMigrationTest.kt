@@ -73,6 +73,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_1_2,
                 SonvraMigrations.MIGRATION_2_3,
                 SonvraMigrations.MIGRATION_3_4,
+                SonvraMigrations.MIGRATION_4_5,
             )
             .allowMainThreadQueries()
             .build()
@@ -248,7 +249,7 @@ class SonvraMigrationTest {
         v3.close()
 
         val db = Room.databaseBuilder(context, SonvraDatabase::class.java, name)
-            .addMigrations(SonvraMigrations.MIGRATION_3_4)
+            .addMigrations(SonvraMigrations.MIGRATION_3_4, SonvraMigrations.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
 

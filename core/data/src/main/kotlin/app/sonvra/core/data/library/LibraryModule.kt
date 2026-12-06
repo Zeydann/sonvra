@@ -3,9 +3,12 @@ package app.sonvra.core.data.library
 import android.content.Context
 import androidx.room.Room
 import app.sonvra.core.data.library.LyricsCacheDao
+import app.sonvra.core.data.home.DefaultHomeFeedRepository
+import app.sonvra.core.data.home.HomeCacheDao
 import app.sonvra.core.data.lyrics.DefaultLyricsRepository
 import app.sonvra.core.data.source.SourceDao
 import app.sonvra.core.data.source.SourceTrackDao
+import app.sonvra.core.domain.HomeFeedRepository
 import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LyricsRepository
 import app.sonvra.core.domain.MusicSource
@@ -32,6 +35,7 @@ object LibraryDatabaseModule {
                 SonvraMigrations.MIGRATION_1_2,
                 SonvraMigrations.MIGRATION_2_3,
                 SonvraMigrations.MIGRATION_3_4,
+                SonvraMigrations.MIGRATION_4_5,
             )
             .build()
 
@@ -52,6 +56,9 @@ object LibraryDatabaseModule {
 
     @Provides
     fun provideSourceTrackDao(database: SonvraDatabase): SourceTrackDao = database.sourceTrackDao()
+
+    @Provides
+    fun provideHomeCacheDao(database: SonvraDatabase): HomeCacheDao = database.homeCacheDao()
 }
 
 @Module
@@ -75,6 +82,12 @@ abstract class LibraryModule {
     @Binds
     @Singleton
     abstract fun bindLyricsRepository(repository: DefaultLyricsRepository): LyricsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHomeFeedRepository(
+        repository: DefaultHomeFeedRepository,
+    ): HomeFeedRepository
 
     @Binds
     abstract fun bindLibraryScanner(scanner: MediaStoreScanner): LibraryScanner

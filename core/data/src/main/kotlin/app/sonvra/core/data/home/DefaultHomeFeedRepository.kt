@@ -1,0 +1,342 @@
+package app.sonvra.core.data.home
+
+import app.sonvra.core.data.library.LibraryDao
+import app.sonvra.core.data.library.TrackPlayDao
+import app.sonvra.core.data.settings.SettingsRepository
+import app.sonvra.core.data.source.SourceRegistry
+import app.sonvra.core.domain.HomeAlbum
+import app.sonvra.core.domain.HomeFeed
+import app.sonvra.core.domain.HomeFeedRepository
+import app.sonvra.core.domain.HomeSection
+import app.sonvra.core.domain.HomeSectionType
+import app.sonvra.core.domain.HomeTrack
+import app.sonvra.core.domain.LibraryRepository
+import app.sonvra.core.domain.LibrarySortField
+import app.sonvra.core.domain.LibraryView
+import app.sonvra.core.domain.MusicRepository
+import app.sonvra.core.domain.MusicSource
+import app.sonvra.core.domain.SortDirection
+import app.sonvra.core.domain.SourceAlbum
+import app.sonvra.core.domain.SourceAlbumDetail
+import app.sonvra.core.domain.SourceError
+import app.sonvra.core.domain.SourceResult
+import app.sonvra.core.domain.SourceType
+import app.sonvra.core.domain.Track
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Local-first Home feed.
+ *
+ * Local shelves come straight from Room, so Home paints offline and instantly.
+ * Remote shelves are derived only from public YouTube Music calls, run at most
+ * two at a time with a short timeout, cached for [CACHE_TTL_MS], and hidden
+ * entirely when the source kill switch is off.
+ */
+@Singleton
+class DefaultHomeFeedRepository @Inject constructor(
+    private val library: LibraryRepository,
+    private val music: MusicRepository,
+    private val registry: SourceRegistry,
+    private val settings: SettingsRepository,
+    private val cacheDao: HomeCacheDao,
+    private val historyDao: TrackPlayDao,
+) : HomeFeedRepository {
+
+    private val remoteSemaphore = Semaphore(MAX_PARALLEL_REMOTE)
+    private val remoteFailures = AtomicInteger(0)
+    private val refreshFailedState = MutableStateFlow(false)
+
+    override val refreshFailed: Flow<Boolean> = refreshFailedState
+
+    override fun feed(): Flow<HomeFeed> = combine(
+        library.recentlyPlayedTracks(RECENTS_LIMIT),
+        library.recentTracks(NEW_LIMIT),
+        settings.settings,
+        cacheDao.observeAll(),
+    ) { recent, newest, appSettings, cached ->
+        buildFeed(
+            recent = recent,
+            newest = newest,
+            remoteEnabled = appSettings.ytMusicEnabled,
+            cached = cached,
+        )
+    }
+
+    override suspend fun refresh(force: Boolean) {
+        val source = activeYoutubeSource()
+        if (source == null) {
+            // Kill switch off: no remote shelf may survive in cache.
+            cacheDao.clear()
+            refreshFailedState.value = false
+            return
+        }
+        if (!force && isFresh()) {
+            refreshFailedState.value = false
+            return
+        }
+
+        remoteFailures.set(0)
+        val artists = topArtistNames()
+        val historyIds = historySeeds(source.id)
+        val now = System.currentTimeMillis()
+        val rows = mutableListOf<HomeCacheEntity>()
+
+        // Albums & singles, seeded by the artists actually in the local library.
+        val albums = fetchAlbums(source, artists)
+        if (albums.isNotEmpty()) {
+            rows += HomeCacheCodec.row(
+                HomeSection(
+                    id = SECTION_ALBUMS,
+                    type = HomeSectionType.ALBUMS,
+                    albums = albums,
+                    isRemote = true,
+                ),
+                now,
+            )
+        }
+
+        // Because you listened to: mixes seeded by real play history.
+        val mixTracks = fetchMixes(source, historyIds)
+        if (mixTracks.isNotEmpty()) {
+            rows += HomeCacheCodec.row(
+                HomeSection(
+                    id = SECTION_MIX,
+                    type = HomeSectionType.BECAUSE_YOU_LISTENED,
+                    tracks = mixTracks.map { HomeTrack(it) },
+                    isRemote = true,
+                ),
+                now,
+            )
+        }
+
+        // From <artist>: real search results, one shelf per top artist.
+        fetchArtistShelves(artists).forEach { section -> rows += HomeCacheCodec.row(section, now) }
+
+        if (rows.isNotEmpty()) {
+            cacheDao.clear()
+            cacheDao.upsertAll(rows)
+        }
+        refreshFailedState.value = remoteFailures.get() > 0
+    }
+
+    override suspend fun albumDetail(
+        sourceId: String,
+        albumId: String,
+    ): SourceResult<SourceAlbumDetail> {
+        if (!settings.current().ytMusicEnabled) {
+            return SourceResult.Failed(SourceError.Unsupported("YouTube Music is off"))
+        }
+        val source = registry.source(sourceId)
+            ?: return SourceResult.Failed(SourceError.Unavailable("Source is not available"))
+        return withTimeoutOrNull(ALBUM_TIMEOUT_MS) { source.albumDetail(albumId) }
+            ?: SourceResult.Failed(SourceError.Timeout("Album timed out"))
+    }
+
+    private fun buildFeed(
+        recent: List<Track>,
+        newest: List<Track>,
+        remoteEnabled: Boolean,
+        cached: List<HomeCacheEntity>,
+    ): HomeFeed {
+        val remoteSections = HomeFeedLogic.visibleSections(
+            sections = cached.map(HomeCacheCodec::decode)
+                .filter { it.type in REMOTE_TYPES }
+                .filterNot { it.isEmpty },
+            remoteEnabled = remoteEnabled,
+        )
+        val mix = remoteSections
+            .firstOrNull { it.type == HomeSectionType.BECAUSE_YOU_LISTENED }
+        val heroTracks = mix?.tracks?.take(HERO_LIMIT)
+            ?: recent.take(HERO_LIMIT).map { HomeTrack(it) }
+
+        val sections = buildList {
+            add(
+                HomeSection(
+                    id = SECTION_HERO,
+                    type = HomeSectionType.HERO,
+                    tracks = heroTracks,
+                ),
+            )
+            if (recent.isNotEmpty()) {
+                add(
+                    HomeSection(
+                        id = SECTION_RECENTS,
+                        type = HomeSectionType.RECENTS,
+                        tracks = recent.map { HomeTrack(it) },
+                    ),
+                )
+            }
+            addAll(remoteSections.filter { it.type == HomeSectionType.ALBUMS })
+            addAll(remoteSections.filter { it.type == HomeSectionType.FROM_ARTIST })
+            addAll(remoteSections.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
+            add(HomeSection(id = SECTION_MOODS, type = HomeSectionType.MOODS))
+            if (newest.isNotEmpty()) {
+                add(
+                    HomeSection(
+                        id = SECTION_NEW,
+                        type = HomeSectionType.NEW_IN_LIBRARY,
+                        tracks = newest.map { HomeTrack(it) },
+                    ),
+                )
+            }
+        }
+        return HomeFeed(
+            sections = sections,
+            updatedAtMs = recent.firstOrNull()?.lastPlayedAtMs ?: 0L,
+        )
+    }
+
+    private suspend fun fetchAlbums(
+        source: MusicSource,
+        artists: List<String>,
+    ): List<HomeAlbum> = coroutineScope {
+        val results = artists.take(MAX_ARTISTS).map { artist ->
+            async { remoteValue { source.searchAlbums(artist, ALBUM_LIMIT) } }
+        }.awaitAll()
+        results.filterNotNull()
+            .flatten()
+            .distinctBy { it.id }
+            .take(ALBUM_LIMIT)
+            .map { album -> album.toHome(source.id) }
+    }
+
+    private suspend fun fetchMixes(
+        source: MusicSource,
+        historyIds: List<String>,
+    ): List<Track> {
+        if (historyIds.isEmpty()) return emptyList()
+        val mixes = coroutineScope {
+            historyIds.take(MAX_MIX_SEEDS).map { id ->
+                async { remoteValue { source.mix(id, MIX_LIMIT) } }
+            }.awaitAll()
+        }
+        val history = historyIds.toSet()
+        return HomeFeedLogic.dedupeMix(
+            candidates = mixes.filterNotNull().flatten(),
+            historyIds = history,
+            limit = MIX_LIMIT,
+        )
+    }
+
+    private suspend fun fetchArtistShelves(
+        artists: List<String>,
+    ): List<HomeSection> = coroutineScope {
+        artists.take(MAX_ARTISTS).map { artist ->
+            async {
+                val groups = remoteValue { SourceResult.Success(music.searchAll(artist, ARTIST_LIMIT)) }
+                    ?: return@async null
+                val tracks = groups
+                    .filter { it.sourceType == SourceType.YOUTUBE_MUSIC }
+                    .flatMap { it.tracks }
+                    .distinctBy { it.id }
+                    .take(ARTIST_LIMIT)
+                if (tracks.isEmpty()) {
+                    null
+                } else {
+                    HomeSection(
+                        id = "$SECTION_ARTIST_PREFIX${artist.lowercase()}",
+                        type = HomeSectionType.FROM_ARTIST,
+                        tracks = tracks.map { HomeTrack(it, groupLabel = artist) },
+                        artistName = artist,
+                        isRemote = true,
+                    )
+                }
+            }
+        }.awaitAll().filterNotNull()
+    }
+
+    private suspend fun activeYoutubeSource(): MusicSource? {
+        if (!settings.current().ytMusicEnabled) return null
+        return registry.activeSources().firstOrNull { it.type == SourceType.YOUTUBE_MUSIC }
+    }
+
+    private suspend fun topArtistNames(): List<String> =
+        HomeFeedLogic.topArtists(
+            sortedTracks = library.librarySongs(
+                LibraryView(
+                    sortField = LibrarySortField.MOST_PLAYED,
+                    direction = SortDirection.DESCENDING,
+                ),
+            ).first(),
+            limit = MAX_ARTISTS,
+        )
+
+    private suspend fun historySeeds(sourceId: String): List<String> =
+        historyDao.recentPlays(HISTORY_SCAN)
+            .filter { it.sourceId == sourceId }
+            .map { it.sourceTrackId }
+            .distinct()
+            .take(MAX_MIX_SEEDS)
+
+    private suspend fun isFresh(): Boolean {
+        val newest = cacheDao.newestAtMs() ?: return false
+        return HomeFeedLogic.isFresh(
+            nowMs = System.currentTimeMillis(),
+            fetchedAtMs = newest,
+            ttlMs = CACHE_TTL_MS,
+        )
+    }
+
+    /** Runs one remote call inside the shared 2-permit limit and a hard timeout. */
+    private suspend fun <T> remoteValue(block: suspend () -> SourceResult<T>): T? {
+        val value = withTimeoutOrNull(REMOTE_TIMEOUT_MS) {
+            remoteSemaphore.withPermit {
+                (block() as? SourceResult.Success)?.value
+            }
+        }
+        if (value == null) remoteFailures.incrementAndGet()
+        return value
+    }
+
+    private fun SourceAlbum.toHome(sourceId: String) = HomeAlbum(
+        id = id,
+        sourceId = sourceId,
+        title = title,
+        artist = artist,
+        artworkUri = artworkUri,
+        releaseType = releaseType,
+        trackCount = trackCount,
+    )
+
+    private companion object {
+        const val CACHE_TTL_MS = 6 * 60 * 60 * 1_000L
+        const val REMOTE_TIMEOUT_MS = 3_000L
+        const val ALBUM_TIMEOUT_MS = 8_000L
+        const val MAX_PARALLEL_REMOTE = 2
+        const val MAX_ARTISTS = 2
+        const val MAX_MIX_SEEDS = 3
+        const val HISTORY_SCAN = 60
+        const val HERO_LIMIT = 5
+        const val RECENTS_LIMIT = 24
+        const val NEW_LIMIT = 12
+        const val MIX_LIMIT = 20
+        const val ALBUM_LIMIT = 10
+        const val ARTIST_LIMIT = 6
+
+        const val SECTION_HERO = "hero"
+        const val SECTION_RECENTS = "recents"
+        const val SECTION_ALBUMS = "albums"
+        const val SECTION_MIX = "mix"
+        const val SECTION_MOODS = "moods"
+        const val SECTION_NEW = "new"
+        const val SECTION_ARTIST_PREFIX = "artist:"
+
+        val REMOTE_TYPES = setOf(
+            HomeSectionType.ALBUMS,
+            HomeSectionType.FROM_ARTIST,
+            HomeSectionType.BECAUSE_YOU_LISTENED,
+        )
+    }
+}

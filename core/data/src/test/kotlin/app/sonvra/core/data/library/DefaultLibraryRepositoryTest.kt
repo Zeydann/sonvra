@@ -131,6 +131,9 @@ class DefaultLibraryRepositoryTest {
         override fun observeRecent(limit: Int): Flow<List<LibraryTrackEntity>> =
             flowOf(tracks.value.take(limit))
 
+        override fun observeRecentlyPlayed(limit: Int): Flow<List<LibraryTrackWithStats>> =
+            flowOf(emptyList())
+
         override fun observeAlbumTracks(albumId: Long): Flow<List<LibraryTrackEntity>> =
             flowOf(tracks.value.filter { it.albumId == albumId })
 

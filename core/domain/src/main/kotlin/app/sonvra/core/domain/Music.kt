@@ -186,6 +186,22 @@ data class SourceSearchGroup(
     val error: SourceError? = null,
 )
 
+/** A remotely catalogueued album or single, resolved later into [SourceAlbumDetail]. */
+data class SourceAlbum(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val artworkUri: String? = null,
+    val trackCount: Int = 0,
+    /** "Album", "Single"… only when the source actually says so. */
+    val releaseType: String? = null,
+)
+
+data class SourceAlbumDetail(
+    val album: SourceAlbum,
+    val tracks: List<Track>,
+)
+
 interface MusicSource {
     /** Configured instance id, unique across the app. */
     val id: String
@@ -214,6 +230,20 @@ interface MusicSource {
     suspend fun coverArt(coverArtId: String, sizePx: Int? = null): SourceResult<ByteArray>
 
     suspend fun star(trackId: String, starred: Boolean): SourceResult<Unit>
+
+    /**
+     * Optional discovery extensions. A source that cannot provide them returns
+     * [SourceError.Unsupported], so the Home feed simply omits the shelf instead
+     * of showing an empty or fake one.
+     */
+    suspend fun mix(seedTrackId: String, limit: Int = 20): SourceResult<List<Track>> =
+        SourceResult.Failed(SourceError.Unsupported("Mix"))
+
+    suspend fun searchAlbums(query: String, limit: Int = 10): SourceResult<List<SourceAlbum>> =
+        SourceResult.Failed(SourceError.Unsupported("Album search"))
+
+    suspend fun albumDetail(albumId: String): SourceResult<SourceAlbumDetail> =
+        SourceResult.Failed(SourceError.Unsupported("Album detail"))
 }
 
 interface MusicRepository {

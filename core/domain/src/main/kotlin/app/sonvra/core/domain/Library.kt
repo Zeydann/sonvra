@@ -40,6 +40,8 @@ interface LibraryRepository {
     fun favoriteTracks(): kotlinx.coroutines.flow.Flow<List<Track>>
     fun downloadedTracks(): kotlinx.coroutines.flow.Flow<List<Track>>
     fun recentTracks(limit: Int): kotlinx.coroutines.flow.Flow<List<Track>>
+    /** Tracks actually played on this device, newest play first. */
+    fun recentlyPlayedTracks(limit: Int): kotlinx.coroutines.flow.Flow<List<Track>>
     fun albums(): kotlinx.coroutines.flow.Flow<List<Album>>
     fun artists(): kotlinx.coroutines.flow.Flow<List<Artist>>
     fun albumTracks(albumId: String): kotlinx.coroutines.flow.Flow<List<Track>>

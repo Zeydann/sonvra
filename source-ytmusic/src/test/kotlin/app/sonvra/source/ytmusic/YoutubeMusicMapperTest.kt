@@ -54,4 +54,34 @@ class YoutubeMusicMapperTest {
         assertFalse(YoutubeMusicMapper.artworkHostAllowed("https://evil.example/x.jpg"))
         assertFalse(YoutubeMusicMapper.artworkHostAllowed("https://ytimg.com.evil.example/x"))
     }
+
+    @Test
+    fun thumbnailSizeIsRewrittenOnTheSameHostOnly() {
+        val low = "https://yt3.googleusercontent.com/x=x=w120-h120-l90-rj"
+        assertEquals(
+            "https://yt3.googleusercontent.com/x=x=w544-h544-l90-rj",
+            YoutubeMusicMapper.resizedArtworkUrl(low, 544),
+        )
+        // Non-Google or already-disallowed hosts are never rewritten.
+        val foreign = "https://evil.example/a=w120-h120-l90-rj"
+        assertEquals(foreign, YoutubeMusicMapper.resizedArtworkUrl(foreign, 544))
+        assertEquals(low, YoutubeMusicMapper.resizedArtworkUrl(low, null))
+    }
+
+    @Test
+    fun playlistIdIsReadFromAlbumAndMixUrls() {
+        assertEquals(
+            "OLAK5uy_l3yCl4IOFKJ4vpj2jl6_gL3gZQOJPVP3w",
+            YoutubeMusicMapper.playlistIdFromUrl(
+                "https://music.youtube.com/playlist?list=OLAK5uy_l3yCl4IOFKJ4vpj2jl6_gL3gZQOJPVP3w",
+            ),
+        )
+        assertEquals(
+            "RDH3Kzh6RrnMc",
+            YoutubeMusicMapper.playlistIdFromUrl(
+                "https://www.youtube.com/watch?v=H3Kzh6RrnMc&list=RDH3Kzh6RrnMc",
+            ),
+        )
+        assertNull(YoutubeMusicMapper.playlistIdFromUrl(null))
+    }
 }

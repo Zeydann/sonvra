@@ -22,4 +22,7 @@ interface TrackPlayDao {
             "AND sourceTrackId = :sourceTrackId",
     )
     fun observeStats(sourceId: String, sourceTrackId: String): kotlinx.coroutines.flow.Flow<TrackPlayEntity?>
+
+    @Query("SELECT * FROM track_play_stats ORDER BY lastPlayedAtMs DESC LIMIT :limit")
+    suspend fun recentPlays(limit: Int): List<TrackPlayEntity>
 }

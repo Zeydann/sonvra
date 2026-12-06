@@ -66,6 +66,14 @@ interface LibraryDao {
     fun observeRecent(limit: Int): Flow<List<LibraryTrackEntity>>
 
     @Query(
+        "SELECT t.*, COALESCE(s.playCount, 0) AS playCount, s.lastPlayedAtMs AS lastPlayedAtMs " +
+            "FROM library_tracks t INNER JOIN track_play_stats s " +
+            "ON s.sourceId = 'local' AND s.sourceTrackId = t.id " +
+            "WHERE s.lastPlayedAtMs > 0 ORDER BY s.lastPlayedAtMs DESC LIMIT :limit",
+    )
+    fun observeRecentlyPlayed(limit: Int): Flow<List<LibraryTrackWithStats>>
+
+    @Query(
         "SELECT * FROM library_tracks WHERE albumId = :albumId " +
             "ORDER BY trackNumber, title COLLATE NOCASE",
     )

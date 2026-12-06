@@ -138,4 +138,20 @@ object SonvraMigrations {
             )
         }
     }
+
+    /** v5 adds the remote Home shelf cache. Local tables are untouched. */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `home_cache` (" +
+                    "`id` TEXT NOT NULL, " +
+                    "`type` TEXT NOT NULL, " +
+                    "`artistName` TEXT, " +
+                    "`payloadJson` TEXT NOT NULL, " +
+                    "`fetchedAtMs` INTEGER NOT NULL, " +
+                    "`position` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`))",
+            )
+        }
+    }
 }

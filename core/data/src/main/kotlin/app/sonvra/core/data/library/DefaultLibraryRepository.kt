@@ -55,6 +55,9 @@ class DefaultLibraryRepository @Inject constructor(
     override fun recentTracks(limit: Int): Flow<List<Track>> =
         dao.observeRecent(limit).map { rows -> rows.map { it.toDomain() } }
 
+    override fun recentlyPlayedTracks(limit: Int): Flow<List<Track>> =
+        dao.observeRecentlyPlayed(limit).map { rows -> rows.map { it.toDomain() } }
+
     override fun albums(): Flow<List<Album>> =
         dao.observeAlbums().map { rows -> rows.map { it.toDomain() } }
 

@@ -48,6 +48,28 @@ internal object YoutubeMusicMapper {
         return ALLOWED_ARTWORK_HOSTS.any { host == it || host.endsWith(".$it") }
     }
 
+    /**
+     * YouTube thumbnails ship at a fixed low resolution (`=w120-h120-…`). The
+     * same image can be requested larger by rewriting that suffix; no new host
+     * or extra request is introduced, only a bigger rendition of the same file.
+     */
+    fun resizedArtworkUrl(raw: String, sizePx: Int?): String {
+        if (sizePx == null || sizePx <= 0 || !artworkHostAllowed(raw)) return raw
+        val host = runCatching { URI(raw).host?.lowercase() }.getOrNull() ?: return raw
+        if (!host.endsWith("googleusercontent.com")) return raw
+        val target = sizePx.coerceIn(60, 1_024)
+        return raw.replace(SIZE_SUFFIX, "=w$target-h$target-l90-rj")
+    }
+
+    /** Playlist id from a `…/playlist?list=` URL, used by album cards. */
+    fun playlistIdFromUrl(raw: String?): String? {
+        val uri = runCatching { URI(raw ?: return null) }.getOrNull() ?: return null
+        return queryParam(uri.rawQuery, "list")?.takeIf { PLAYLIST_ID.matches(it) }
+    }
+
+    private val SIZE_SUFFIX = Regex("=w\\d+-h\\d+(-[A-Za-z0-9-]+)*$")
+    private val PLAYLIST_ID = Regex("[A-Za-z0-9_-]{6,80}")
+
     private val ALLOWED_ARTWORK_HOSTS = listOf(
         "ytimg.com",
         "ggpht.com",
