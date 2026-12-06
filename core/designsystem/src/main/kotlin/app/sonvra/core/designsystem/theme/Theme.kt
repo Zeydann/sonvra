@@ -1,12 +1,14 @@
 package app.sonvra.core.designsystem.theme
 
 import android.os.Build
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SonvraTheme(
     darkTheme: Boolean,
@@ -27,6 +29,7 @@ fun SonvraTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        motionScheme = SonvraMotionScheme,
         content = content,
     )
 }
