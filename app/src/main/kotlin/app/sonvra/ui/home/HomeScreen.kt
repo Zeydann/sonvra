@@ -39,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.HomeAlbum
 import app.sonvra.core.domain.HomeFeed
@@ -266,7 +268,7 @@ private fun SectionHeader(
             overflow = TextOverflow.Ellipsis,
         )
         if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction) { Text(actionLabel) }
+            FilledTonalButton(onClick = onAction) { Text(actionLabel) }
         }
     }
 }
@@ -354,13 +356,13 @@ private fun HeroCard(track: Track, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(SonvraShapes.Hero)
             .clickable(onClick = onClick),
     ) {
         TrackArtwork(
             artworkUri = track.artworkUri,
             modifier = Modifier.fillMaxSize(),
-            cornerRadius = 20.dp,
+            cornerRadius = 28.dp,
             contentScale = ContentScale.Crop,
             contentDescription = "${track.title} by ${track.artist}",
         )
