@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -35,6 +36,7 @@ fun TrackArtwork(
     artworkUri: String?,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 8.dp,
+    shape: Shape? = null,
     contentScale: ContentScale = ContentScale.Crop,
     contentDescription: String? = null,
 ) {
@@ -55,7 +57,7 @@ fun TrackArtwork(
                 .build()
         }
     }
-    Box(modifier = modifier.clip(RoundedCornerShape(cornerRadius))) {
+    Box(modifier = modifier.clip(shape ?: RoundedCornerShape(cornerRadius))) {
         ArtworkPlaceholder(modifier = Modifier.fillMaxSize())
         if (request != null) {
             SubcomposeAsyncImage(

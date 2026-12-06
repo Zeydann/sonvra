@@ -2,6 +2,7 @@ package app.sonvra.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,11 +11,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -55,11 +60,20 @@ fun ExpressiveHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     titleStyle: TextStyle = MaterialTheme.typography.displaySmallEmphasized,
+    leading: (@Composable () -> Unit)? = null,
+    statusBarInset: Boolean = true,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (statusBarInset) {
+                    Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                } else {
+                    Modifier
+                },
+            )
             .padding(
                 start = SonvraSpacing.Large,
                 end = SonvraSpacing.Medium,
@@ -67,6 +81,10 @@ fun ExpressiveHeader(
             ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(SonvraSpacing.Medium))
+            }
             Text(
                 text = title,
                 style = titleStyle,
@@ -133,11 +151,19 @@ fun ExpressiveTopBar(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    statusBarInset: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (statusBarInset) {
+                    Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                } else {
+                    Modifier
+                },
+            )
             .padding(
                 start = SonvraSpacing.Medium,
                 end = SonvraSpacing.Medium,
@@ -275,6 +301,48 @@ fun TonalIconBadge(
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/**
+ * Large tonal mood tile: title anchored top-start, oversized faded icon
+ * bottom-end. The colour roles cycle so a grid reads as one expressive set.
+ */
+@Composable
+fun ExpressiveMoodTile(
+    title: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .height(SonvraSizes.MoodTile)
+            .clip(SonvraShapes.Tile)
+            .background(containerColor)
+            .clickable(onClick = onClick)
+            .padding(SonvraSpacing.Medium),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            color = contentColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth(0.72f),
+        )
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor.copy(alpha = 0.38f),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(SonvraSizes.ExtraLarge),
         )
     }
 }

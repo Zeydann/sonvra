@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -39,8 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -54,15 +50,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import app.sonvra.R
 import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.HomeAlbum
 import app.sonvra.core.domain.HomeFeed
@@ -70,14 +70,15 @@ import app.sonvra.core.domain.HomeSection
 import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.HomeTrack
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.components.ExpressiveHeader
+import app.sonvra.ui.components.ExpressiveMoodTile
+import app.sonvra.ui.components.TonalCircleAction
 import app.sonvra.ui.library.LibraryPermissionPrompt
 import app.sonvra.ui.library.LibraryUiState
 import app.sonvra.ui.player.TrackArtwork
 import kotlin.math.ceil
 
 private const val RECENTS_ROWS = 4
-private val SectionSpacing = 24.dp
-private val RecentRowHeight = 64.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,16 +98,22 @@ fun HomeScreen(
     onShowAll: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.app_name)) },
-            navigationIcon = {
+        ExpressiveHeader(
+            title = stringResource(R.string.app_name),
+            leading = {
                 Icon(
                     painter = painterResource(R.drawable.ic_sonvra_mark),
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(SonvraSizes.ExtraSmall),
                 )
             },
-            actions = { IconButton(onClick = onRefresh) { RefreshIcon() } },
+            trailing = {
+                TonalCircleAction(
+                    icon = Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.action_refresh),
+                    onClick = onRefresh,
+                )
+            },
         )
         if (!library.permissionGranted) {
             PermissionBanner(
@@ -135,7 +142,7 @@ fun HomeScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(bottom = SonvraSpacing.Large),
             ) {
                 items(feed.sections, key = { it.id }) { section ->
                     HomeSectionView(
@@ -167,15 +174,6 @@ fun HomeScreen(
             }
         }
     }
-}
-
-@Composable
-private fun RefreshIcon() {
-    Icon(
-        imageVector = Icons.Filled.Refresh,
-        contentDescription = stringResource(R.string.action_refresh),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable
@@ -257,7 +255,12 @@ private fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = SectionSpacing, bottom = 8.dp),
+            .padding(
+                start = SonvraSpacing.Medium,
+                end = SonvraSpacing.Small,
+                top = SonvraSpacing.Large,
+                bottom = SonvraSpacing.Small,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -284,25 +287,25 @@ private fun ShelfState(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = SonvraSpacing.Medium),
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
         ) {
             repeat(3) {
-                Column(modifier = Modifier.width(148.dp)) {
+                Column(modifier = Modifier.width(SonvraSizes.TrackCardWidth)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .clip(SonvraShapes.Card)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(SonvraSpacing.Small))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.8f)
-                            .height(12.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .height(SonvraSpacing.Small)
+                            .clip(SonvraShapes.Small)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     )
                 }
             }
@@ -311,7 +314,7 @@ private fun ShelfState(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = SonvraSpacing.Medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -336,33 +339,51 @@ private fun HeroCarousel(
     val state = rememberCarouselState { domainTracks.size }
     HorizontalUncontainedCarousel(
         state = state,
-        itemWidth = 300.dp,
+        itemWidth = SonvraSizes.HeroCard,
         modifier = Modifier
             .fillMaxWidth()
-            .height(300.dp)
-            .padding(top = 8.dp),
-        itemSpacing = 8.dp,
-        contentPadding = PaddingValues(horizontal = 16.dp),
+            .height(SonvraSizes.HeroCard)
+            .padding(top = SonvraSpacing.Small),
+        itemSpacing = SonvraSpacing.Small,
+        contentPadding = PaddingValues(horizontal = SonvraSpacing.Medium),
     ) { index ->
         HeroCard(
             track = domainTracks[index],
+            shape = heroShape(index),
+            rotated = index % 3 == 2,
             onClick = { onPlayTracks(domainTracks, index) },
         )
     }
 }
 
+/** Alternating silhouettes: rounded square, circle, tilted stadium. */
+private fun heroShape(index: Int): Shape = when (index % 3) {
+    0 -> SonvraShapes.Tile
+    1 -> SonvraShapes.Pill
+    else -> SonvraShapes.Stadium
+}
+
 @Composable
-private fun HeroCard(track: Track, onClick: () -> Unit) {
+private fun HeroCard(
+    track: Track,
+    shape: Shape,
+    rotated: Boolean,
+    onClick: () -> Unit,
+) {
+    val startY = with(LocalDensity.current) {
+        (SonvraSizes.HeroCard * 0.72f).toPx()
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clip(SonvraShapes.Hero)
+            .graphicsLayer { rotationZ = if (rotated) -8f else 0f }
+            .clip(shape)
             .clickable(onClick = onClick),
     ) {
         TrackArtwork(
             artworkUri = track.artworkUri,
             modifier = Modifier.fillMaxSize(),
-            cornerRadius = 28.dp,
+            shape = RectangleShape,
             contentScale = ContentScale.Crop,
             contentDescription = "${track.title} by ${track.artist}",
         )
@@ -374,17 +395,17 @@ private fun HeroCard(track: Track, onClick: () -> Unit) {
                         colors = listOf(
                             Color.Transparent,
                             MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                         ),
-                        startY = 260f,
+                        startY = startY,
                     ),
                 ),
         )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(16.dp),
+                .fillMaxWidth(0.82f)
+                .padding(SonvraSpacing.Large),
         ) {
             Text(
                 text = track.title,
@@ -403,16 +424,16 @@ private fun HeroCard(track: Track, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(12.dp)
-                .size(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.primary),
+                .padding(SonvraSpacing.Medium)
+                .size(SonvraSizes.Medium)
+                .clip(SonvraShapes.Pill)
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = stringResource(R.string.action_play),
-                tint = MaterialTheme.colorScheme.onPrimary,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
     }
@@ -429,8 +450,11 @@ private fun RecentsPager(
     val pagerState = rememberPagerState { pages }
     HorizontalPager(
         state = pagerState,
-        contentPadding = PaddingValues(start = 16.dp, end = 48.dp),
-        pageSpacing = 12.dp,
+        contentPadding = PaddingValues(
+            start = SonvraSpacing.Medium,
+            end = SonvraSizes.Medium,
+        ),
+        pageSpacing = SonvraSpacing.Small,
     ) { page ->
         val start = page * RECENTS_ROWS
         val slice = tracks.drop(start).take(RECENTS_ROWS)
@@ -444,7 +468,9 @@ private fun RecentsPager(
                     onPlayTracks = onPlayTracks,
                     tracks = domainTracks,
                     onAddToPlaylist = onAddToPlaylist,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = SonvraSpacing.Hairline),
                 )
             }
         }
@@ -462,22 +488,22 @@ private fun RecentCell(
 ) {
     Row(
         modifier = modifier
-            .heightIn(min = RecentRowHeight)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable { onPlayTracks(tracks, index) }
-            .padding(vertical = 4.dp, horizontal = 4.dp),
+            .padding(SonvraSpacing.Small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrackArtwork(
             artworkUri = track.artworkUri,
-            modifier = Modifier.size(56.dp),
-            cornerRadius = 8.dp,
+            modifier = Modifier.size(SonvraSizes.Large),
+            shape = SonvraShapes.Small,
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(SonvraSpacing.Small))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -499,7 +525,7 @@ private fun TrackOverflow(track: Track, onAddToPlaylist: (Track) -> Unit) {
     Box {
         IconButton(
             onClick = { open = true },
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(SonvraSizes.TouchTarget),
         ) {
             Icon(
                 imageVector = Icons.Filled.MoreVert,
@@ -529,8 +555,8 @@ private fun TrackCardRow(
 ) {
     val domainTracks = remember(tracks) { tracks.map { it.track } }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = SonvraSpacing.Medium),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
         itemsIndexed(domainTracks, key = { _, track -> track.id }) { index, track ->
             TrackCard(track = track, onClick = { onPlayTracks(domainTracks, index) })
@@ -542,23 +568,24 @@ private fun TrackCardRow(
 private fun TrackCard(track: Track, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(148.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .width(SonvraSizes.TrackCardWidth)
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onClick)
-            .padding(bottom = 4.dp),
+            .padding(SonvraSpacing.Small),
     ) {
         TrackArtwork(
             artworkUri = track.artworkUri,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            cornerRadius = 12.dp,
+            shape = SonvraShapes.Small,
             contentDescription = "${track.title} by ${track.artist}",
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
             text = track.title,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleSmallEmphasized,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -575,8 +602,8 @@ private fun TrackCard(track: Track, onClick: () -> Unit) {
 @Composable
 private fun AlbumRow(albums: List<HomeAlbum>, onOpenAlbum: (HomeAlbum) -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = SonvraSpacing.Medium),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
         items(albums, key = { it.id }) { album ->
             AlbumCard(album = album, onClick = { onOpenAlbum(album) })
@@ -588,24 +615,24 @@ private fun AlbumRow(albums: List<HomeAlbum>, onOpenAlbum: (HomeAlbum) -> Unit) 
 private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(180.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .width(SonvraSizes.AlbumCardWidth)
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onClick)
-            .padding(bottom = 4.dp),
+            .padding(SonvraSpacing.Small),
     ) {
         TrackArtwork(
             artworkUri = album.artworkUri,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            cornerRadius = 14.dp,
+            shape = SonvraShapes.Small,
             contentDescription = "${album.title} by ${album.artist}",
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
             text = album.title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.titleSmallEmphasized,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -639,18 +666,19 @@ private fun MoodsSection(
         onAction = onShowAll,
     )
     Column(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = SonvraSpacing.Medium),
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
         MoodCatalog.tiles.chunked(2).forEachIndexed { rowIndex, rowTiles ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small)) {
                 rowTiles.forEachIndexed { columnIndex, tile ->
                     val palette = moodPalette(rowIndex * 2 + columnIndex)
                     val query = stringResource(tile.queryRes)
-                    MoodCard(
-                        tile = tile,
-                        container = palette.first,
-                        content = palette.second,
+                    ExpressiveMoodTile(
+                        title = stringResource(tile.titleRes),
+                        icon = tile.icon,
+                        containerColor = palette.first,
+                        contentColor = palette.second,
                         onClick = { onMoodQuery(query) },
                         modifier = Modifier.weight(1f),
                     )
@@ -672,68 +700,36 @@ private fun moodPalette(index: Int): Pair<Color, Color> = when (index % 3) {
 }
 
 @Composable
-private fun MoodCard(
-    tile: MoodTile,
-    container: Color,
-    content: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.height(72.dp),
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(imageVector = tile.icon, contentDescription = null)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = stringResource(tile.titleRes),
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
 private fun SkeletonShelf() {
-    Column(modifier = Modifier.padding(top = 20.dp)) {
+    Column(modifier = Modifier.padding(top = SonvraSpacing.Large)) {
         SkeletonBox(
             modifier = Modifier
-                .padding(start = 16.dp, bottom = 12.dp)
-                .width(140.dp)
-                .height(20.dp),
+                .padding(start = SonvraSpacing.Medium, bottom = SonvraSpacing.Small)
+                .width(SonvraSizes.TrackCardWidth)
+                .height(SonvraSpacing.Large),
         )
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = SonvraSpacing.Medium),
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
         ) {
             repeat(3) {
-                Column(modifier = Modifier.width(140.dp)) {
+                Column(modifier = Modifier.width(SonvraSizes.TrackCardWidth)) {
                     SkeletonBox(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f),
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(SonvraSpacing.Small))
                     SkeletonBox(
                         modifier = Modifier
                             .fillMaxWidth(0.8f)
-                            .height(14.dp),
+                            .height(SonvraSpacing.Medium),
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
                     SkeletonBox(
                         modifier = Modifier
                             .fillMaxWidth(0.5f)
-                            .height(12.dp),
+                            .height(SonvraSpacing.Small),
                     )
                 }
             }
@@ -745,8 +741,8 @@ private fun SkeletonShelf() {
 private fun SkeletonBox(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .clip(SonvraShapes.Small)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     )
 }
 
@@ -758,7 +754,11 @@ private fun PermissionBanner(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.ExtraSmall,
+            ),
+        shape = SonvraShapes.Card,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -766,7 +766,10 @@ private fun PermissionBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(
+                    horizontal = SonvraSpacing.Medium,
+                    vertical = SonvraSpacing.Medium,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -789,7 +792,10 @@ private fun RemoteErrorBanner(onRetry: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.ExtraSmall,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -807,20 +813,23 @@ private fun EmptyHome(onRefresh: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 24.dp),
+            .padding(
+                horizontal = SonvraSpacing.ExtraLarge,
+                vertical = SonvraSpacing.Large,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = stringResource(R.string.home_empty_title),
             style = MaterialTheme.typography.titleMedium,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
             text = stringResource(R.string.home_empty_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(SonvraSpacing.Medium))
         FilledTonalButton(onClick = onRefresh) {
             Text(stringResource(R.string.action_refresh))
         }
@@ -832,7 +841,12 @@ private fun DebugSection(
     tracks: List<Track>,
     onPlayTracks: (List<Track>, Int) -> Unit,
 ) {
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(
+        modifier = Modifier.padding(
+            horizontal = SonvraSpacing.Medium,
+            vertical = SonvraSpacing.Small,
+        ),
+    ) {
         Text(
             text = stringResource(R.string.home_debug_title),
             style = MaterialTheme.typography.titleMedium,
@@ -844,7 +858,7 @@ private fun DebugSection(
         )
         FilledTonalButton(
             onClick = { onPlayTracks(tracks, 0) },
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = SonvraSpacing.Small),
         ) {
             Text(stringResource(R.string.home_debug_play_all))
         }

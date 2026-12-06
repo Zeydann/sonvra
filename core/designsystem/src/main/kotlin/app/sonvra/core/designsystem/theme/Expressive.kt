@@ -44,6 +44,16 @@ object SonvraSizes {
     /** Mini player transport. */
     val MiniTransport: Dp = 44.dp
     val MiniPlay: Dp = 56.dp
+
+    /** Home hero carousel card, square and intentionally oversized. */
+    val HeroCard: Dp = 300.dp
+
+    /** Shelf card widths, shared by every horizontal row on Home. */
+    val TrackCardWidth: Dp = 148.dp
+    val AlbumCardWidth: Dp = 180.dp
+
+    /** Large mood tile height; width comes from the two-column grid. */
+    val MoodTile: Dp = 112.dp
 }
 
 /** Spacing steps. Features use these instead of one-off dp values. */
@@ -89,7 +99,8 @@ object SonvraShapes {
     )
 
     /** Outer/inner shapes for connected horizontal control groups. */
-    val GroupOuter: Shape = RoundedCornerShape(50)
+    val Stadium: Shape = RoundedCornerShape(50)
+    val GroupOuter: Shape = Stadium
     val GroupInner: Shape = RoundedCornerShape(8.dp)
 }
 
