@@ -5,6 +5,7 @@ import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.Track
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,6 +61,39 @@ class HomeFeedLogicTest {
         assertEquals(listOf(local, remote), HomeFeedLogic.visibleSections(sections, true))
         assertEquals(listOf(local), HomeFeedLogic.visibleSections(sections, false))
     }
+
+    @Test
+    fun oneFailedShelfLeavesTheOthersIntact() {
+        val mix = HomeFeedLogic.mixShelf(listOf(track("mix-1")))
+        val artist = HomeSection(
+            id = "artist:x",
+            type = HomeSectionType.FROM_ARTIST,
+            tracks = listOf(app.sonvra.core.domain.HomeTrack(track("artist-1"))),
+            isRemote = true,
+        )
+        // Albums failed (null): mix and artist must still be returned.
+        val shelves = HomeFeedLogic.remoteShelves(
+            albums = null,
+            mix = mix,
+            artistShelves = listOf(artist),
+        )
+        assertEquals(listOf("mix", "artist:x"), shelves.map { it.id })
+        assertEquals(2, shelves.size)
+    }
+
+    @Test
+    fun emptyFamilyProducesNoShelfInsteadOfAnEmptyOne() {
+        assertEquals(null, HomeFeedLogic.albumShelf(emptyList()))
+        assertEquals(null, HomeFeedLogic.mixShelf(emptyList()))
+        assertNotNull(HomeFeedLogic.albumShelf(listOf(homeAlbum())))
+    }
+
+    private fun homeAlbum() = app.sonvra.core.domain.HomeAlbum(
+        id = "album-1",
+        sourceId = "ytmusic",
+        title = "Album",
+        artist = "Artist",
+    )
 
     private fun track(id: String, artist: String = "Artist") = Track(
         id = id,
