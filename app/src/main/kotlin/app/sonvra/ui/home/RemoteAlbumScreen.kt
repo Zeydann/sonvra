@@ -113,6 +113,7 @@ private fun RemoteAlbumContent(
                     artworkUri = album.artworkUri,
                     modifier = Modifier.size(240.dp),
                     cornerRadius = 20.dp,
+                    contentDescription = "${album.title} by ${album.artist}",
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(

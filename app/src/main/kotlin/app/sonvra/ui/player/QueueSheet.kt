@@ -153,6 +153,7 @@ fun QueueSheet(
                                 .padding(start = 12.dp)
                                 .size(40.dp),
                             cornerRadius = 6.dp,
+                            contentDescription = "${track.title} by ${track.artist}",
                         )
                         Column(
                             modifier = Modifier

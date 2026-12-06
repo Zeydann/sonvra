@@ -260,6 +260,7 @@ fun AlbumGridCard(
                 .fillMaxWidth()
                 .aspectRatio(1f),
             cornerRadius = 12.dp,
+            contentDescription = "${albumTitle(album)} by ${albumArtist(album)}",
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -304,6 +305,7 @@ fun ArtistListRow(
             artworkUri = artist.artworkUri,
             modifier = Modifier.size(48.dp),
             cornerRadius = 24.dp,
+            contentDescription = artist.name,
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {

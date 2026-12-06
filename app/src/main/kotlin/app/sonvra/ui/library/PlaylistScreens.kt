@@ -432,6 +432,7 @@ fun PlaylistDetailScreen(
                             .size(40.dp)
                             .alpha(if (entry.isAvailable) 1f else 0.45f),
                         cornerRadius = 6.dp,
+                        contentDescription = "${entry.track.title} by ${entry.track.artist}",
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(

@@ -122,6 +122,7 @@ private fun AlbumHeader(
             artworkUri = artworkUri,
             modifier = Modifier.size(128.dp),
             cornerRadius = 12.dp,
+            contentDescription = "${title} by ${artist}",
         )
         Spacer(Modifier.width(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -238,6 +239,7 @@ private fun ArtistHeader(
             artworkUri = artworkUri,
             modifier = Modifier.size(128.dp),
             cornerRadius = 64.dp,
+            contentDescription = name,
         )
         Spacer(Modifier.width(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

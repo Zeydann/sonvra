@@ -553,6 +553,7 @@ private fun TrackCard(track: Track, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .aspectRatio(1f),
             cornerRadius = 12.dp,
+            contentDescription = "${track.title} by ${track.artist}",
         )
         Spacer(Modifier.height(6.dp))
         Text(
@@ -598,6 +599,7 @@ private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .aspectRatio(1f),
             cornerRadius = 14.dp,
+            contentDescription = "${album.title} by ${album.artist}",
         )
         Spacer(Modifier.height(6.dp))
         Text(
