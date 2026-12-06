@@ -41,6 +41,9 @@ object SonvraSizes {
     val PlayButtonWidth: Dp = 112.dp
     val PlayButtonHeight: Dp = 72.dp
 
+    /** Previous/next pills that flank the play control. */
+    val TransportPillWidth: Dp = 96.dp
+
     /** Mini player transport. */
     val MiniTransport: Dp = 44.dp
     val MiniPlay: Dp = 56.dp
@@ -60,6 +63,12 @@ object SonvraSizes {
 
     /** Inline glyph / small loading indicator inside a row. */
     val Glyph: Dp = 20.dp
+
+    /** Primary transport glyph, larger than row chrome. */
+    val GlyphLarge: Dp = 28.dp
+
+    /** Round thumb of the seek bar. */
+    val SeekThumb: Dp = 20.dp
 
     /** Detail-screen artwork (album, artist, playlist header). */
     val DetailArtwork: Dp = 128.dp
@@ -92,21 +101,6 @@ object SonvraShapes {
     /** Mood tiles and other large content cards. */
     val Tile: Shape = RoundedCornerShape(28.dp)
 
-    /** First/middle/last shapes for a connected segmented card. */
-    val SegmentFirst: Shape = RoundedCornerShape(
-        topStart = 28.dp,
-        topEnd = 8.dp,
-        bottomEnd = 8.dp,
-        bottomStart = 28.dp,
-    )
-    val SegmentMiddle: Shape = RoundedCornerShape(8.dp)
-    val SegmentLast: Shape = RoundedCornerShape(
-        topStart = 8.dp,
-        topEnd = 28.dp,
-        bottomEnd = 28.dp,
-        bottomStart = 8.dp,
-    )
-
     /** Outer/inner shapes for connected horizontal control groups. */
     val Stadium: Shape = RoundedCornerShape(50)
     val GroupOuter: Shape = Stadium
@@ -124,14 +118,6 @@ val SonvraMaterialShapes: Shapes = Shapes(
     RoundedCornerShape(32.dp),
     RoundedCornerShape(36.dp),
 )
-
-/** Shape for one item of a connected segmented column. */
-fun segmentedShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> SonvraShapes.Panel
-    index == 0 -> SonvraShapes.SegmentFirst
-    index == count - 1 -> SonvraShapes.SegmentLast
-    else -> SonvraShapes.SegmentMiddle
-}
 
 /** Shape for one item of a connected horizontal control group. */
 fun connectedShape(index: Int, count: Int): Shape = when {

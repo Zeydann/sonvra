@@ -125,12 +125,8 @@ fun SettingsScreen(
             ) {
                 item {
                     SettingsSection(stringResource(R.string.settings_appearance)) {
-                        val themeCount = ThemeMode.entries.size
-                        val count = themeCount + 2
-                        ThemeMode.entries.forEachIndexed { index, mode ->
+                        ThemeMode.entries.forEach { mode ->
                             ThemeModeRow(
-                                index = index,
-                                count = count,
                                 icon = when (mode) {
                                     ThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
                                     ThemeMode.LIGHT -> Icons.Filled.LightMode
@@ -142,8 +138,6 @@ fun SettingsScreen(
                             )
                         }
                         SwitchSetting(
-                            index = themeCount,
-                            count = count,
                             icon = Icons.Filled.Palette,
                             title = stringResource(R.string.settings_dynamic_color),
                             description = stringResource(
@@ -158,8 +152,6 @@ fun SettingsScreen(
                             onCheckedChange = onDynamicColorChange,
                         )
                         SwitchSetting(
-                            index = themeCount + 1,
-                            count = count,
                             icon = Icons.Filled.Contrast,
                             title = stringResource(R.string.settings_amoled),
                             description = stringResource(R.string.settings_amoled_desc),
@@ -173,8 +165,6 @@ fun SettingsScreen(
                 item {
                     SettingsSection(stringResource(R.string.settings_lyrics)) {
                         SwitchSetting(
-                            index = 0,
-                            count = 2,
                             icon = Icons.Filled.Lyrics,
                             title = stringResource(R.string.settings_lyrics_online),
                             description = stringResource(R.string.settings_lyrics_online_desc),
@@ -183,8 +173,6 @@ fun SettingsScreen(
                             onCheckedChange = onFetchLyricsOnlineChange,
                         )
                         ActionSetting(
-                            index = 1,
-                            count = 2,
                             icon = Icons.Filled.Delete,
                             title = stringResource(R.string.settings_lyrics_clear),
                             description = stringResource(R.string.settings_lyrics_clear_desc),
@@ -199,16 +187,12 @@ fun SettingsScreen(
                 item {
                     SettingsSection(stringResource(R.string.settings_quality)) {
                         ActionSetting(
-                            index = 0,
-                            count = 2,
                             icon = Icons.Filled.Wifi,
                             title = stringResource(R.string.settings_quality_wifi),
                             description = settings.wifiQuality.label(),
                             onClick = { qualityTarget = QualityTarget.WIFI },
                         )
                         ActionSetting(
-                            index = 1,
-                            count = 2,
                             icon = Icons.Filled.Smartphone,
                             title = stringResource(R.string.settings_quality_mobile),
                             description = settings.mobileQuality.label(),
@@ -230,8 +214,6 @@ fun SettingsScreen(
                 item {
                     SettingsSection(stringResource(R.string.settings_sources)) {
                         SwitchSetting(
-                            index = 0,
-                            count = 2,
                             icon = Icons.Filled.Cloud,
                             title = stringResource(R.string.settings_ytmusic),
                             description = stringResource(R.string.settings_ytmusic_desc),
@@ -240,8 +222,6 @@ fun SettingsScreen(
                             onCheckedChange = onYtMusicEnabledChange,
                         )
                         ActionSetting(
-                            index = 1,
-                            count = 2,
                             icon = Icons.Filled.Storage,
                             title = stringResource(R.string.settings_sources_manage),
                             description = stringResource(R.string.settings_sources_manage_desc),
@@ -252,7 +232,7 @@ fun SettingsScreen(
 
                 item {
                     SettingsSection(stringResource(R.string.settings_about)) {
-                        SegmentedCard(index = 0, count = 2) {
+                        SegmentedCard {
                             SettingsRow(
                                 title = stringResource(R.string.settings_version),
                                 subtitle = null,
@@ -272,7 +252,7 @@ fun SettingsScreen(
                                 },
                             )
                         }
-                        SegmentedCard(index = 1, count = 2) {
+                        SegmentedCard {
                             SettingsRow(
                                 title = stringResource(R.string.settings_license),
                                 subtitle = null,
@@ -376,14 +356,12 @@ private fun SettingsRow(
 
 @Composable
 private fun ThemeModeRow(
-    index: Int,
-    count: Int,
     icon: ImageVector,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    SegmentedCard(index = index, count = count) {
+    SegmentedCard {
         SettingsRow(
             title = label,
             subtitle = null,
@@ -406,8 +384,6 @@ private fun ThemeModeRow(
 
 @Composable
 private fun SwitchSetting(
-    index: Int,
-    count: Int,
     icon: ImageVector,
     title: String,
     description: String,
@@ -415,7 +391,7 @@ private fun SwitchSetting(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    SegmentedCard(index = index, count = count) {
+    SegmentedCard {
         SettingsRow(
             title = title,
             subtitle = description,
@@ -439,14 +415,12 @@ private fun SwitchSetting(
 
 @Composable
 private fun ActionSetting(
-    index: Int,
-    count: Int,
     icon: ImageVector,
     title: String,
     description: String,
     onClick: () -> Unit,
 ) {
-    SegmentedCard(index = index, count = count) {
+    SegmentedCard {
         SettingsRow(
             title = title,
             subtitle = description,

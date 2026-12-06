@@ -50,7 +50,6 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.effectsSpec
-import app.sonvra.core.designsystem.theme.segmentedShape
 
 /**
  * Big expressive screen title with an optional subtitle and trailing actions.
@@ -193,17 +192,18 @@ fun ExpressiveTopBar(
     }
 }
 
-/** One card in a connected vertical group: first/last are round, middle hugs. */
+/**
+ * One rounded card in a grouped column. Same radius and 2dp gap as the
+ * library rows so settings and lists read as one family.
+ */
 @Composable
 fun SegmentedCard(
-    index: Int,
-    count: Int,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        shape = segmentedShape(index, count),
+        shape = SonvraShapes.Card,
         color = color,
         modifier = modifier.fillMaxWidth(),
     ) {
