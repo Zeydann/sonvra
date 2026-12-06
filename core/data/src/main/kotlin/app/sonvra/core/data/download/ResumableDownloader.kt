@@ -46,6 +46,19 @@ sealed interface DownloadOutcome {
 }
 
 /**
+ * The transport the engine drives. A seam for tests: the real implementation is
+ * [ResumableDownloader], and a test can cancel or fail without a socket.
+ */
+fun interface DownloadTransport {
+    suspend fun download(
+        client: OkHttpClient,
+        request: DownloadRequest,
+        refresh: suspend () -> DownloadRequest?,
+        onProgress: suspend (bytesDone: Long, bytesTotal: Long) -> Unit,
+    ): DownloadOutcome
+}
+
+/**
  * Range-resumable HTTP download onto a `.part` file, with an atomic rename at
  * the end.
  *
@@ -64,13 +77,33 @@ sealed interface DownloadOutcome {
  * No progress or URL ever reaches a log. [onProgress] gets (done, total) with
  * total `0` while unknown.
  */
-class ResumableDownloader {
+class ResumableDownloader : DownloadTransport {
 
+    /** Convenience for callers that have neither a refresh nor progress. */
     suspend fun download(
         client: OkHttpClient,
         request: DownloadRequest,
-        refresh: suspend () -> DownloadRequest? = { null },
-        onProgress: suspend (bytesDone: Long, bytesTotal: Long) -> Unit = { _, _ -> },
+    ): DownloadOutcome = download(client, request, { null }, { _, _ -> })
+
+    /** Progress-reporting form without a refresh callback. */
+    suspend fun download(
+        client: OkHttpClient,
+        request: DownloadRequest,
+        onProgress: suspend (bytesDone: Long, bytesTotal: Long) -> Unit,
+    ): DownloadOutcome = download(client, request, { null }, onProgress)
+
+    /** Refresh-reporting form without progress. */
+    suspend fun download(
+        client: OkHttpClient,
+        request: DownloadRequest,
+        refresh: suspend () -> DownloadRequest?,
+    ): DownloadOutcome = download(client, request, refresh, { _, _ -> })
+
+    override suspend fun download(
+        client: OkHttpClient,
+        request: DownloadRequest,
+        refresh: suspend () -> DownloadRequest?,
+        onProgress: suspend (bytesDone: Long, bytesTotal: Long) -> Unit,
     ): DownloadOutcome = withContext(Dispatchers.IO) {
         fetch(client, request, refresh, onProgress)
     }
@@ -381,5 +414,14 @@ private fun IOException.toDownloadFailure(): DownloadFailure = when (this) {
     is CleartextBlockedException -> DownloadFailure.BLOCKED
     is SSLException -> DownloadFailure.BLOCKED
     is UnknownHostException -> DownloadFailure.NETWORK
-    else -> DownloadFailure.NETWORK
+    // A full partition surfaces as an IOException mid-write on every API
+    // level, with the errno text the JVM copied from the syscall.
+    else -> if (isDiskFull()) DownloadFailure.STORAGE_FULL else DownloadFailure.NETWORK
+}
+
+private fun IOException.isDiskFull(): Boolean {
+    val text = message.orEmpty()
+    return text.contains("ENOSPC", ignoreCase = true) ||
+        text.contains("No space left", ignoreCase = true) ||
+        text.contains("not enough space", ignoreCase = true)
 }

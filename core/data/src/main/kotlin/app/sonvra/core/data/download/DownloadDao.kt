@@ -93,6 +93,13 @@ interface DownloadDao {
         "UPDATE downloads SET status = 'COMPLETED', filePath = :filePath, " +
             "sizeBytes = :sizeBytes, bytesDone = :sizeBytes, partPath = NULL, " +
             "container = :container, artworkPath = COALESCE(:artworkPath, artworkPath), " +
+            "mimeType = COALESCE(:mimeType, mimeType), " +
+            "codec = COALESCE(:codec, codec), " +
+            "bitrateKbps = COALESCE(:bitrateKbps, bitrateKbps), " +
+            "sampleRateHz = COALESCE(:sampleRateHz, sampleRateHz), " +
+            "bitDepth = COALESCE(:bitDepth, bitDepth), lossless = :lossless, " +
+            "transcoded = :transcoded, " +
+            "sourceName = COALESCE(:sourceName, sourceName), " +
             "failure = NULL, failureDetail = NULL, completedAtMs = :now, updatedAtMs = :now " +
             "WHERE sourceId = :sourceId AND sourceTrackId = :sourceTrackId",
     )
@@ -103,6 +110,14 @@ interface DownloadDao {
         sizeBytes: Long,
         artworkPath: String?,
         container: String?,
+        mimeType: String?,
+        codec: String?,
+        bitrateKbps: Int?,
+        sampleRateHz: Int?,
+        bitDepth: Int?,
+        lossless: Boolean,
+        transcoded: Boolean,
+        sourceName: String?,
         now: Long,
     )
 
@@ -137,8 +152,41 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE status IN ('QUEUED', 'PAUSED')")
     suspend fun resumable(): List<DownloadEntity>
 
-    @Query("UPDATE downloads SET status = 'PAUSED', updatedAtMs = :now WHERE status = 'RUNNING'")
-    suspend fun pauseInterrupted(now: Long): Int
+    @Query("SELECT * FROM downloads WHERE status = 'QUEUED' ORDER BY createdAtMs ASC")
+    suspend fun queued(): List<DownloadEntity>
+
+    @Query("SELECT * FROM downloads WHERE status IN ('QUEUED', 'RUNNING') ORDER BY createdAtMs ASC")
+    suspend fun active(): List<DownloadEntity>
+
+    @Query(
+        "UPDATE downloads SET status = 'QUEUED', bytesDone = :bytesDone, " +
+            "bytesTotal = :bytesTotal, attempts = attempts + 1, updatedAtMs = :now " +
+            "WHERE sourceId = :sourceId AND sourceTrackId = :sourceTrackId",
+    )
+    suspend fun markRetryQueued(
+        sourceId: String,
+        sourceTrackId: String,
+        bytesDone: Long,
+        bytesTotal: Long,
+        now: Long,
+    )
+
+    @Query(
+        "UPDATE downloads SET status = 'QUEUED', failure = NULL, failureDetail = NULL, " +
+            "attempts = 0, updatedAtMs = :now WHERE sourceId = :sourceId " +
+            "AND sourceTrackId = :sourceTrackId AND status IN ('PAUSED', 'FAILED')",
+    )
+    suspend fun markQueued(sourceId: String, sourceTrackId: String, now: Long)
+
+    @Query(
+        "UPDATE downloads SET status = 'QUEUED', updatedAtMs = :now " +
+            "WHERE sourceId = :sourceId AND sourceTrackId = :sourceTrackId " +
+            "AND status = 'RUNNING'",
+    )
+    suspend fun requeueStalled(sourceId: String, sourceTrackId: String, now: Long): Int
+
+    @Query("UPDATE downloads SET status = 'QUEUED', updatedAtMs = :now WHERE status = 'RUNNING'")
+    suspend fun requeueAllStalled(now: Long): Int
 }
 
 data class DownloadStorageRow(

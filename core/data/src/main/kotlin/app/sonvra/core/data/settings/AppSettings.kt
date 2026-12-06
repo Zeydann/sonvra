@@ -18,4 +18,10 @@ data class AppSettings(
     val ytNoticeSeen: Boolean = false,
     val wifiQuality: QualityLevel = QualityLevel.LOSSLESS,
     val mobileQuality: QualityLevel = QualityLevel.HIGH,
+    /** What a download asks for, independent of the connection it runs on. */
+    val downloadQuality: QualityLevel = QualityLevel.LOSSLESS,
+    /** Downloads wait for unmetered Wi-Fi unless the user turns this off. */
+    val downloadWifiOnly: Boolean = true,
+    /** The unofficial YouTube Music download switch, off until asked for. */
+    val youtubeDownloadsAllowed: Boolean = false,
 )

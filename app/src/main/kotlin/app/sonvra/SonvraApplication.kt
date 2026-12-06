@@ -9,6 +9,8 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +20,7 @@ import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 
 @HiltAndroidApp
-class SonvraApplication : Application() {
+class SonvraApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var musicRepository: MusicRepository
@@ -29,7 +31,20 @@ class SonvraApplication : Application() {
     @Inject
     lateinit var youtubeMusicDefaults: YoutubeMusicDefaults
 
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * WorkManager is created lazily on first use. The manifest initialiser is
+     * removed, so this factory is the only path and an `@HiltWorker` always
+     * gets its injected dependencies.
+     */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .build()
 
     override fun onCreate() {
         super.onCreate()

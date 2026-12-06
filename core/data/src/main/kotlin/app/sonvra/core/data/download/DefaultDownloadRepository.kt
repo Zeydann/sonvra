@@ -2,6 +2,7 @@ package app.sonvra.core.data.download
 
 import app.sonvra.core.domain.DownloadFailure
 import app.sonvra.core.domain.DownloadNaming
+import app.sonvra.core.domain.DownloadQualityFacts
 import app.sonvra.core.domain.DownloadRecord
 import app.sonvra.core.domain.DownloadRepository
 import app.sonvra.core.domain.DownloadStatus
@@ -118,6 +119,7 @@ class DefaultDownloadRepository @Inject constructor(
         filePath: String,
         sizeBytes: Long,
         artworkPath: String?,
+        facts: DownloadQualityFacts,
     ) {
         dao.markCompleted(
             sourceId = sourceId,
@@ -126,6 +128,14 @@ class DefaultDownloadRepository @Inject constructor(
             sizeBytes = sizeBytes,
             artworkPath = artworkPath,
             container = DownloadNaming.containerFor(filePath),
+            mimeType = facts.mimeType,
+            codec = facts.codec,
+            bitrateKbps = facts.bitrateKbps,
+            sampleRateHz = facts.sampleRateHz,
+            bitDepth = facts.bitDepth,
+            lossless = facts.lossless,
+            transcoded = facts.transcoded,
+            sourceName = facts.sourceName,
             now = clock(),
         )
     }
@@ -152,7 +162,30 @@ class DefaultDownloadRepository @Inject constructor(
     override suspend fun resumable(): List<DownloadRecord> =
         dao.resumable().map { it.toDomain() }
 
-    override suspend fun pauseInterrupted(): Int = dao.pauseInterrupted(clock())
+    override suspend fun queued(): List<DownloadRecord> =
+        dao.queued().map { it.toDomain() }
+
+    override suspend fun active(): List<DownloadRecord> =
+        dao.active().map { it.toDomain() }
+
+    override suspend fun markRetryQueued(
+        sourceId: String,
+        trackId: String,
+        bytesDone: Long,
+        bytesTotal: Long,
+    ) {
+        dao.markRetryQueued(sourceId, trackId, bytesDone, bytesTotal, clock())
+    }
+
+    override suspend fun markQueued(sourceId: String, trackId: String) {
+        dao.markQueued(sourceId, trackId, clock())
+    }
+
+    override suspend fun requeueStalled(sourceId: String, trackId: String) {
+        dao.requeueStalled(sourceId, trackId, clock())
+    }
+
+    override suspend fun requeueAllStalled(): Int = dao.requeueAllStalled(clock())
 
     companion object {
         private const val MAX_DETAIL_LENGTH = 200

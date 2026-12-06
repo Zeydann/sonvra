@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_channel_name">Downloads</string>
+    <string name="download_channel_description">Progress of music being saved to this device.</string>
+
+    <string name="download_notification_title">Saving music</string>
+    <string name="download_notification_progress">%1$d of %2$d done</string>
+    <string name="download_notification_preparing">Preparing…</string>
+    <string name="download_notification_pause">Pause</string>
+    <string name="download_notification_cancel">Cancel</string>
+</resources>

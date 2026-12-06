@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_channel_name">Unduhan</string>
+    <string name="download_channel_description">Kemajuan musik yang disimpan ke perangkat ini.</string>
+
+    <string name="download_notification_title">Menyimpan musik</string>
+    <string name="download_notification_progress">%1$d dari %2$d selesai</string>
+    <string name="download_notification_preparing">Menyiapkan…</string>
+    <string name="download_notification_pause">Jeda</string>
+    <string name="download_notification_cancel">Batalkan</string>
+</resources>

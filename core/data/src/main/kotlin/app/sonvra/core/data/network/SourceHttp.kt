@@ -84,6 +84,15 @@ class SourceHttp @Inject constructor(
      */
     val playback: OkHttpClient = build(CleartextHostInterceptor(policy))
 
+    /**
+     * Downloads read for minutes, so the base client's 30 s whole-call cap
+     * would cut a large file off mid-stream. The per-read and write timeouts
+     * stay, so a stalled server is still noticed instead of hanging a worker.
+     */
+    val download: OkHttpClient = base.newBuilder()
+        .callTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+
     private fun build(gate: Interceptor): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -94,9 +103,19 @@ class SourceHttp @Inject constructor(
         .addNetworkInterceptor(gate)
         .build()
 
+    fun clientFor(config: SourceConfig, capture: PinCapture? = null): OkHttpClient =
+        pinned(base, config, capture)
+
+    /** [clientFor] without the whole-call cap, for the bytes themselves. */
+    fun downloadFor(config: SourceConfig): OkHttpClient = pinned(download, config, capture = null)
+
     @SuppressLint("CustomX509TrustManager")
-    fun clientFor(config: SourceConfig, capture: PinCapture? = null): OkHttpClient {
-        if (!config.allowSelfSigned) return base
+    private fun pinned(
+        client: OkHttpClient,
+        config: SourceConfig,
+        capture: PinCapture?,
+    ): OkHttpClient {
+        if (!config.allowSelfSigned) return client
 
         val trustManager = TofuTrustManager(
             expectedPin = if (capture != null) null else config.certificatePin,
@@ -105,7 +124,7 @@ class SourceHttp @Inject constructor(
         val context = SSLContext.getInstance("TLS").apply {
             init(null, arrayOf(trustManager), SecureRandom())
         }
-        return base.newBuilder()
+        return client.newBuilder()
             .sslSocketFactory(context.socketFactory, trustManager)
             .hostnameVerifier { _, _ -> true }
             .build()

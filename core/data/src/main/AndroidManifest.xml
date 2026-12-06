@@ -1,5 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- QualityPolicy reads whether the current connection is metered. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- Pause / Cancel on the download notification. Not exported: only
+             the PendingIntents the app itself builds can reach it. -->
+        <receiver
+            android:name="app.sonvra.core.data.download.DownloadActionReceiver"
+            android:exported="false" />
+
+        <!-- WorkManager starts this service for setForeground(). Declaring the
+             type here keeps lint's dataSync check satisfied in this module and
+             merges into the app manifest. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+    </application>
 </manifest>

@@ -256,22 +256,21 @@ class DefaultDownloadRepositoryTest {
     }
 
     @Test
-    fun interruptedRunBecomesPausedAndResumes() = runTest {
+    fun interruptedRunGoesBackToQueuedAndResumes() = runTest {
         repository.enqueue(record("a"))
         repository.markRunning("source-a", "a", bytesTotal = 500L)
         repository.updateProgress("source-a", "a", 200L, 500L)
         repository.enqueue(record("b"))
 
-        assertEquals(1, repository.pauseInterrupted())
+        assertEquals(1, repository.requeueAllStalled())
 
-        val paused = repository.find("source-a", "a")
-        assertEquals(DownloadStatus.PAUSED, paused?.status)
-        assertEquals(200L, paused?.bytesDone)
-        val resumable = repository.resumable()
-        assertEquals(2, resumable.size)
+        val stalled = repository.find("source-a", "a")
+        assertEquals(DownloadStatus.QUEUED, stalled?.status)
+        assertEquals(200L, stalled?.bytesDone)
+        val queued = repository.queued()
         assertEquals(
             setOf("a", "b"),
-            resumable.map { it.trackId }.toSet(),
+            queued.map { it.trackId }.toSet(),
         )
 
         repository.markRunning("source-a", "a", bytesTotal = 500L)

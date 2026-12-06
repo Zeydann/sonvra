@@ -167,6 +167,22 @@ data class DownloadStorage(
 }
 
 /**
+ * What a finished file actually turned out to be. Written when the file is
+ * finalized, from the stream the source handed back, so the stats sheet never
+ * has to guess and a transcoded download never claims to be lossless.
+ */
+data class DownloadQualityFacts(
+    val mimeType: String? = null,
+    val codec: String? = null,
+    val bitrateKbps: Int? = null,
+    val sampleRateHz: Int? = null,
+    val bitDepth: Int? = null,
+    val lossless: Boolean = false,
+    val transcoded: Boolean = false,
+    val sourceName: String? = null,
+)
+
+/**
  * The legal transitions, in one place. Callers never invent a path such as
  * CANCELED → RUNNING; a worker that wakes up late is told to drop the row
  * instead of resurrecting a download the user canceled.
@@ -421,6 +437,7 @@ interface DownloadRepository : OfflineFiles {
         filePath: String,
         sizeBytes: Long,
         artworkPath: String?,
+        facts: DownloadQualityFacts = DownloadQualityFacts(),
     )
 
     suspend fun markCanceled(sourceId: String, trackId: String)
@@ -432,6 +449,38 @@ interface DownloadRepository : OfflineFiles {
     /** Rows left QUEUED/PAUSED by a previous process or reboot. */
     suspend fun resumable(): List<DownloadRecord>
 
-    /** RUNNING rows after process death become PAUSED; returns how many. */
-    suspend fun pauseInterrupted(): Int
+    /**
+     * Rows the worker may pick up right now. Only QUEUED: a PAUSED row is a
+     * choice the user made, and a FAILED row waits for an explicit retry.
+     */
+    suspend fun queued(): List<DownloadRecord>
+
+    /** QUEUED plus RUNNING, for "pause everything" and the batch notification. */
+    suspend fun active(): List<DownloadRecord>
+
+    /**
+     * A transient failure that is worth another attempt. Back in QUEUED with
+     * its bytes and `.part` kept, so the retry resumes instead of restarting.
+     */
+    suspend fun markRetryQueued(
+        sourceId: String,
+        trackId: String,
+        bytesDone: Long,
+        bytesTotal: Long,
+    )
+
+    /** An explicit retry from the user: fresh attempt budget, bytes kept. */
+    suspend fun markQueued(sourceId: String, trackId: String)
+
+    /**
+     * Puts a row that is still RUNNING back in the queue, for a worker the
+     * system stopped (a foreground time limit, a lost constraint) without the
+     * user asking. The `.part` file and its byte count are kept, so the next
+     * worker resumes instead of restarting. A row the user paused or canceled
+     * no longer says RUNNING, so this cannot undo their choice.
+     */
+    suspend fun requeueStalled(sourceId: String, trackId: String)
+
+    /** [requeueStalled] for every RUNNING row; returns how many moved. */
+    suspend fun requeueAllStalled(): Int
 }

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.sonvra.core.data.download.DownloadPreferences
 import app.sonvra.core.domain.LibraryFilter
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.LibrarySortField
@@ -24,7 +25,7 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) {
+) : DownloadPreferences {
     val settings: Flow<AppSettings> = dataStore.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
@@ -42,6 +43,10 @@ class SettingsRepository @Inject constructor(
                 ytNoticeSeen = preferences[Keys.ytNoticeSeen] ?: false,
                 wifiQuality = preferences[Keys.wifiQuality]?.toQuality() ?: QualityLevel.LOSSLESS,
                 mobileQuality = preferences[Keys.mobileQuality]?.toQuality() ?: QualityLevel.HIGH,
+                downloadQuality = preferences[Keys.downloadQuality]?.toQuality()
+                    ?: QualityLevel.LOSSLESS,
+                downloadWifiOnly = preferences[Keys.downloadWifiOnly] ?: true,
+                youtubeDownloadsAllowed = preferences[Keys.youtubeDownloadsAllowed] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -75,7 +80,7 @@ class SettingsRepository @Inject constructor(
     }
 
     /** Snapshot for non-UI checks such as the source kill switch. */
-    suspend fun current(): AppSettings = settings.first()
+    override suspend fun current(): AppSettings = settings.first()
 
     suspend fun setWifiQuality(level: QualityLevel) {
         dataStore.edit { it[Keys.wifiQuality] = level.name }
@@ -83,6 +88,18 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setMobileQuality(level: QualityLevel) {
         dataStore.edit { it[Keys.mobileQuality] = level.name }
+    }
+
+    suspend fun setDownloadQuality(level: QualityLevel) {
+        dataStore.edit { it[Keys.downloadQuality] = level.name }
+    }
+
+    suspend fun setDownloadWifiOnly(enabled: Boolean) {
+        dataStore.edit { it[Keys.downloadWifiOnly] = enabled }
+    }
+
+    suspend fun setYoutubeDownloadsAllowed(enabled: Boolean) {
+        dataStore.edit { it[Keys.youtubeDownloadsAllowed] = enabled }
     }
 
     private fun String.toQuality(): QualityLevel =
@@ -133,5 +150,8 @@ class SettingsRepository @Inject constructor(
         val ytNoticeSeen = booleanPreferencesKey("ytmusic_notice_seen")
         val wifiQuality = stringPreferencesKey("quality_wifi")
         val mobileQuality = stringPreferencesKey("quality_mobile")
+        val downloadQuality = stringPreferencesKey("download_quality")
+        val downloadWifiOnly = booleanPreferencesKey("download_wifi_only")
+        val youtubeDownloadsAllowed = booleanPreferencesKey("youtube_downloads_allowed")
     }
 }
