@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.sonvra.core.data.library.SonvraDatabase
 import app.sonvra.core.domain.DownloadFailure
+import app.sonvra.core.domain.DownloadQualityFacts
 import app.sonvra.core.domain.DownloadRecord
 import app.sonvra.core.domain.DownloadStatus
 import app.sonvra.core.domain.QualityLevel
@@ -161,6 +162,43 @@ class DefaultDownloadRepositoryTest {
         assertNull(saved?.partPath)
         assertTrue(saved?.isDownloaded == true)
         assertEquals(finalFile.absolutePath, repository.localFile("source-a", "track-1"))
+    }
+
+    @Test
+    fun aCompletedFileOffersItsOwnFactsForPlayback() = runTest {
+        repository.enqueue(record())
+        val target = File(storage.root(), "facts.flac")
+        target.parentFile?.mkdirs()
+        target.writeBytes(ByteArray(64))
+        repository.markCompleted(
+            "source-a",
+            "track-1",
+            target.absolutePath,
+            64L,
+            artworkPath = null,
+            facts = DownloadQualityFacts(
+                mimeType = "audio/flac",
+                codec = "flac",
+                bitrateKbps = 1_411,
+                sampleRateHz = 44_100,
+                bitDepth = 16,
+                lossless = true,
+                sourceName = "Home",
+            ),
+        )
+
+        val handle = repository.playbackHandle("source-a", "track-1")
+        assertEquals("file://" + target.absolutePath, handle?.url)
+        assertEquals("audio/flac", handle?.mimeType)
+        assertEquals("flac", handle?.codec)
+        assertEquals(1_411, handle?.bitrateKbps)
+        assertEquals(44_100, handle?.sampleRateHz)
+        assertEquals(16, handle?.bitDepth)
+        assertTrue(handle?.lossless == true)
+        assertEquals("Home", handle?.sourceName)
+
+        target.delete()
+        assertNull(repository.playbackHandle("source-a", "track-1"))
     }
 
     @Test

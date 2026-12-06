@@ -19,6 +19,7 @@ import app.sonvra.core.data.source.SourceTrackEntity
 import app.sonvra.core.domain.BrowseNode
 import app.sonvra.core.domain.BrowsePage
 import app.sonvra.core.domain.MusicSource
+import app.sonvra.core.domain.OfflineFiles
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.SearchPage
 import app.sonvra.core.domain.SourceCapabilities
@@ -53,6 +54,7 @@ class DefaultMusicRepositoryTest {
         fixed: List<MusicSource>,
         rows: List<SourceEntity>,
         sources: Map<String, MusicSource>,
+        offline: OfflineFiles = FakeOffline(),
     ): DefaultMusicRepository {
         val dao = FakeSourceDao(rows)
         val registry = SourceRegistry(
@@ -67,7 +69,7 @@ class DefaultMusicRepositoryTest {
             settings = SettingsRepository(FakePreferences()),
             context = context,
         )
-        return DefaultMusicRepository(fixed.toSet(), registry, quality)
+        return DefaultMusicRepository(fixed.toSet(), registry, quality, offline)
     }
 
     @Test
@@ -197,6 +199,24 @@ class DefaultMusicRepositoryTest {
         assertEquals(3, a.streamCalls)
     }
 
+    @Test
+    fun aDownloadedFilePlaysInsteadOfResolvingTheStream() = runTest {
+        val a = FakeSource("a", SourceType.SUBSONIC)
+        val repo = repository(
+            fixed = emptyList(),
+            rows = listOf(row("a", priority = 0)),
+            sources = mapOf("a" to a),
+            offline = FakeOffline(mapOf("a:a-1" to "/data/downloads/song.flac")),
+        )
+
+        val result = repo.resolve(track("a", "one"), QualityLevel.HIGH, forceRefresh = false)
+
+        val handle = (result as SourceResult.Success).value
+        assertEquals("file:///data/downloads/song.flac", handle.url)
+        // The point of the file: no network resolve at all.
+        assertEquals(0, a.streamCalls)
+    }
+
     private fun row(id: String, priority: Int) = SourceEntity(
         id = id,
         type = SourceType.SUBSONIC.name,
@@ -220,6 +240,13 @@ class DefaultMusicRepositoryTest {
         artist = "Artist",
         sourceId = sourceId,
     )
+
+    private class FakeOffline(
+        private val paths: Map<String, String> = emptyMap(),
+    ) : OfflineFiles {
+        override suspend fun localFile(sourceId: String, trackId: String): String? =
+            paths["$sourceId:$trackId"]
+    }
 
     private class FakeSource(
         override val id: String,

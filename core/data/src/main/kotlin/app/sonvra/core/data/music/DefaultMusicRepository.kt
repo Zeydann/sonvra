@@ -7,6 +7,7 @@ import app.sonvra.core.domain.LOCAL_SOURCE_ID
 import app.sonvra.core.domain.BrowsePage
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.MusicSource
+import app.sonvra.core.domain.OfflineFiles
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.QualitySelection
 import app.sonvra.core.domain.SourceError
@@ -27,6 +28,7 @@ class DefaultMusicRepository @Inject constructor(
     private val fixedSources: Set<@JvmSuppressWildcards MusicSource>,
     private val registry: SourceRegistry,
     private val qualityPolicy: QualityPolicy,
+    private val offline: OfflineFiles,
 ) : MusicRepository {
 
     private val streamCache = StreamUrlCache()
@@ -70,6 +72,12 @@ class DefaultMusicRepository @Inject constructor(
         level: QualityLevel?,
         forceRefresh: Boolean,
     ): SourceResult<StreamHandle> {
+        // A file the user downloaded wins over any stream: it cannot expire,
+        // needs no network and is exactly the copy they chose to keep. This is
+        // what makes a downloaded track play with the phone in flight mode.
+        offline.playbackHandle(track.sourceId, track.id)?.let { local ->
+            return SourceResult.Success(local)
+        }
         val source = allSources().firstOrNull { it.id == track.sourceId }
             ?: return SourceResult.Failed(
                 SourceError.Unavailable("Source for this track is disabled or deleted"),

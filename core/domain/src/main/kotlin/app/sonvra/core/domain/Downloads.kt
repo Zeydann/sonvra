@@ -395,6 +395,14 @@ interface OfflineFiles {
      * downloaded or its file vanished. Never a remote URL.
      */
     suspend fun localFile(sourceId: String, trackId: String): String?
+
+    /**
+     * A playable local stream for a completed download, with the facts the file
+     * actually has. The data layer overrides this with the stored record; the
+     * default keeps implementers that only track paths usable.
+     */
+    suspend fun playbackHandle(sourceId: String, trackId: String): StreamHandle? =
+        localFile(sourceId, trackId)?.let { path -> StreamHandle(url = "file://$path") }
 }
 
 /** Persistence and state for downloads. Implemented in `:core:data`. */

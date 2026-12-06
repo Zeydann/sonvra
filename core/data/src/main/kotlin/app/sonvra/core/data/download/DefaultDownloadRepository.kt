@@ -7,6 +7,7 @@ import app.sonvra.core.domain.DownloadRecord
 import app.sonvra.core.domain.DownloadRepository
 import app.sonvra.core.domain.DownloadStatus
 import app.sonvra.core.domain.DownloadStorage
+import app.sonvra.core.domain.StreamHandle
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,6 +44,24 @@ class DefaultDownloadRepository @Inject constructor(
         val file = File(path)
         if (!file.isFile || file.length() <= 0L) return null
         return path
+    }
+
+    override suspend fun playbackHandle(sourceId: String, trackId: String): StreamHandle? {
+        val row = dao.find(sourceId, trackId)?.toDomain() ?: return null
+        if (!row.isDownloaded) return null
+        val path = localFile(sourceId, trackId) ?: return null
+        return StreamHandle(
+            url = "file://$path",
+            mimeType = row.mimeType,
+            codec = row.codec,
+            bitrateKbps = row.bitrateKbps,
+            sampleRateHz = row.sampleRateHz,
+            bitDepth = row.bitDepth,
+            lossless = row.lossless,
+            transcoded = row.transcoded,
+            durationMs = row.durationMs.takeIf { it > 0L },
+            sourceName = row.sourceName.orEmpty(),
+        )
     }
 
     override suspend fun enqueue(record: DownloadRecord) {
