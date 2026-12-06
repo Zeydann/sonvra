@@ -9,6 +9,7 @@ import app.sonvra.core.domain.HomeFeed
 import app.sonvra.core.domain.HomeFeedRepository
 import app.sonvra.core.domain.HomeSection
 import app.sonvra.core.domain.HomeSectionType
+import app.sonvra.core.domain.HomeShelfState
 import app.sonvra.core.domain.HomeTrack
 import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LibrarySortField
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -60,20 +62,24 @@ class DefaultHomeFeedRepository @Inject constructor(
     private val remoteSemaphore = Semaphore(MAX_PARALLEL_REMOTE)
     private val remoteFailures = AtomicInteger(0)
     private val refreshFailedState = MutableStateFlow(false)
+    private val shelfStates = MutableStateFlow(HomeShelfState())
 
     override val refreshFailed: Flow<Boolean> = refreshFailedState
+    override val shelfState: Flow<HomeShelfState> = shelfStates
 
     override fun feed(): Flow<HomeFeed> = combine(
         playHistory.recent(RECENTS_LIMIT),
         library.recentTracks(NEW_LIMIT),
         settings.settings,
         cacheDao.observeAll(),
-    ) { recent, newest, appSettings, cached ->
+        shelfStates,
+    ) { recent, newest, appSettings, cached, shelves ->
         buildFeed(
             recent = recent,
             newest = newest,
             remoteEnabled = appSettings.ytMusicEnabled,
             cached = cached,
+            shelves = shelves,
         )
     }
 
@@ -83,6 +89,7 @@ class DefaultHomeFeedRepository @Inject constructor(
             // Kill switch off: no remote shelf may survive in cache.
             cacheDao.clear()
             refreshFailedState.value = false
+            shelfStates.value = HomeShelfState()
             return
         }
         if (!force && isFresh()) {
@@ -91,6 +98,7 @@ class DefaultHomeFeedRepository @Inject constructor(
         }
 
         remoteFailures.set(0)
+        shelfStates.value = HomeShelfState(loading = REMOTE_TYPES)
         val artists = topArtistNames()
         val historyIds = historySeeds(source.id)
 
@@ -99,16 +107,19 @@ class DefaultHomeFeedRepository @Inject constructor(
         // waiting for the slowest mix. Partial failure only loses its own shelf.
         coroutineScope {
             launch {
-                isolated { HomeFeedLogic.albumShelf(fetchAlbums(source, artists)) }
-                    ?.let { writeShelf(it) }
+                isolated(HomeSectionType.ALBUMS) {
+                    HomeFeedLogic.albumShelf(fetchAlbums(source, artists))
+                }?.let { writeShelf(it) }
             }
             launch {
-                isolated { HomeFeedLogic.mixShelf(fetchMixes(source, historyIds)) }
-                    ?.let { writeShelf(it) }
+                isolated(HomeSectionType.BECAUSE_YOU_LISTENED) {
+                    HomeFeedLogic.mixShelf(fetchMixes(source, historyIds))
+                }?.let { writeShelf(it) }
             }
             launch {
-                isolated { fetchArtistShelves(artists) }
-                    ?.forEach { writeShelf(it) }
+                isolated(HomeSectionType.FROM_ARTIST) {
+                    fetchArtistShelves(artists)
+                }?.forEach { writeShelf(it) }
             }
         }
 
@@ -120,12 +131,23 @@ class DefaultHomeFeedRepository @Inject constructor(
     }
 
     /** One failing shelf counts a failure but cannot cancel its siblings. */
-    private suspend fun <T> isolated(block: suspend () -> T?): T? {
+    private suspend fun <T> isolated(type: HomeSectionType, block: suspend () -> T?): T? {
+        val failuresBefore = remoteFailures.get()
         val result = runCatching { block() }
         val error = result.exceptionOrNull()
         if (error is kotlinx.coroutines.CancellationException) throw error
         if (error != null) remoteFailures.incrementAndGet()
-        return result.getOrNull()
+        val shelf = result.getOrNull()
+        val failed = error != null ||
+            remoteFailures.get() > failuresBefore &&
+            (shelf == null || shelf is List<*> && shelf.isEmpty())
+        shelfStates.update { previous ->
+            previous.copy(
+                loading = previous.loading - type,
+                failed = if (failed) previous.failed + type else previous.failed - type,
+            )
+        }
+        return shelf
     }
 
     override suspend fun albumDetail(
@@ -146,6 +168,7 @@ class DefaultHomeFeedRepository @Inject constructor(
         newest: List<Track>,
         remoteEnabled: Boolean,
         cached: List<HomeCacheEntity>,
+        shelves: HomeShelfState,
     ): HomeFeed {
         val remoteSections = HomeFeedLogic.visibleSections(
             sections = cached.map(HomeCacheCodec::decode)
@@ -157,6 +180,19 @@ class DefaultHomeFeedRepository @Inject constructor(
             .firstOrNull { it.type == HomeSectionType.BECAUSE_YOU_LISTENED }
         val heroTracks = mix?.tracks?.take(HERO_LIMIT)
             ?: recent.take(HERO_LIMIT).map { HomeTrack(it) }
+        val placeholders = if (remoteEnabled) {
+            REMOTE_TYPES
+                .filter { type -> remoteSections.none { it.type == type } }
+                .mapNotNull { type ->
+                    when {
+                        type in shelves.loading -> placeholder(type, loading = true)
+                        type in shelves.failed -> placeholder(type, loading = false)
+                        else -> null
+                    }
+                }
+        } else {
+            emptyList()
+        }
 
         val sections = buildList {
             add(
@@ -176,8 +212,11 @@ class DefaultHomeFeedRepository @Inject constructor(
                 )
             }
             addAll(remoteSections.filter { it.type == HomeSectionType.ALBUMS })
+            addAll(placeholders.filter { it.type == HomeSectionType.ALBUMS })
             addAll(remoteSections.filter { it.type == HomeSectionType.FROM_ARTIST })
+            addAll(placeholders.filter { it.type == HomeSectionType.FROM_ARTIST })
             addAll(remoteSections.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
+            addAll(placeholders.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
             add(HomeSection(id = SECTION_MOODS, type = HomeSectionType.MOODS))
             if (newest.isNotEmpty()) {
                 add(
@@ -194,6 +233,18 @@ class DefaultHomeFeedRepository @Inject constructor(
             updatedAtMs = recent.firstOrNull()?.lastPlayedAtMs ?: 0L,
         )
     }
+
+    private fun placeholder(type: HomeSectionType, loading: Boolean) = HomeSection(
+        id = when (type) {
+            HomeSectionType.ALBUMS -> SECTION_ALBUMS
+            HomeSectionType.FROM_ARTIST -> SECTION_ARTIST_PENDING
+            else -> SECTION_MIX
+        },
+        type = type,
+        isRemote = true,
+        loading = loading,
+        error = !loading,
+    )
 
     private suspend fun fetchAlbums(
         source: MusicSource,
@@ -330,6 +381,7 @@ class DefaultHomeFeedRepository @Inject constructor(
         const val SECTION_MOODS = "moods"
         const val SECTION_NEW = "new"
         const val SECTION_ARTIST_PREFIX = "artist:"
+        const val SECTION_ARTIST_PENDING = "artist:pending"
 
         val REMOTE_TYPES = setOf(
             HomeSectionType.ALBUMS,

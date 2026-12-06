@@ -53,12 +53,21 @@ data class HomeFeed(
     val updatedAtMs: Long = 0L,
 )
 
+/** Per-shelf progress, so one slow or failed source cannot block another. */
+data class HomeShelfState(
+    val loading: Set<HomeSectionType> = emptySet(),
+    val failed: Set<HomeSectionType> = emptySet(),
+)
+
 /**
  * Local-first Home data. [feed] must emit without touching the network; remote
  * shelves arrive later as cached rows and after [refresh].
  */
 interface HomeFeedRepository {
     fun feed(): Flow<HomeFeed>
+
+    /** Loading and failure flags for each remote shelf family. */
+    val shelfState: Flow<HomeShelfState>
 
     /** True when the last refresh attempted remote shelves and at least one failed. */
     val refreshFailed: Flow<Boolean>

@@ -34,22 +34,23 @@ class HomeViewModel @Inject constructor(
     private val refreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = refreshing
 
-    fun refresh() {
+    fun refresh() = startRefresh(force = true)
+
+    /** Refreshes only when the cache is stale; called whenever Home becomes visible. */
+    fun onShown() = startRefresh(force = false)
+
+    private fun startRefresh(force: Boolean) {
+        // Claim the slot before launching so a pull and an ON_RESUME cannot both
+        // start a refresh in the same frame. A second trigger joins the first.
         if (refreshing.value) return
+        refreshing.value = true
         viewModelScope.launch {
-            refreshing.value = true
             try {
-                repository.refresh(force = true)
+                repository.refresh(force = force)
             } finally {
                 refreshing.value = false
             }
         }
-    }
-
-    /** Refreshes only when the cache is stale; called whenever Home becomes visible. */
-    fun onShown() {
-        if (refreshing.value) return
-        viewModelScope.launch { runCatching { repository.refresh(force = false) } }
     }
 
     suspend fun albumDetail(sourceId: String, albumId: String): SourceResult<SourceAlbumDetail> =
