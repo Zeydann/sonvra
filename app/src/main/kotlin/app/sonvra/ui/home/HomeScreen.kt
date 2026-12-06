@@ -51,8 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -349,25 +347,14 @@ private fun HeroCarousel(
     ) { index ->
         HeroCard(
             track = domainTracks[index],
-            shape = heroShape(index),
-            rotated = index % 3 == 2,
             onClick = { onPlayTracks(domainTracks, index) },
         )
     }
 }
 
-/** Alternating silhouettes: rounded square, circle, tilted stadium. */
-private fun heroShape(index: Int): Shape = when (index % 3) {
-    0 -> SonvraShapes.Tile
-    1 -> SonvraShapes.Pill
-    else -> SonvraShapes.Stadium
-}
-
 @Composable
 private fun HeroCard(
     track: Track,
-    shape: Shape,
-    rotated: Boolean,
     onClick: () -> Unit,
 ) {
     val startY = with(LocalDensity.current) {
@@ -376,8 +363,7 @@ private fun HeroCard(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { rotationZ = if (rotated) -8f else 0f }
-            .clip(shape)
+            .clip(SonvraShapes.Hero)
             .clickable(onClick = onClick),
     ) {
         TrackArtwork(
