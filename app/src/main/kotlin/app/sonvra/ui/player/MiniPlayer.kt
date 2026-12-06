@@ -75,6 +75,7 @@ fun MiniPlayer(
                     artworkUri = current.artworkUri,
                     modifier = Modifier.size(44.dp),
                     cornerRadius = 10.dp,
+                    contentDescription = "${current.title} by ${current.artist}",
                 )
                 Column(
                     modifier = Modifier
@@ -153,8 +154,6 @@ private fun MiniPlayerPreview() {
                 connected = true,
                 isPlaying = true,
                 current = track,
-                durationMs = 24_000L,
-                positionMs = 6_000L,
             ),
             progress = kotlinx.coroutines.flow.MutableStateFlow(
                 PlaybackProgress(positionMs = 6_000L, durationMs = 24_000L),

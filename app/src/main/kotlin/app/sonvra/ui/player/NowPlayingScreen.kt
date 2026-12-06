@@ -207,6 +207,7 @@ fun NowPlayingScreen(
                         artworkUri = current?.artworkUri,
                         modifier = Modifier.size(edge),
                         cornerRadius = 24.dp,
+                        contentDescription = current?.let { "${it.title} by ${it.artist}" },
                     )
                 }
             }
@@ -434,8 +435,6 @@ private fun NowPlayingPreview() {
                 isPlaying = true,
                 current = track,
                 queue = listOf(track),
-                durationMs = 24_000L,
-                positionMs = 8_000L,
                 repeatMode = RepeatMode.ALL,
             ),
             progress = kotlinx.coroutines.flow.MutableStateFlow(
