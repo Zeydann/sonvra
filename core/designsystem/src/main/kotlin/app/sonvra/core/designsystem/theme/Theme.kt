@@ -29,6 +29,7 @@ fun SonvraTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        shapes = SonvraMaterialShapes,
         motionScheme = SonvraMotionScheme,
         content = content,
     )
