@@ -15,11 +15,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -33,7 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
 import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.animatedPlayPauseShape
 import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.PlaybackProgress
 import app.sonvra.core.playback.PlaybackUiState
@@ -61,7 +66,7 @@ fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = SonvraShapes.Card,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 3.dp,
     ) {
@@ -86,7 +91,7 @@ fun MiniPlayer(
                 ) {
                     Text(
                         text = current.title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.titleMediumEmphasized,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -108,12 +113,22 @@ fun MiniPlayer(
                         SonvraLoadingIndicator(modifier = Modifier.size(24.dp))
                     }
                 } else {
-                    IconButton(onClick = actions.onTogglePlayPause) {
+                    FilledTonalIconButton(
+                        onClick = actions.onTogglePlayPause,
+                        shapes = IconButtonShapes(
+                            shape = animatedPlayPauseShape(state.isPlaying, SonvraSizes.Small),
+                            pressedShape = SonvraShapes.Small,
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(SonvraSizes.Small),
+                    ) {
                         Icon(
                             imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                             contentDescription = stringResource(
                                 if (state.isPlaying) R.string.player_pause else R.string.player_play,
                             ),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }

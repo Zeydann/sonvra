@@ -50,6 +50,8 @@ class NowPlayingContrastTest {
         Pair(scheme.secondaryContainer, scheme.onSecondaryContainer, 4.5, "on secondaryContainer"),
         Pair(scheme.surfaceContainer, scheme.onSurface, 4.5, "text on surfaceContainer"),
         Pair(scheme.surfaceContainerHigh, scheme.onSurface, 4.5, "text on surfaceContainerHigh"),
+        Pair(scheme.surfaceContainerHighest, scheme.onSurfaceVariant, 3.0, "inactive track"),
+        Pair(scheme.surfaceContainerHigh, scheme.primary, 3.0, "active seek thumb/track"),
         Pair(scheme.errorContainer, scheme.onErrorContainer, 4.5, "on errorContainer"),
         Pair(scheme.inverseSurface, scheme.inverseOnSurface, 4.5, "inverse surface"),
         // Icon/control roles: 3:1
