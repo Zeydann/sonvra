@@ -116,6 +116,7 @@ fun NowPlayingScreen(
                 Icon(
                     imageVector = Icons.Filled.KeyboardArrowDown,
                     contentDescription = stringResource(R.string.player_collapse),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -139,18 +140,21 @@ fun NowPlayingScreen(
                 Icon(
                     imageVector = Icons.Filled.PlaylistAdd,
                     contentDescription = stringResource(R.string.playlist_add_to),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onOpenStats) {
                 Icon(
                     imageVector = Icons.Filled.GraphicEq,
                     contentDescription = stringResource(R.string.stats_title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onOpenQueue) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.List,
                     contentDescription = stringResource(R.string.queue_title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -282,6 +286,7 @@ fun NowPlayingScreen(
                 Icon(
                     imageVector = Icons.Filled.SkipPrevious,
                     contentDescription = stringResource(R.string.player_previous),
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(32.dp),
                 )
             }
@@ -303,6 +308,7 @@ fun NowPlayingScreen(
                 Icon(
                     imageVector = Icons.Filled.SkipNext,
                     contentDescription = stringResource(R.string.player_next),
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(32.dp),
                 )
             }
