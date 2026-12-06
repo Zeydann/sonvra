@@ -176,4 +176,55 @@ object SonvraMigrations {
             db.execSQL("ALTER TABLE `track_play_stats` ADD COLUMN `mimeType` TEXT")
         }
     }
+
+    /**
+     * v7 adds offline downloads. Nothing existing is rewritten, so favourites,
+     * history, playlists, lyrics and configured sources survive untouched.
+     */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `downloads` (" +
+                    "`sourceId` TEXT NOT NULL, " +
+                    "`sourceTrackId` TEXT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`artist` TEXT NOT NULL, " +
+                    "`album` TEXT, " +
+                    "`albumId` TEXT, " +
+                    "`durationMs` INTEGER NOT NULL, " +
+                    "`artworkUri` TEXT, " +
+                    "`artworkPath` TEXT, " +
+                    "`filePath` TEXT, " +
+                    "`partPath` TEXT, " +
+                    "`mimeType` TEXT, " +
+                    "`codec` TEXT, " +
+                    "`container` TEXT, " +
+                    "`bitrateKbps` INTEGER, " +
+                    "`sampleRateHz` INTEGER, " +
+                    "`bitDepth` INTEGER, " +
+                    "`lossless` INTEGER NOT NULL, " +
+                    "`transcoded` INTEGER NOT NULL, " +
+                    "`quality` TEXT NOT NULL, " +
+                    "`sizeBytes` INTEGER NOT NULL, " +
+                    "`bytesDone` INTEGER NOT NULL, " +
+                    "`bytesTotal` INTEGER NOT NULL, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`failure` TEXT, " +
+                    "`failureDetail` TEXT, " +
+                    "`attempts` INTEGER NOT NULL, " +
+                    "`sourceName` TEXT, " +
+                    "`createdAtMs` INTEGER NOT NULL, " +
+                    "`updatedAtMs` INTEGER NOT NULL, " +
+                    "`completedAtMs` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_downloads_status` ON `downloads` (`status`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_downloads_completedAtMs` " +
+                    "ON `downloads` (`completedAtMs`)",
+            )
+        }
+    }
 }

@@ -3,10 +3,12 @@ package app.sonvra.core.data.library
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.sonvra.core.data.download.DownloadEntity
 import app.sonvra.core.data.source.SourceEntity
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,6 +77,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_3_4,
                 SonvraMigrations.MIGRATION_4_5,
                 SonvraMigrations.MIGRATION_5_6,
+                SonvraMigrations.MIGRATION_6_7,
             )
             .allowMainThreadQueries()
             .build()
@@ -250,7 +253,12 @@ class SonvraMigrationTest {
         v3.close()
 
         val db = Room.databaseBuilder(context, SonvraDatabase::class.java, name)
-            .addMigrations(SonvraMigrations.MIGRATION_3_4, SonvraMigrations.MIGRATION_4_5, SonvraMigrations.MIGRATION_5_6)
+            .addMigrations(
+                SonvraMigrations.MIGRATION_3_4,
+                SonvraMigrations.MIGRATION_4_5,
+                SonvraMigrations.MIGRATION_5_6,
+                SonvraMigrations.MIGRATION_6_7,
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -283,6 +291,240 @@ class SonvraMigrationTest {
             ),
         )
         assertEquals("Home", db.sourceDao().byId("source-a")?.displayName)
+
+        db.close()
+        context.deleteDatabase(name)
+    }
+
+    /**
+     * v7 adds the downloads table. Everything a user already has — favourites,
+     * history, playlists, lyrics, configured sources and the cached home feed —
+     * must come through the migration untouched.
+     */
+    @Test
+    fun migrate6To7KeepsUserDataAndAddsDownloads() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "sonvra-migration-6-7.db"
+        context.deleteDatabase(name)
+
+        val v6 = context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null)
+        v6.execSQL(
+            "CREATE TABLE IF NOT EXISTS `library_tracks` (`id` TEXT NOT NULL, " +
+                "`mediaId` INTEGER NOT NULL, `title` TEXT NOT NULL, `artist` TEXT NOT NULL, " +
+                "`album` TEXT NOT NULL, `albumId` INTEGER NOT NULL, " +
+                "`trackNumber` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, " +
+                "`mimeType` TEXT, `artworkUri` TEXT, `dateAddedSeconds` INTEGER NOT NULL, " +
+                "`isFavorite` INTEGER NOT NULL, `lastSeenScan` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+        v6.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_library_tracks_albumId` " +
+                "ON `library_tracks` (`albumId`)",
+        )
+        v6.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_library_tracks_artist` " +
+                "ON `library_tracks` (`artist`)",
+        )
+        v6.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_library_tracks_isFavorite` " +
+                "ON `library_tracks` (`isFavorite`)",
+        )
+        v6.execSQL(
+            "CREATE TABLE IF NOT EXISTS `playlists` (`id` INTEGER PRIMARY KEY " +
+                "AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `nameKey` TEXT NOT NULL, " +
+                "`createdAtMs` INTEGER NOT NULL, `updatedAtMs` INTEGER NOT NULL)",
+        )
+        v6.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_playlists_nameKey` " +
+                "ON `playlists` (`nameKey`)",
+        )
+        v6.execSQL(
+            "CREATE TABLE IF NOT EXISTS `playlist_tracks` (`id` INTEGER PRIMARY KEY " +
+                "AUTOINCREMENT NOT NULL, `playlistId` INTEGER NOT NULL, " +
+                "`sourceId` TEXT NOT NULL, `sourceTrackId` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT, " +
+                "`durationMs` INTEGER NOT NULL, `artworkUri` TEXT, `mimeType` TEXT, " +
+                "`position` INTEGER NOT NULL, `addedAtMs` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`playlistId`) REFERENCES `playlists`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        v6.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_playlist_tracks_playlistId` " +
+                "ON `playlist_tracks` (`playlistId`)",
+        )
+        v6.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_playlist_tracks_playlistId_sourceId_sourceTrackId` " +
+                "ON `playlist_tracks` (`playlistId`, `sourceId`, `sourceTrackId`)",
+        )
+        v6.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_playlist_tracks_sourceId_sourceTrackId` " +
+                "ON `playlist_tracks` (`sourceId`, `sourceTrackId`)",
+        )
+        v6.execSQL(
+            "CREATE TABLE IF NOT EXISTS `track_play_stats` (`sourceId` TEXT NOT NULL, " +
+                "`sourceTrackId` TEXT NOT NULL, `playCount` INTEGER NOT NULL, " +
+                "`lastPlayedAtMs` INTEGER NOT NULL, `title` TEXT NOT NULL, " +
+                "`artist` TEXT NOT NULL, `album` TEXT, `durationMs` INTEGER NOT NULL, " +
+                "`artworkUri` TEXT, `mimeType` TEXT, " +
+                "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+        )
+        v6.execSQL(
+            "CREATE TABLE IF NOT EXISTS `lyrics_cache` (`sourceId` TEXT NOT NULL, " +
+                "`sourceTrackId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`artist` TEXT NOT NULL, `albumName` TEXT, `durationMs` INTEGER NOT NULL, " +
+                "`providerId` TEXT NOT NULL, `instrumental` INTEGER NOT NULL, " +
+                "`plainText` TEXT, `syncedLinesJson` TEXT, `fetchedAtMs` INTEGER NOT NULL, " +
+                "`lastAccessedAtMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+        )
+        v6.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sources` (`id` TEXT NOT NULL, `type` TEXT NOT NULL, " +
+                "`displayName` TEXT NOT NULL, `serverUrl` TEXT NOT NULL, " +
+                "`username` TEXT NOT NULL, `enabled` INTEGER NOT NULL, " +
+                "`priority` INTEGER NOT NULL, `allowSelfSigned` INTEGER NOT NULL, " +
+                "`allowCleartext` INTEGER NOT NULL, `certificatePin` TEXT, " +
+                "`healthStatus` TEXT NOT NULL, `healthDetail` TEXT, " +
+                "`lastCheckedAtMs` INTEGER NOT NULL, `createdAtMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+        v6.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_sources_priority` ON `sources` (`priority`)",
+        )
+        v6.execSQL(
+            "CREATE TABLE IF NOT EXISTS `source_tracks` (`sourceId` TEXT NOT NULL, " +
+                "`sourceTrackId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`artist` TEXT NOT NULL, `album` TEXT, `albumId` TEXT, " +
+                "`durationMs` INTEGER NOT NULL, `artworkUri` TEXT, `mimeType` TEXT, " +
+                "`isFavorite` INTEGER NOT NULL, `lastSyncedAtMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+        )
+        v6.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_source_tracks_sourceId` " +
+                "ON `source_tracks` (`sourceId`)",
+        )
+        v6.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_source_tracks_lastSyncedAtMs` " +
+                "ON `source_tracks` (`lastSyncedAtMs`)",
+        )
+        v6.execSQL(
+            "CREATE TABLE IF NOT EXISTS `home_cache` (`id` TEXT NOT NULL, `type` TEXT NOT NULL, " +
+                "`artistName` TEXT, `payloadJson` TEXT NOT NULL, " +
+                "`fetchedAtMs` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+
+        v6.execSQL(
+            "INSERT INTO library_tracks (id, mediaId, title, artist, album, albumId, " +
+                "trackNumber, durationMs, mimeType, artworkUri, dateAddedSeconds, " +
+                "isFavorite, lastSeenScan) VALUES ('content://media/7', 7, 'Local Song', " +
+                "'Artist', 'Album', 7, 1, 2000, 'audio/flac', NULL, 4, 1, 2)",
+        )
+        v6.execSQL(
+            "INSERT INTO playlists (id, name, nameKey, createdAtMs, updatedAtMs) " +
+                "VALUES (2, 'Winter', 'winter', 5, 5)",
+        )
+        v6.execSQL(
+            "INSERT INTO playlist_tracks (id, playlistId, sourceId, sourceTrackId, title, " +
+                "artist, album, durationMs, artworkUri, mimeType, position, addedAtMs) " +
+                "VALUES (1, 2, 'source-a', 'track-1', 'Remote Song', 'Artist', 'Album', " +
+                "2000, NULL, 'audio/flac', 0, 5)",
+        )
+        v6.execSQL(
+            "INSERT INTO track_play_stats (sourceId, sourceTrackId, playCount, lastPlayedAtMs, " +
+                "title, artist, album, durationMs, artworkUri, mimeType) " +
+                "VALUES ('source-a', 'track-1', 11, 77, 'Remote Song', 'Artist', 'Album', " +
+                "2000, NULL, 'audio/flac')",
+        )
+        v6.execSQL(
+            "INSERT INTO lyrics_cache (sourceId, sourceTrackId, title, artist, albumName, " +
+                "durationMs, providerId, instrumental, plainText, syncedLinesJson, " +
+                "fetchedAtMs, lastAccessedAtMs) VALUES ('source-a', 'track-1', 'Remote Song', " +
+                "'Artist', 'Album', 2000, 'lrclib', 0, 'la la', NULL, 8, 8)",
+        )
+        v6.execSQL(
+            "INSERT INTO sources (id, type, displayName, serverUrl, username, enabled, " +
+                "priority, allowSelfSigned, allowCleartext, certificatePin, healthStatus, " +
+                "healthDetail, lastCheckedAtMs, createdAtMs) VALUES ('source-a', 'SUBSONIC', " +
+                "'Home', 'https://music.example.com', 'me', 1, 0, 0, 0, NULL, 'ok', NULL, 9, 9)",
+        )
+        v6.execSQL(
+            "INSERT INTO source_tracks (sourceId, sourceTrackId, title, artist, album, " +
+                "albumId, durationMs, artworkUri, mimeType, isFavorite, lastSyncedAtMs) " +
+                "VALUES ('source-a', 'track-1', 'Remote Song', 'Artist', 'Album', 'album-1', " +
+                "2000, NULL, 'audio/flac', 1, 9)",
+        )
+        v6.execSQL(
+            "INSERT INTO home_cache (id, type, artistName, payloadJson, fetchedAtMs, position) " +
+                "VALUES ('row-1', 'ALBUM', 'Artist', '{}', 9, 0)",
+        )
+        v6.execSQL("PRAGMA user_version = 6")
+        v6.close()
+
+        val db = Room.databaseBuilder(context, SonvraDatabase::class.java, name)
+            .addMigrations(
+                SonvraMigrations.MIGRATION_1_2,
+                SonvraMigrations.MIGRATION_2_3,
+                SonvraMigrations.MIGRATION_3_4,
+                SonvraMigrations.MIGRATION_4_5,
+                SonvraMigrations.MIGRATION_5_6,
+                SonvraMigrations.MIGRATION_6_7,
+            )
+            .allowMainThreadQueries()
+            .build()
+
+        // Room validates the migrated schema on open; these reads prove the rows.
+        assertEquals("Local Song", db.libraryDao().trackById("content://media/7")?.title)
+        assertTrue(db.libraryDao().trackById("content://media/7")?.isFavorite == true)
+        assertEquals(1, db.playlistDao().entriesOnce(2).size)
+        assertEquals(11, db.trackPlayDao().stats("source-a", "track-1")?.playCount)
+        assertEquals("la la", db.lyricsCacheDao().find("source-a", "track-1")?.plainText)
+        assertEquals("https://music.example.com", db.sourceDao().byId("source-a")?.serverUrl)
+        assertEquals(1, db.sourceTrackDao().countForSource("source-a"))
+        assertEquals(1, db.homeCacheDao().all().size)
+
+        // The new table is present and usable.
+        assertNull(db.downloadDao().find("source-a", "track-1"))
+        db.downloadDao().upsert(
+            DownloadEntity(
+                sourceId = "source-a",
+                sourceTrackId = "track-1",
+                title = "Remote Song",
+                artist = "Artist",
+                album = "Album",
+                albumId = "album-1",
+                durationMs = 2_000L,
+                artworkUri = null,
+                artworkPath = null,
+                filePath = null,
+                partPath = "/tmp/x.part",
+                mimeType = "audio/flac",
+                codec = null,
+                container = null,
+                bitrateKbps = 900,
+                sampleRateHz = 44_100,
+                bitDepth = 16,
+                lossless = true,
+                transcoded = false,
+                quality = "LOSSLESS",
+                sizeBytes = 0L,
+                bytesDone = 0L,
+                bytesTotal = 0L,
+                status = "QUEUED",
+                failure = null,
+                failureDetail = null,
+                attempts = 0,
+                sourceName = "Home",
+                createdAtMs = 10L,
+                updatedAtMs = 10L,
+                completedAtMs = 0L,
+            ),
+        )
+        assertEquals("QUEUED", db.downloadDao().find("source-a", "track-1")?.status)
+        assertEquals(1, db.downloadDao().resumable().size)
+
+        // The tables that existed before the migration still hold their data.
+        assertEquals(1, db.libraryDao().trackById("content://media/7")?.let { 1 } ?: 0)
 
         db.close()
         context.deleteDatabase(name)

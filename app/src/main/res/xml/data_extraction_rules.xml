@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sonvra keeps everything local. Backups are off entirely (android:allowBackup
+  is false); these rules are the second belt: downloaded media is large and
+  licensed per source account, so it must never leave the device, not even
+  through a device-to-device transfer.
+-->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
         <exclude domain="file" path="." />
+        <exclude domain="file" path="downloads" />
         <exclude domain="database" path="." />
         <exclude domain="sharedpref" path="." />
         <exclude domain="external" path="." />
@@ -10,6 +17,7 @@
     <device-transfer>
         <exclude domain="root" path="." />
         <exclude domain="file" path="." />
+        <exclude domain="file" path="downloads" />
         <exclude domain="database" path="." />
         <exclude domain="sharedpref" path="." />
         <exclude domain="external" path="." />

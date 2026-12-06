@@ -2,6 +2,8 @@ package app.sonvra.core.data.library
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import app.sonvra.core.data.download.DownloadDao
+import app.sonvra.core.data.download.DownloadEntity
 import app.sonvra.core.data.home.HomeCacheEntity
 import app.sonvra.core.data.home.HomeCacheDao
 import app.sonvra.core.data.source.SourceDao
@@ -19,8 +21,9 @@ import app.sonvra.core.data.source.SourceTrackEntity
         SourceEntity::class,
         SourceTrackEntity::class,
         HomeCacheEntity::class,
+        DownloadEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class SonvraDatabase : RoomDatabase() {
@@ -31,4 +34,5 @@ abstract class SonvraDatabase : RoomDatabase() {
     abstract fun sourceDao(): SourceDao
     abstract fun sourceTrackDao(): SourceTrackDao
     abstract fun homeCacheDao(): HomeCacheDao
+    abstract fun downloadDao(): DownloadDao
 }

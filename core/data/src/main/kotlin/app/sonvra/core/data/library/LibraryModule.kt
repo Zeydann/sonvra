@@ -2,16 +2,20 @@ package app.sonvra.core.data.library
 
 import android.content.Context
 import androidx.room.Room
+import app.sonvra.core.data.download.DownloadDao
+import app.sonvra.core.data.download.DefaultDownloadRepository
 import app.sonvra.core.data.library.LyricsCacheDao
 import app.sonvra.core.data.home.DefaultHomeFeedRepository
 import app.sonvra.core.data.home.HomeCacheDao
 import app.sonvra.core.data.lyrics.DefaultLyricsRepository
 import app.sonvra.core.data.source.SourceDao
 import app.sonvra.core.data.source.SourceTrackDao
+import app.sonvra.core.domain.DownloadRepository
 import app.sonvra.core.domain.HomeFeedRepository
 import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LyricsRepository
 import app.sonvra.core.domain.MusicSource
+import app.sonvra.core.domain.OfflineFiles
 import app.sonvra.core.domain.PlayHistoryRepository
 import app.sonvra.core.domain.PlaylistRepository
 import dagger.Binds
@@ -37,6 +41,7 @@ object LibraryDatabaseModule {
                 SonvraMigrations.MIGRATION_3_4,
                 SonvraMigrations.MIGRATION_4_5,
                 SonvraMigrations.MIGRATION_5_6,
+                SonvraMigrations.MIGRATION_6_7,
             )
             .build()
 
@@ -60,6 +65,9 @@ object LibraryDatabaseModule {
 
     @Provides
     fun provideHomeCacheDao(database: SonvraDatabase): HomeCacheDao = database.homeCacheDao()
+
+    @Provides
+    fun provideDownloadDao(database: SonvraDatabase): DownloadDao = database.downloadDao()
 }
 
 @Module
@@ -89,6 +97,19 @@ abstract class LibraryModule {
     abstract fun bindHomeFeedRepository(
         repository: DefaultHomeFeedRepository,
     ): HomeFeedRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDownloadRepository(
+        repository: DefaultDownloadRepository,
+    ): DownloadRepository
+
+    /** Playback only needs the file lookup, not the whole repository. */
+    @Binds
+    @Singleton
+    abstract fun bindOfflineFiles(
+        repository: DefaultDownloadRepository,
+    ): OfflineFiles
 
     @Binds
     abstract fun bindLibraryScanner(scanner: MediaStoreScanner): LibraryScanner
