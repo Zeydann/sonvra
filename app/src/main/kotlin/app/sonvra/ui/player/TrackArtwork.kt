@@ -1,5 +1,6 @@
 package app.sonvra.ui.player
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +38,7 @@ fun TrackArtwork(
     val request = remember(artworkUri, context) {
         artworkUri?.let { uri ->
             ImageRequest.Builder(context)
-                .data(uri)
+                .data(Uri.parse(uri))
                 .crossfade(true)
                 .build()
         }

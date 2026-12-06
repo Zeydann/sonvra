@@ -40,15 +40,18 @@ class SourceArtworkFetcher(
 
     class Factory(
         private val repository: MusicRepository,
-    ) : Fetcher.Factory<Uri> {
+    ) : Fetcher.Factory<Any> {
+
         override fun create(
-            data: Uri,
+            data: Any,
             options: Options,
             imageLoader: ImageLoader,
-        ): Fetcher? = if (data.scheme == SourceArtwork.SCHEME) {
-            SourceArtworkFetcher(data, options, repository)
-        } else {
-            null
+        ): Fetcher? {
+            // Coil 3 maps strings to its own `coil3.Uri`, which is not the
+            // android.net.Uri type. Compare the textual form so every shape works.
+            val raw = data as? String ?: data.toString()
+            if (!raw.startsWith("${SourceArtwork.SCHEME}://")) return null
+            return SourceArtworkFetcher(Uri.parse(raw), options, repository)
         }
     }
 }

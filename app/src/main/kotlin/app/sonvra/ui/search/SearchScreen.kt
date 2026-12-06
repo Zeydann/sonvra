@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,8 +69,14 @@ fun SearchScreen(
     onOpenArtist: (Artist) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(state.query) }
     var tab by rememberSaveable { mutableStateOf(SearchTab.SONGS) }
+
+    // Home mood tiles set the query before navigating here; mirror it into the
+    // local text field without fighting the user while they type.
+    LaunchedEffect(state.query) {
+        if (query != state.query) query = state.query
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.nav_search)) })

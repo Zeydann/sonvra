@@ -40,7 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -257,13 +257,13 @@ private fun HeroCarousel(
 ) {
     val domainTracks = remember(tracks) { tracks.map { it.track } }
     val state = rememberCarouselState { domainTracks.size }
-    HorizontalMultiBrowseCarousel(
+    HorizontalUncontainedCarousel(
         state = state,
+        itemWidth = 300.dp,
         modifier = Modifier
             .fillMaxWidth()
             .height(300.dp)
             .padding(top = 8.dp),
-        preferredItemWidth = 280.dp,
         itemSpacing = 8.dp,
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) { index ->
@@ -325,8 +325,8 @@ private fun HeroCard(track: Track, onClick: () -> Unit) {
         }
         Box(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
+                .align(Alignment.TopEnd)
+                .padding(12.dp)
                 .size(48.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MaterialTheme.colorScheme.primary),

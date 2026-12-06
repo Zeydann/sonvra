@@ -542,6 +542,7 @@ class PlaybackManager @Inject constructor(
                     .setExtras(android.os.Bundle().apply {
                         putLong(EXTRA_DURATION_MS, durationMs)
                         putString(EXTRA_SOURCE_ID, sourceId)
+                        putString(EXTRA_ARTWORK_URI, artworkUri)
                     })
                     .build(),
             )
@@ -574,7 +575,8 @@ class PlaybackManager @Inject constructor(
             artist = metadata.artist?.toString().orEmpty(),
             album = metadata.albumTitle?.toString(),
             durationMs = metadata.extras?.getLong(EXTRA_DURATION_MS) ?: 0L,
-            artworkUri = metadata.artworkUri?.toString(),
+            artworkUri = metadata.extras?.getString(EXTRA_ARTWORK_URI)
+                ?: metadata.artworkUri?.toString(),
             sourceId = metadata.extras?.getString(EXTRA_SOURCE_ID).orEmpty(),
         )
     }
@@ -592,5 +594,6 @@ class PlaybackManager @Inject constructor(
         const val PROGRESS_INTERVAL_MS = 500L
         const val EXTRA_DURATION_MS = "sonvra.durationMs"
         const val EXTRA_SOURCE_ID = "sonvra.sourceId"
+        const val EXTRA_ARTWORK_URI = "sonvra.artworkUri"
     }
 }
