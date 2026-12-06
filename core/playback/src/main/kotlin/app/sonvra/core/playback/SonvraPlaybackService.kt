@@ -9,6 +9,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -47,7 +48,13 @@ class SonvraPlaybackService : MediaSessionService() {
 
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(OkHttpDataSource.Factory(okHttpClient)),
+                // DefaultDataSource routes content:// and file:// items to the
+                // platform data sources; handing those to OkHttp directly made
+                // every restored local queue fail with "Malformed URL" on cold
+                // start. Network requests still go through the gated client.
+                DefaultMediaSourceFactory(
+                    DefaultDataSource.Factory(this, OkHttpDataSource.Factory(okHttpClient)),
+                ),
             )
             .setAudioAttributes(
                 AudioAttributes.Builder()

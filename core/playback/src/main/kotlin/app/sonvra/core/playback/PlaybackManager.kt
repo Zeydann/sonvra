@@ -16,6 +16,7 @@ import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.PlayHistoryRepository
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
+import app.sonvra.core.domain.SourceType
 import app.sonvra.core.domain.StreamHandle
 import app.sonvra.core.domain.Track
 import com.google.common.util.concurrent.ListenableFuture
@@ -60,10 +61,20 @@ class PlaybackManager @Inject constructor(
     private val controllerFlow = MutableStateFlow<MediaController?>(null)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var progressJob: Job? = null
+    private var queueFillJob: Job? = null
+    private var playGeneration = 0
+    private var autoRetriedKey: String? = null
+    private var lastPlayRequest: Pair<List<Track>, Int>? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             publish(player)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                _state.value = _state.value.copy(loading = false, loadingTrack = null)
+            }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -76,13 +87,24 @@ class PlaybackManager @Inject constructor(
                 ?.takeIf { it.isNotBlank() }
                 ?: LOCAL_SOURCE_ID
             if (item.mediaId.isBlank()) return
+            // A fresh item deserves a fresh retry budget; the old key must not
+            // block a later expiry on the next track.
+            if (_state.value.current?.key() != "$sourceId:${item.mediaId}") {
+                autoRetriedKey = null
+            }
             scope.launch {
                 playHistoryRepository.recordPlay(sourceId, item.mediaId)
             }
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            _state.value = _state.value.copy(issue = error.toIssue())
+            val issue = error.toIssue()
+            _state.value = _state.value.copy(loading = false, loadingTrack = null, issue = issue)
+            val current = _state.value.current ?: return
+            if (PlaybackRetry.shouldRefresh(issue, autoRetriedKey == current.key())) {
+                autoRetriedKey = current.key()
+                scope.launch { replug(current) }
+            }
         }
     }
 
@@ -134,36 +156,37 @@ class PlaybackManager @Inject constructor(
         startIndex: Int = 0,
     ) {
         if (tracks.isEmpty()) return
-        var issue: PlaybackIssue? = null
-        val resolved = tracks.mapIndexedNotNull { index, track ->
-            when (val result = musicRepository.resolve(track)) {
-                is SourceResult.Success -> {
-                    handles[track.key()] = result.value
-                    index to track.toMediaItem(result.value)
-                }
-                is SourceResult.Failed -> {
-                    issue = issue ?: result.error.toIssue()
-                    null
-                }
-                is SourceResult.Missing -> {
-                    issue = issue ?: PlaybackIssue(
-                        kind = PlaybackIssueKind.NOT_FOUND,
-                        retryable = false,
-                    )
-                    null
-                }
+        val start = startIndex.coerceIn(0, tracks.lastIndex)
+        val generation = ++playGeneration
+        queueFillJob?.cancel()
+        autoRetriedKey = null
+        lastPlayRequest = tracks to start
+        val controller = awaitController() ?: return
+        if (generation != playGeneration) return
+        _state.value = _state.value.copy(
+            loading = true,
+            loadingTrack = tracks[start],
+            issue = null,
+        )
+
+        // Start with only the tapped track: a YouTube resolve costs about a
+        // second per item, so resolving the whole queue first kept audio
+        // waiting as long as the queue was. The rest is resolved in the
+        // background and merged in without interrupting playback.
+        val first = musicRepository.resolve(tracks[start])
+        if (generation != playGeneration) return
+        val handle = (first as? SourceResult.Success)?.value
+        if (handle == null) {
+            val issue = when (first) {
+                is SourceResult.Failed -> first.error.toIssue()
+                else -> PlaybackIssue(PlaybackIssueKind.NOT_FOUND, retryable = false)
             }
-        }
-        if (resolved.isEmpty()) {
-            _state.value = _state.value.copy(
-                issue = issue ?: PlaybackIssue(PlaybackIssueKind.UNKNOWN),
-            )
+            _state.value = _state.value.copy(loading = false, loadingTrack = null, issue = issue)
             return
         }
-        val target = resolved.indexOfFirst { it.first >= startIndex }.takeIf { it >= 0 }
-            ?: resolved.lastIndex
+        handles[tracks[start].key()] = handle
+        val item = tracks[start].toMediaItem(handle)
 
-        val controller = awaitController() ?: return
         // Replacing media items does not regenerate ExoPlayer's shuffle
         // permutation. If the queue is created while shuffle is already on,
         // playback starts inside the old permutation and stops early. Toggle
@@ -171,11 +194,65 @@ class PlaybackManager @Inject constructor(
         // with the selected track first.
         val shuffle = controller.shuffleModeEnabled
         if (shuffle) controller.shuffleModeEnabled = false
-        controller.setMediaItems(resolved.map { it.second }, target, 0L)
+        controller.setMediaItems(listOf(item), 0, 0L)
         if (shuffle) controller.shuffleModeEnabled = true
-        _state.value = _state.value.copy(issue = issue)
         controller.prepare()
         controller.play()
+
+        queueFillJob = scope.launch {
+            fillQueue(tracks, start, controller, generation)
+        }
+    }
+
+    /**
+     * Resolves the next track first, then the rest, and inserts each item as
+     * soon as it is ready. That keeps the auto-advance buffer warm without
+     * delaying the tapped track.
+     */
+    private suspend fun fillQueue(
+        tracks: List<Track>,
+        start: Int,
+        controller: MediaController,
+        generation: Int,
+    ) {
+        val order = buildList {
+            for (index in start + 1..tracks.lastIndex) add(index)
+            for (index in start - 1 downTo 0) add(index)
+        }
+        var afterKey = tracks[start].key()
+        var beforeKey = tracks[start].key()
+        for (index in order) {
+            if (generation != playGeneration) return
+            val result = musicRepository.resolve(tracks[index])
+            if (generation != playGeneration) return
+            if (result is SourceResult.Success) {
+                val track = tracks[index]
+                val item = track.toMediaItem(result.value)
+                val anchor = if (index > start) afterKey else beforeKey
+                if (!controller.insertItem(item, after = index > start, anchorKey = anchor)) {
+                    return
+                }
+                handles[track.key()] = result.value
+                if (index > start) afterKey = track.key() else beforeKey = track.key()
+            }
+        }
+    }
+
+    /** Finds an item by source/id, not by index, because the queue can be reordered. */
+    private fun MediaController.insertItem(
+        item: MediaItem,
+        after: Boolean,
+        anchorKey: String,
+    ): Boolean {
+        val anchorIndex = (0 until mediaItemCount).firstOrNull {
+            getMediaItemAt(it).queueKey() == anchorKey
+        } ?: return false
+        val at = (anchorIndex + if (after) 1 else 0).coerceIn(0, mediaItemCount)
+        val shuffle = shuffleModeEnabled
+        if (shuffle) shuffleModeEnabled = false
+        addMediaItems(at, listOf(item))
+        if (shuffle) shuffleModeEnabled = true
+        return true
     }
 
     /**
@@ -184,6 +261,7 @@ class PlaybackManager @Inject constructor(
      */
     suspend fun addToQueue(tracks: List<Track>) {
         if (tracks.isEmpty()) return
+        lastPlayRequest = null
         var issue: PlaybackIssue? = null
         val resolved = tracks.mapNotNull { track ->
             when (val result = musicRepository.resolve(track)) {
@@ -268,10 +346,75 @@ class PlaybackManager @Inject constructor(
         controller.seekToDefaultPosition(index)
     }
 
+    /** Stops playback when the user switches the YouTube Music source off. */
+    suspend fun stopYoutubeMusicIfPlaying() {
+        val current = _state.value.current ?: return
+        if (musicRepository.sourceType(current.sourceId) != SourceType.YOUTUBE_MUSIC) return
+        ++playGeneration
+        queueFillJob?.cancel()
+        lastPlayRequest = null
+        handles.clear()
+        controllerFlow.value?.let { controller ->
+            controller.stop()
+            controller.clearMediaItems()
+        }
+        _state.value = _state.value.copy(
+            isPlaying = false,
+            current = null,
+            queue = emptyList(),
+            currentIndex = 0,
+            positionMs = 0L,
+            durationMs = 0L,
+            bufferedPositionMs = 0L,
+            loading = false,
+            loadingTrack = null,
+            issue = null,
+            stats = PlaybackStats(),
+        )
+    }
+
     /** Retries the current item after a network or server error. */
     fun retry() {
         val controller = controllerFlow.value ?: return
+        val current = _state.value.current
         _state.value = _state.value.copy(issue = null)
+        val request = lastPlayRequest
+        if (current == null && request != null) {
+            // The initial resolve failed before any item reached the player.
+            // Replaying the original request is the only way back.
+            scope.launch { play(request.first, request.second) }
+        } else if (current != null && current.sourceId != LOCAL_SOURCE_ID) {
+            // Signed stream URLs expire; retrying the old URI can only fail
+            // again. Resolve a fresh one first.
+            scope.launch { replug(current) }
+        } else {
+            controller.prepare()
+            controller.play()
+        }
+    }
+
+    /** Re-resolves a remote item and replaces it in place, keeping the queue. */
+    private suspend fun replug(track: Track) {
+        val generation = playGeneration
+        _state.value = _state.value.copy(loading = true, loadingTrack = track, issue = null)
+        val result = musicRepository.resolve(track, forceRefresh = true)
+        val controller = awaitController() ?: return
+        if (generation != playGeneration) return
+        // Playback may have advanced or the user may have picked another
+        // track while the URL was resolving. Never replace that newer item.
+        if (_state.value.current?.key() != track.key()) return
+        val handle = (result as? SourceResult.Success)?.value
+        if (handle == null) {
+            val issue = (result as? SourceResult.Failed)?.error?.toIssue()
+                ?: PlaybackIssue(PlaybackIssueKind.NOT_FOUND, retryable = false)
+            _state.value = _state.value.copy(loading = false, loadingTrack = null, issue = issue)
+            return
+        }
+        val index = (0 until controller.mediaItemCount).firstOrNull {
+            controller.getMediaItemAt(it).queueKey() == track.key()
+        } ?: return
+        handles[track.key()] = handle
+        controller.replaceMediaItem(index, track.toMediaItem(handle))
         controller.prepare()
         controller.play()
     }
@@ -287,10 +430,13 @@ class PlaybackManager @Inject constructor(
     private fun publish(player: Player) {
         val queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
         val current = player.currentMediaItem?.toTrack()
+        val previous = _state.value
         _state.value = PlaybackUiState(
             connected = true,
             isPlaying = player.isPlaying,
             current = current,
+            loading = previous.loading,
+            loadingTrack = previous.loadingTrack,
             queue = queue,
             currentIndex = player.currentMediaItemIndex.coerceAtLeast(0),
             positionMs = player.currentPosition.coerceAtLeast(0L),
@@ -299,7 +445,7 @@ class PlaybackManager @Inject constructor(
             shuffleEnabled = player.shuffleModeEnabled,
             repeatMode = player.repeatMode.toRepeatMode(),
             stats = statsOf(player, current),
-            issue = _state.value.issue,
+            issue = previous.issue,
         )
     }
 
@@ -374,6 +520,14 @@ class PlaybackManager @Inject constructor(
 
     private fun Track.key(): String = "$sourceId:$id"
 
+    private fun MediaItem.queueKey(): String {
+        val sourceId = mediaMetadata.extras
+            ?.getString(EXTRA_SOURCE_ID)
+            ?.takeIf { it.isNotBlank() }
+            ?: LOCAL_SOURCE_ID
+        return "$sourceId:$mediaId"
+    }
+
     private fun Track.toMediaItem(stream: StreamHandle): MediaItem =
         MediaItem.Builder()
             .setMediaId(id)
@@ -383,7 +537,20 @@ class PlaybackManager @Inject constructor(
                     .setTitle(title)
                     .setArtist(artist)
                     .setAlbumTitle(album)
-                    .setArtworkUri(artworkUri?.let(android.net.Uri::parse))
+                    .setArtworkUri(
+                        artworkUri
+                            ?.let(android.net.Uri::parse)
+                            ?.takeIf { uri ->
+                                // Media3's notification bitmap loader only
+                                // understands real URLs or content URIs; a
+                                // sonvra-source URI there just logs a
+                                // MalformedURLException.
+                                uri.scheme == "https" ||
+                                    uri.scheme == "http" ||
+                                    uri.scheme == "content" ||
+                                    uri.scheme == "file"
+                            },
+                    )
                     .setExtras(android.os.Bundle().apply {
                         putLong(EXTRA_DURATION_MS, durationMs)
                         putString(EXTRA_SOURCE_ID, sourceId)

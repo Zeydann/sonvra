@@ -195,6 +195,12 @@ interface MusicSource {
 
     suspend fun health(): SourceHealth
 
+    /**
+     * Optional cheap warm-up run off the main thread at app start. Sources
+     * that cache a client version or handshake override it; most do nothing.
+     */
+    suspend fun warmUp() {}
+
     suspend fun search(
         query: String,
         limit: Int = 25,
@@ -218,7 +224,11 @@ interface MusicRepository {
     suspend fun searchAll(query: String, limit: Int = 25): List<SourceSearchGroup>
 
     /** Resolves only through the track's own source; never substitutes audio. */
-    suspend fun resolve(track: Track, level: QualityLevel? = null): SourceResult<StreamHandle>
+    suspend fun resolve(
+        track: Track,
+        level: QualityLevel? = null,
+        forceRefresh: Boolean = false,
+    ): SourceResult<StreamHandle>
 
     suspend fun browse(sourceId: String, node: BrowseNode): SourceResult<BrowsePage>
 
@@ -232,6 +242,9 @@ interface MusicRepository {
 
     /** Display names for every source that exists, enabled or not. */
     suspend fun sourceNames(): Map<String, String>
+
+    /** Configured type for a source id, when it still exists. */
+    suspend fun sourceType(sourceId: String): SourceType?
 }
 
 /**

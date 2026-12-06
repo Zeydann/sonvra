@@ -39,8 +39,9 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
  * Public YouTube Music search and playback through NewPipe Extractor.
  *
  * Deliberately no account, cookie, OAuth or premium path: only what a logged
- * out visitor can see. This module is opt-in and can be switched off entirely
- * from Settings, because the extractor depends on an unofficial endpoint.
+ * out visitor can see. This module is enabled by default and can be switched
+ * off entirely from Settings, because the extractor depends on an unofficial
+ * endpoint.
  */
 internal class YoutubeMusicSource(
     private val config: SourceConfig,
@@ -87,6 +88,14 @@ internal class YoutubeMusicSource(
                 else -> SourceHealth.Unreachable(error.detail.orEmpty())
             }
         }
+    }
+
+    override suspend fun warmUp() = withContext(Dispatchers.IO) {
+        // Fetches and caches the Music client version used to build request
+        // headers. Without it the first real call in a process pays the cost
+        // (and once built a null header).
+        runCatching { YoutubeParsingHelper.getYoutubeMusicClientVersion() }
+        Unit
     }
 
     override suspend fun search(

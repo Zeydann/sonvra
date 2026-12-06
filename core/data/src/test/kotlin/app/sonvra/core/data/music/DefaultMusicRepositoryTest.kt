@@ -137,7 +137,7 @@ class DefaultMusicRepositoryTest {
             sources = mapOf("a" to a, "b" to b),
         )
 
-        val result = repo.resolve(track("b", "two"), QualityLevel.HIGH)
+        val result = repo.resolve(track("b", "two"), QualityLevel.HIGH, forceRefresh = false)
 
         assertTrue(result is SourceResult.Success)
         assertEquals(0, a.streamCalls)
@@ -154,7 +154,7 @@ class DefaultMusicRepositoryTest {
             sources = mapOf("a" to a),
         )
 
-        val result = repo.resolve(track("gone", "two"), QualityLevel.HIGH)
+        val result = repo.resolve(track("gone", "two"), QualityLevel.HIGH, forceRefresh = false)
 
         assertTrue(result is SourceResult.Failed)
         assertTrue((result as SourceResult.Failed).error is SourceError.Unavailable)
@@ -170,10 +170,31 @@ class DefaultMusicRepositoryTest {
             sources = mapOf("a" to a),
         )
 
-        val result = repo.resolve(track("a", "one"), QualityLevel.LOSSLESS)
+        val result = repo.resolve(track("a", "one"), QualityLevel.LOSSLESS, forceRefresh = false)
 
         assertEquals(QualityLevel.HIGH, a.lastStreamLevel)
         assertFalse((result as SourceResult.Success).value.lossless)
+    }
+
+    @Test
+    fun resolvedStreamsAreCachedPerQualityAndRefreshBypassesTheCache() = runTest {
+        val a = FakeSource("a", SourceType.SUBSONIC)
+        val repo = repository(
+            fixed = emptyList(),
+            rows = listOf(row("a", priority = 0)),
+            sources = mapOf("a" to a),
+        )
+        val track = track("a", "one")
+
+        repo.resolve(track, QualityLevel.HIGH, forceRefresh = false)
+        repo.resolve(track, QualityLevel.HIGH, forceRefresh = false)
+        assertEquals(1, a.streamCalls)
+
+        repo.resolve(track, QualityLevel.HIGH, forceRefresh = true)
+        assertEquals(2, a.streamCalls)
+
+        repo.resolve(track, QualityLevel.MEDIUM, forceRefresh = false)
+        assertEquals(3, a.streamCalls)
     }
 
     private fun row(id: String, priority: Int) = SourceEntity(

@@ -50,6 +50,8 @@ data class PlaybackUiState(
     val connected: Boolean = false,
     val isPlaying: Boolean = false,
     val current: Track? = null,
+    val loading: Boolean = false,
+    val loadingTrack: Track? = null,
     val queue: List<Track> = emptyList(),
     val currentIndex: Int = 0,
     val positionMs: Long = 0L,

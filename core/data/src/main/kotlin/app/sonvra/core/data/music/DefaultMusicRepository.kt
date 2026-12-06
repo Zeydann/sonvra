@@ -3,6 +3,7 @@ package app.sonvra.core.data.music
 import app.sonvra.core.data.quality.QualityPolicy
 import app.sonvra.core.data.source.SourceRegistry
 import app.sonvra.core.domain.BrowseNode
+import app.sonvra.core.domain.LOCAL_SOURCE_ID
 import app.sonvra.core.domain.BrowsePage
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.MusicSource
@@ -10,6 +11,7 @@ import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.QualitySelection
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
+import app.sonvra.core.domain.SourceType
 import app.sonvra.core.domain.SourceSearchGroup
 import app.sonvra.core.domain.StreamHandle
 import app.sonvra.core.domain.Track
@@ -26,6 +28,8 @@ class DefaultMusicRepository @Inject constructor(
     private val registry: SourceRegistry,
     private val qualityPolicy: QualityPolicy,
 ) : MusicRepository {
+
+    private val streamCache = StreamUrlCache()
 
     override suspend fun searchAll(
         query: String,
@@ -64,6 +68,7 @@ class DefaultMusicRepository @Inject constructor(
     override suspend fun resolve(
         track: Track,
         level: QualityLevel?,
+        forceRefresh: Boolean,
     ): SourceResult<StreamHandle> {
         val source = allSources().firstOrNull { it.id == track.sourceId }
             ?: return SourceResult.Failed(
@@ -71,14 +76,22 @@ class DefaultMusicRepository @Inject constructor(
             )
         val requested = level ?: qualityPolicy.currentLevel()
         val effective = QualitySelection.effective(requested, source.capabilities)
+        val key = StreamUrlCache.Key(track.sourceId, track.id, effective)
+        val cacheable = track.sourceId != LOCAL_SOURCE_ID
+        if (cacheable && !forceRefresh) {
+            streamCache.get(key)?.let { return SourceResult.Success(it) }
+        }
+        if (cacheable && forceRefresh) streamCache.remove(key)
         return source.stream(track, effective).let { result ->
             when (result) {
-                is SourceResult.Success -> SourceResult.Success(
-                    result.value.copy(
+                is SourceResult.Success -> {
+                    val handle = result.value.copy(
                         sourceName = source.displayName,
                         lossless = result.value.lossless && source.capabilities.lossless,
-                    ),
-                )
+                    )
+                    if (cacheable) streamCache.put(key, handle)
+                    SourceResult.Success(handle)
+                }
                 is SourceResult.Missing -> result
                 is SourceResult.Failed -> result
             }
@@ -118,6 +131,9 @@ class DefaultMusicRepository @Inject constructor(
         val fixed = fixedSources.associate { it.id to it.displayName }
         return fixed + remote
     }
+
+    override suspend fun sourceType(sourceId: String): SourceType? =
+        registry.config(sourceId)?.type
 
     private suspend fun allSources(): List<MusicSource> =
         fixedSources.sortedBy { it.id } + registry.activeSources()
