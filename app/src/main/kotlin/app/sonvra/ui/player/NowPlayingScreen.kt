@@ -2,13 +2,14 @@
 
 package app.sonvra.ui.player
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,10 +23,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
@@ -39,7 +42,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -60,8 +62,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -73,15 +83,18 @@ import app.sonvra.R
 import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
 import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.designsystem.theme.animatedPlayPauseShape
 import app.sonvra.core.designsystem.theme.effectsSpec
 import app.sonvra.core.designsystem.theme.spatialSpec
 import app.sonvra.core.playback.PlaybackProgress
+import app.sonvra.core.playback.PlaybackStats
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.core.playback.RepeatMode
 import app.sonvra.core.domain.LyricLine
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.components.TonalCircleAction
 
 private enum class PlayerPanel { Controls, Lyrics, Queue }
 
@@ -189,52 +202,33 @@ private fun PortraitContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.Small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onCollapse) {
-                Icon(
-                    imageVector = Icons.Filled.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.player_collapse),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onToggleLyrics) {
-                Icon(
-                    imageVector = Icons.Filled.Lyrics,
-                    contentDescription = stringResource(
-                        if (showLyrics) R.string.lyrics_hide else R.string.lyrics_show,
-                    ),
-                    tint = if (showLyrics) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-            IconButton(
-                onClick = { current?.let(onAddToPlaylist) },
-                enabled = current != null,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlaylistAdd,
-                    contentDescription = stringResource(R.string.playlist_add_to),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = onOpenStats) {
-                Icon(
-                    imageVector = Icons.Filled.GraphicEq,
-                    contentDescription = stringResource(R.string.stats_title),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = onOpenQueue) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.List,
+            TonalCircleAction(
+                icon = Icons.Filled.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.player_collapse),
+                onClick = onCollapse,
+            )
+            Spacer(Modifier.width(SonvraSpacing.Medium))
+            Text(
+                text = stringResource(R.string.queue_now_playing),
+                style = MaterialTheme.typography.headlineMediumEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline)) {
+                TonalCircleAction(
+                    icon = Icons.AutoMirrored.Filled.List,
                     contentDescription = stringResource(R.string.queue_title),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onOpenQueue,
+                )
+                TonalCircleAction(
+                    icon = Icons.Filled.PlaylistAdd,
+                    contentDescription = stringResource(R.string.playlist_add_to),
+                    onClick = { current?.let(onAddToPlaylist) },
+                    enabled = current != null,
                 )
             }
         }
@@ -248,7 +242,7 @@ private fun PortraitContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Small)
                 .semantics {
                     if (loadingDescription != null) contentDescription = loadingDescription
                 },
@@ -271,32 +265,38 @@ private fun PortraitContent(
                 )
             }
             if (state.loading) {
-                SonvraLoadingIndicator(modifier = Modifier.size(48.dp))
+                SonvraLoadingIndicator(modifier = Modifier.size(SonvraSizes.Medium))
             }
         }
 
-        TitleBlock(
+        Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
+
+        TrackTitleRow(
             title = current?.title.orEmpty(),
             artist = current?.artist.orEmpty(),
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = SonvraSpacing.Large),
+            trailing = {
+                LyricsToggle(showLyrics = showLyrics, onToggle = onToggleLyrics)
+            },
         )
 
-        PlaybackSlider(
-            positionMs = playbackProgress.positionMs,
-            durationMs = playbackProgress.durationMs,
+        Spacer(Modifier.height(SonvraSpacing.Small))
+
+        SeekSection(
+            playbackProgress = playbackProgress,
+            stats = state.stats,
+            isPlaying = state.isPlaying,
             onSeek = actions.onSeek,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            onOpenStats = onOpenStats,
+            modifier = Modifier.padding(horizontal = SonvraSpacing.Medium),
         )
 
-        TransportRow(
+        Spacer(Modifier.height(SonvraSpacing.Medium))
+
+        TransportSection(
             state = state,
             actions = actions,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 16.dp),
+            modifier = Modifier.padding(bottom = SonvraSpacing.Medium),
         )
     }
 }
@@ -325,23 +325,11 @@ private fun TwoPaneContent(
     }
     val panelEffects: FiniteAnimationSpec<Float> = effectsSpec()
     Box(modifier = Modifier.fillMaxSize()) {
-        IconButton(
-            onClick = onCollapse,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(8.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.KeyboardArrowDown,
-                contentDescription = stringResource(R.string.player_collapse),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Small),
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Large),
         ) {
             Column(
                 modifier = Modifier
@@ -359,15 +347,12 @@ private fun TwoPaneContent(
                         .weight(1f)
                         .fillMaxWidth(),
                 )
-                Spacer(Modifier.height(16.dp))
-                ModeButtonsRow(
-                    current = current,
+                Spacer(Modifier.height(SonvraSpacing.Medium))
+                PanelToggleGroup(
                     showLyrics = showLyrics,
                     showQueue = showQueue,
                     onToggleLyrics = onToggleLyrics,
                     onToggleQueue = onToggleQueue,
-                    onOpenStats = onOpenStats,
-                    onAddToPlaylist = onAddToPlaylist,
                 )
             }
 
@@ -396,6 +381,8 @@ private fun TwoPaneContent(
                                 current = current,
                                 playbackProgress = playbackProgress,
                                 actions = actions,
+                                onOpenStats = onOpenStats,
+                                onAddToPlaylist = onAddToPlaylist,
                             )
                             PlayerPanel.Lyrics -> LyricsPane(
                                 state = lyricsState,
@@ -411,6 +398,14 @@ private fun TwoPaneContent(
                 }
             }
         }
+        TonalCircleAction(
+            icon = Icons.Filled.KeyboardArrowDown,
+            contentDescription = stringResource(R.string.player_collapse),
+            onClick = onCollapse,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(SonvraSpacing.Medium),
+        )
     }
 }
 
@@ -420,27 +415,38 @@ private fun ControlsPane(
     current: Track?,
     playbackProgress: PlaybackProgress,
     actions: PlaybackActions,
+    onOpenStats: () -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = SonvraSpacing.ExtraSmall),
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall),
     ) {
-        TitleBlock(
+        TrackTitleRow(
             title = current?.title.orEmpty(),
             artist = current?.artist.orEmpty(),
             emphasized = true,
+            trailing = {
+                TonalCircleAction(
+                    icon = Icons.Filled.PlaylistAdd,
+                    contentDescription = stringResource(R.string.playlist_add_to),
+                    onClick = { current?.let(onAddToPlaylist) },
+                    enabled = current != null,
+                )
+            },
         )
-        Spacer(Modifier.height(8.dp))
         IssueRow(state, actions)
-        Spacer(Modifier.height(8.dp))
-        PlaybackSlider(
-            positionMs = playbackProgress.positionMs,
-            durationMs = playbackProgress.durationMs,
+        SeekSection(
+            playbackProgress = playbackProgress,
+            stats = state.stats,
+            isPlaying = state.isPlaying,
             onSeek = actions.onSeek,
-            modifier = Modifier.fillMaxWidth(),
+            onOpenStats = onOpenStats,
         )
-        Spacer(Modifier.height(16.dp))
-        TransportRow(state = state, actions = actions)
+        TransportSection(state = state, actions = actions)
     }
 }
 
@@ -473,7 +479,7 @@ private fun QueuePane(state: PlaybackUiState, actions: PlaybackActions) {
         Text(
             text = stringResource(R.string.queue_title),
             style = MaterialTheme.typography.titleLargeEmphasized,
-            modifier = Modifier.padding(vertical = 8.dp),
+            modifier = Modifier.padding(vertical = SonvraSpacing.Small),
         )
         QueueList(
             state = state,
@@ -499,9 +505,9 @@ private fun SlimControlStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = SonvraSpacing.Small),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
         FilledIconButton(
             onClick = actions.onTogglePlayPause,
@@ -512,77 +518,48 @@ private fun SlimControlStrip(
                 contentDescription = stringResource(
                     if (isPlaying) R.string.player_pause else R.string.player_play,
                 ),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(SonvraSizes.Glyph),
             )
         }
         LinearWavyProgressIndicator(
             progress = { fraction },
             modifier = Modifier
                 .weight(1f)
-                .height(6.dp),
+                .height(SonvraSpacing.Small),
         )
     }
 }
 
+/** Connected switch between the artwork pane and the lyrics/queue panes. */
 @Composable
-private fun ModeButtonsRow(
-    current: Track?,
+private fun PanelToggleGroup(
     showLyrics: Boolean,
     showQueue: Boolean,
     onToggleLyrics: () -> Unit,
     onToggleQueue: () -> Unit,
-    onOpenStats: () -> Unit,
-    onAddToPlaylist: (Track) -> Unit,
 ) {
-    val selectedColors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    )
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = SonvraShapes.Pill,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        FilledTonalIconToggleButton(
-            checked = showLyrics,
-            onCheckedChange = { onToggleLyrics() },
-            colors = selectedColors,
-            modifier = Modifier.size(SonvraSizes.Medium),
+        Row(
+            modifier = Modifier.padding(SonvraSpacing.ExtraSmall),
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Lyrics,
+            GroupToggle(
+                checked = showLyrics,
+                onCheckedChange = { onToggleLyrics() },
+                icon = Icons.Filled.Lyrics,
                 contentDescription = stringResource(
                     if (showLyrics) R.string.lyrics_hide else R.string.lyrics_show,
                 ),
             )
-        }
-        FilledTonalIconToggleButton(
-            checked = showQueue,
-            onCheckedChange = { onToggleQueue() },
-            colors = selectedColors,
-            modifier = Modifier.size(SonvraSizes.Medium),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.List,
+            GroupToggle(
+                checked = showQueue,
+                onCheckedChange = { onToggleQueue() },
+                icon = Icons.AutoMirrored.Filled.List,
                 contentDescription = stringResource(R.string.queue_title),
-            )
-        }
-        FilledTonalIconButton(
-            onClick = { current?.let(onAddToPlaylist) },
-            enabled = current != null,
-            modifier = Modifier.size(SonvraSizes.Medium),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PlaylistAdd,
-                contentDescription = stringResource(R.string.playlist_add_to),
-            )
-        }
-        FilledTonalIconButton(
-            onClick = onOpenStats,
-            modifier = Modifier.size(SonvraSizes.Medium),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.GraphicEq,
-                contentDescription = stringResource(R.string.stats_title),
             )
         }
     }
@@ -612,31 +589,59 @@ private fun ArtworkBlock(
                     scaleY = scale
                 },
             cornerRadius = 28.dp,
+            shape = SonvraShapes.Artwork,
             contentDescription = "$title by $artist",
         )
     }
 }
 
+/**
+ * Title with a soft end fade so long names dissolve into the surface instead
+ * of ending in a hard cut. The fade only covers the tail of the text slot.
+ */
 @Composable
-private fun TitleBlock(
+private fun TrackTitleRow(
     title: String,
     artist: String,
-    emphasized: Boolean = false,
     modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val fadeColor = MaterialTheme.colorScheme.surface
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = if (emphasized) {
-                MaterialTheme.typography.headlineMediumEmphasized
-            } else {
-                MaterialTheme.typography.headlineSmallEmphasized
-            },
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = if (emphasized) {
+                    MaterialTheme.typography.headlineMediumEmphasized
+                } else {
+                    MaterialTheme.typography.headlineSmallEmphasized
+                },
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .weight(1f)
+                    .drawWithContent {
+                        drawContent()
+                        val fadeWidth = size.width * 0.16f
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, fadeColor),
+                                startX = size.width - fadeWidth,
+                                endX = size.width,
+                            ),
+                            topLeft = Offset(size.width - fadeWidth, 0f),
+                            size = Size(fadeWidth, size.height),
+                        )
+                    },
+            )
+            if (trailing != null) {
+                Spacer(Modifier.width(SonvraSpacing.Small))
+                trailing()
+            }
+        }
+        Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
         Text(
             text = artist,
             style = MaterialTheme.typography.bodyLarge,
@@ -648,12 +653,41 @@ private fun TitleBlock(
 }
 
 @Composable
+private fun LyricsToggle(showLyrics: Boolean, onToggle: () -> Unit) {
+    Surface(
+        onClick = onToggle,
+        shape = SonvraShapes.Small,
+        color = if (showLyrics) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        contentColor = if (showLyrics) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        modifier = Modifier.size(SonvraSizes.TopBarAction),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Filled.Lyrics,
+                contentDescription = stringResource(
+                    if (showLyrics) R.string.lyrics_hide else R.string.lyrics_show,
+                ),
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun IssueRow(state: PlaybackUiState, actions: PlaybackActions) {
     state.issue?.let { issue ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 4.dp),
+                .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.ExtraSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -675,137 +709,52 @@ private fun IssueRow(state: PlaybackUiState, actions: PlaybackActions) {
 }
 
 @Composable
-private fun TransportRow(
-    state: PlaybackUiState,
-    actions: PlaybackActions,
+private fun SeekSection(
+    playbackProgress: PlaybackProgress,
+    stats: PlaybackStats,
+    isPlaying: Boolean,
+    onSeek: (Long) -> Unit,
+    onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shuffleState = stringResource(
-        if (state.shuffleEnabled) R.string.player_state_on else R.string.player_state_off,
-    )
-    val pressedShapes = IconButtonShapes(
-        shape = SonvraShapes.Pill,
-        pressedShape = SonvraShapes.Small,
-    )
-    val selectedColors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    )
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FilledTonalIconToggleButton(
-            checked = state.shuffleEnabled,
-            onCheckedChange = { actions.onToggleShuffle() },
-            colors = selectedColors,
-            modifier = Modifier
-                .size(SonvraSizes.Medium)
-                .semantics { stateDescription = shuffleState },
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Shuffle,
-                contentDescription = stringResource(R.string.player_shuffle),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-
-        FilledTonalIconButton(
-            onClick = actions.onPrevious,
-            shapes = pressedShapes,
-            modifier = Modifier.size(SonvraSizes.Medium),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.SkipPrevious,
-                contentDescription = stringResource(R.string.player_previous),
-                modifier = Modifier.size(24.dp),
-            )
-        }
-
-        FilledIconButton(
-            onClick = actions.onTogglePlayPause,
-            shapes = IconButtonShapes(
-                shape = animatedPlayPauseShape(state.isPlaying, SonvraSizes.ExtraLarge),
-                pressedShape = SonvraShapes.Small,
-            ),
-            modifier = Modifier.size(SonvraSizes.ExtraLarge),
-        ) {
-            Icon(
-                imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = stringResource(
-                    if (state.isPlaying) R.string.player_pause else R.string.player_play,
-                ),
-                modifier = Modifier.size(32.dp),
-            )
-        }
-
-        FilledTonalIconButton(
-            onClick = actions.onNext,
-            shapes = pressedShapes,
-            modifier = Modifier.size(SonvraSizes.Medium),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.SkipNext,
-                contentDescription = stringResource(R.string.player_next),
-                modifier = Modifier.size(24.dp),
-            )
-        }
-
-        RepeatToggle(
-            repeatMode = state.repeatMode,
-            onCycle = actions.onCycleRepeat,
-            colors = selectedColors,
+    Column(modifier = modifier.fillMaxWidth()) {
+        WavySeekBar(
+            positionMs = playbackProgress.positionMs,
+            durationMs = playbackProgress.durationMs,
+            isPlaying = isPlaying,
+            onSeek = onSeek,
         )
-    }
-}
-
-@Composable
-private fun RepeatToggle(
-    repeatMode: RepeatMode,
-    onCycle: () -> Unit,
-    colors: androidx.compose.material3.IconToggleButtonColors,
-) {
-    val active = repeatMode != RepeatMode.OFF
-    val repeatState = stringResource(
-        when (repeatMode) {
-            RepeatMode.OFF -> R.string.player_state_off
-            RepeatMode.ALL -> R.string.player_repeat_all
-            RepeatMode.ONE -> R.string.player_repeat_one
-        },
-    )
-    Box {
-        FilledTonalIconToggleButton(
-            checked = active,
-            onCheckedChange = { onCycle() },
-            colors = colors,
-            modifier = Modifier
-                .size(SonvraSizes.Medium)
-                .semantics { stateDescription = repeatState },
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Repeat,
-                contentDescription = stringResource(R.string.player_repeat),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        if (repeatMode == RepeatMode.ONE) {
             Text(
-                text = stringResource(R.string.player_repeat_one_badge),
+                text = formatTime(playbackProgress.positionMs),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 2.dp, end = 6.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.weight(1f))
+            AudioInfoChip(stats = stats, onClick = onOpenStats)
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = formatTime(playbackProgress.durationMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
+/**
+ * Played part is a wavy line whose amplitude rises while audio plays and
+ * flattens on pause. The [Slider] on top keeps the original drag, tap,
+ * keyboard and TalkBack seek behaviour; only its painting is transparent.
+ */
 @Composable
-private fun PlaybackSlider(
+private fun WavySeekBar(
     positionMs: Long,
     durationMs: Long,
+    isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -822,49 +771,267 @@ private fun PlaybackSlider(
         }
     }
 
-    val displayPosition = if (sliderState.isDragging) {
-        sliderState.value.toLong()
+    val fraction = if (duration > 0L) {
+        (sliderState.value / duration).coerceIn(0f, 1f)
     } else {
-        positionMs
+        0f
     }
+    val animatorsEnabled = rememberAnimatorsEnabled()
+    val waveAmplitude = if (isPlaying && animatorsEnabled) 1f else 0f
 
-    Column(modifier = modifier) {
-        Surface(
-            shape = SonvraShapes.Pill,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Slider(
-                state = sliderState,
-                onValueChange = { sliderState.value = it },
-                onValueChangeFinished = { onSeek(sliderState.value.toLong()) },
-                enabled = duration > 0L,
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(horizontal = 8.dp),
-            )
-        }
-        Row(
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(SonvraSizes.TouchTarget),
+        contentAlignment = Alignment.Center,
+    ) {
+        LinearWavyProgressIndicator(
+            progress = { fraction },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = formatTime(displayPosition),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                .height(SonvraSpacing.Medium)
+                .clearAndSetSemantics {},
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            stopSize = 0.dp,
+            // Captured by value so pausing swaps the lambda and rebuilds the wave cache.
+            amplitude = { waveAmplitude },
+        )
+        val thumbColor = if (duration > 0L) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = SonvraSizes.SeekThumb.toPx() / 2f
+            val centerX = (fraction * size.width).coerceIn(radius, size.width - radius)
+            drawCircle(
+                color = thumbColor,
+                radius = radius,
+                center = Offset(centerX, size.height / 2f),
             )
+        }
+        Slider(
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
+            onValueChangeFinished = { onSeek(sliderState.value.toLong()) },
+            enabled = duration > 0L,
+            colors = SliderDefaults.colors(
+                thumbColor = Color.Transparent,
+                activeTrackColor = Color.Transparent,
+                inactiveTrackColor = Color.Transparent,
+            ),
+            thumb = {},
+            track = {},
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SonvraSizes.TouchTarget),
+        )
+    }
+}
+
+/** Compact codec / sample rate / bitrate readout; opens the stats sheet. */
+@Composable
+private fun AudioInfoChip(stats: PlaybackStats, onClick: () -> Unit) {
+    val parts = listOfNotNull(
+        stats.codec?.takeIf { it.isNotBlank() }?.uppercase(),
+        stats.sampleRateHz?.takeIf { it > 0 }?.let { "${it / 1000.0} kHz" },
+        stats.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" },
+    )
+    if (parts.isEmpty()) return
+    Surface(
+        onClick = onClick,
+        shape = SonvraShapes.Pill,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Text(
+            text = parts.joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            modifier = Modifier.padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.ExtraSmall,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun TransportSection(
+    state: PlaybackUiState,
+    actions: PlaybackActions,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Medium),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TransportPill(
+                icon = Icons.Filled.SkipPrevious,
+                contentDescription = stringResource(R.string.player_previous),
+                onClick = actions.onPrevious,
+            )
+            PlayPausePill(isPlaying = state.isPlaying, onToggle = actions.onTogglePlayPause)
+            TransportPill(
+                icon = Icons.Filled.SkipNext,
+                contentDescription = stringResource(R.string.player_next),
+                onClick = actions.onNext,
+            )
+        }
+        TransportModeGroup(state = state, actions = actions)
+    }
+}
+
+@Composable
+private fun TransportPill(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        shapes = IconButtonShapes(
+            shape = SonvraShapes.Pill,
+            pressedShape = SonvraShapes.Small,
+        ),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        modifier = Modifier.size(
+            width = SonvraSizes.TransportPillWidth,
+            height = SonvraSizes.PlayButtonHeight,
+        ),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(SonvraSizes.GlyphLarge),
+        )
+    }
+}
+
+/** Stadium while playing, rounded square while paused or pressed. */
+@Composable
+private fun PlayPausePill(isPlaying: Boolean, onToggle: () -> Unit) {
+    FilledIconButton(
+        onClick = onToggle,
+        shapes = IconButtonShapes(
+            shape = animatedPlayPauseShape(isPlaying, SonvraSizes.PlayButtonHeight),
+            pressedShape = SonvraShapes.Small,
+        ),
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        modifier = Modifier.size(
+            width = SonvraSizes.PlayButtonWidth,
+            height = SonvraSizes.PlayButtonHeight,
+        ),
+    ) {
+        Icon(
+            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = stringResource(
+                if (isPlaying) R.string.player_pause else R.string.player_play,
+            ),
+            modifier = Modifier.size(SonvraSizes.ExtraSmall),
+        )
+    }
+}
+
+/** Darker connected container holding the persistent playback modes. */
+@Composable
+private fun TransportModeGroup(state: PlaybackUiState, actions: PlaybackActions) {
+    val shuffleState = stringResource(
+        if (state.shuffleEnabled) R.string.player_state_on else R.string.player_state_off,
+    )
+    Surface(
+        shape = SonvraShapes.Pill,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(SonvraSpacing.ExtraSmall),
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GroupToggle(
+                checked = state.shuffleEnabled,
+                onCheckedChange = { actions.onToggleShuffle() },
+                icon = Icons.Filled.Shuffle,
+                contentDescription = stringResource(R.string.player_shuffle),
+                modifier = Modifier.semantics { stateDescription = shuffleState },
+            )
+            RepeatToggle(repeatMode = state.repeatMode, onCycle = actions.onCycleRepeat)
+        }
+    }
+}
+
+/** One toggle inside a connected group: checked state morphs the shape. */
+@Composable
+private fun GroupToggle(
+    checked: Boolean,
+    onCheckedChange: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    FilledTonalIconToggleButton(
+        checked = checked,
+        onCheckedChange = { onCheckedChange() },
+        shapes = IconButtonDefaults.toggleableShapes(
+            shape = SonvraShapes.GroupInner,
+            pressedShape = SonvraShapes.Small,
+            checkedShape = SonvraShapes.Pill,
+        ),
+        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        modifier = modifier
+            .size(SonvraSizes.Medium)
+            .semantics { this.contentDescription = contentDescription },
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(SonvraSizes.Glyph),
+        )
+    }
+}
+
+@Composable
+private fun RepeatToggle(repeatMode: RepeatMode, onCycle: () -> Unit) {
+    val repeatState = stringResource(
+        when (repeatMode) {
+            RepeatMode.OFF -> R.string.player_state_off
+            RepeatMode.ALL -> R.string.player_repeat_all
+            RepeatMode.ONE -> R.string.player_repeat_one
+        },
+    )
+    Box {
+        GroupToggle(
+            checked = repeatMode != RepeatMode.OFF,
+            onCheckedChange = onCycle,
+            icon = Icons.Filled.Repeat,
+            contentDescription = stringResource(R.string.player_repeat),
+            modifier = Modifier.semantics { stateDescription = repeatState },
+        )
+        if (repeatMode == RepeatMode.ONE) {
             Text(
-                text = formatTime(duration),
+                text = stringResource(R.string.player_repeat_one_badge),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = SonvraSpacing.Small, end = SonvraSpacing.Small),
             )
         }
     }
@@ -875,6 +1042,13 @@ private fun formatTime(ms: Long): String {
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return "%d:%02d".format(minutes, seconds)
+}
+
+/** Decorative wave motion is dropped when the system disables animators. */
+@Composable
+private fun rememberAnimatorsEnabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { ValueAnimator.areAnimatorsEnabled() }
 }
 
 @Preview(widthDp = 412, heightDp = 915, showBackground = true)
@@ -966,6 +1140,11 @@ private fun NowPlayingPreviewContent(darkTheme: Boolean) {
                 current = track,
                 queue = listOf(track),
                 repeatMode = RepeatMode.ALL,
+                stats = PlaybackStats(
+                    codec = "flac",
+                    sampleRateHz = 44_100,
+                    bitrateKbps = 1411,
+                ),
             ),
             progress = kotlinx.coroutines.flow.MutableStateFlow(
                 PlaybackProgress(positionMs = 8_000L, durationMs = 24_000L),
