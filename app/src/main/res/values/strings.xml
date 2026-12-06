@@ -302,4 +302,38 @@
     <string name="yt_notice_read_more">Read more</string>
     <string name="player_loading_track">Loading %1$s</string>
     <string name="sources_error_malformed">The server sent a response Sonvra could not read.</string>
+
+    <string name="home_recents_title">Recently played</string>
+    <string name="home_albums_title">Albums &amp; singles</string>
+    <string name="home_from_artist">From %1$s</string>
+    <string name="home_because_title">Because you listened to</string>
+    <string name="home_mood_title">Find your mood</string>
+    <string name="home_show_all">Show all</string>
+    <string name="home_new_title">New in your library</string>
+    <string name="home_remote_error">Some shelves could not load.</string>
+    <string name="home_empty_title">Nothing to show yet</string>
+    <string name="home_empty_body">Add music to this device or check your connection, then refresh.</string>
+
+    <string name="home_mood_energy">Energetic</string>
+    <string name="home_mood_energy_query">energetic music</string>
+    <string name="home_mood_chill">Chill</string>
+    <string name="home_mood_chill_query">chill music</string>
+    <string name="home_mood_focus">Focus</string>
+    <string name="home_mood_focus_query">focus music</string>
+    <string name="home_mood_workout">Workout</string>
+    <string name="home_mood_workout_query">workout music</string>
+    <string name="home_mood_romance">Romance</string>
+    <string name="home_mood_romance_query">love songs</string>
+    <string name="home_mood_sad">Sad</string>
+    <string name="home_mood_sad_query">sad songs</string>
+    <string name="home_mood_party">Party</string>
+    <string name="home_mood_party_query">party music</string>
+    <string name="home_mood_sleep">Sleep</string>
+    <string name="home_mood_sleep_query">sleep music</string>
+
+    <string name="remote_album_play_all">Play all</string>
+    <string name="remote_album_shuffle">Shuffle</string>
+    <string name="remote_album_loading">Loading album…</string>
+    <string name="remote_album_error">Could not load this album.</string>
+    <string name="remote_album_empty">This album has no tracks.</string>
 </resources>

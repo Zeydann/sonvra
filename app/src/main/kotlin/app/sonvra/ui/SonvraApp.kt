@@ -64,6 +64,9 @@ import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.ui.home.HomeScreen
+import app.sonvra.ui.home.HomeViewModel
+import app.sonvra.ui.home.RemoteAlbumScreen
+import app.sonvra.ui.home.RemoteAlbumViewModel
 import app.sonvra.ui.library.AddToPlaylistSheet
 import app.sonvra.ui.library.AlbumDetailScreen
 import app.sonvra.ui.library.ArtistDetailScreen
@@ -377,15 +380,34 @@ private fun MainScaffold(
                 modifier = Modifier.weight(1f),
             ) {
                 composable<HomeRoute> {
+                    val homeViewModel: HomeViewModel = hiltViewModel()
+                    val homeFeed by homeViewModel.feed.collectAsStateWithLifecycle()
+                    val homeRefreshing by homeViewModel.isRefreshing.collectAsStateWithLifecycle()
+                    val homeFailed by homeViewModel.refreshFailed.collectAsStateWithLifecycle()
                     HomeScreen(
+                        feed = homeFeed,
+                        isRefreshing = homeRefreshing,
+                        refreshFailed = homeFailed,
                         library = libraryState,
                         debugTracks = debugTracks,
                         onRequestPermission = onRequestPermission,
                         onOpenAppSettings = onOpenAppSettings,
-                        onRefresh = libraryViewModel::refresh,
+                        onRefresh = homeViewModel::refresh,
                         onPlayTracks = actions.onPlayTracks,
-                        onToggleFavorite = libraryViewModel::toggleFavorite,
                         onAddToPlaylist = onAddToPlaylist,
+                        onOpenAlbum = { album ->
+                            navController.navigate(
+                                RemoteAlbumRoute(album.sourceId, album.id),
+                            )
+                        },
+                        onOpenMoodQuery = { query ->
+                            libraryViewModel.onSearchQueryChange(query)
+                            navController.navigate(SearchRoute) { launchSingleTop = true }
+                        },
+                        onShowAll = {
+                            libraryViewModel.onSearchQueryChange("")
+                            navController.navigate(SearchRoute) { launchSingleTop = true }
+                        },
                     )
                 }
                 composable<SearchRoute> {
@@ -451,6 +473,22 @@ private fun MainScaffold(
                         onBack = { navController.popBackStack() },
                         onPlayTracks = actions.onPlayTracks,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylist = onAddToPlaylist,
+                    )
+                }
+                composable<RemoteAlbumRoute> { entry ->
+                    val route = entry.toRoute<RemoteAlbumRoute>()
+                    val remoteAlbumViewModel: RemoteAlbumViewModel = hiltViewModel()
+                    val remoteAlbumState by remoteAlbumViewModel.state
+                        .collectAsStateWithLifecycle()
+                    LaunchedEffect(route.sourceId, route.albumId) {
+                        remoteAlbumViewModel.load(route.sourceId, route.albumId)
+                    }
+                    RemoteAlbumScreen(
+                        state = remoteAlbumState,
+                        onBack = { navController.popBackStack() },
+                        onRetry = { remoteAlbumViewModel.load(route.sourceId, route.albumId) },
+                        onPlayTracks = actions.onPlayTracks,
                         onAddToPlaylist = onAddToPlaylist,
                     )
                 }

@@ -26,6 +26,9 @@ data object SettingsRoute
 data class AlbumDetailRoute(val albumId: String)
 
 @Serializable
+data class RemoteAlbumRoute(val sourceId: String, val albumId: String)
+
+@Serializable
 data class ArtistDetailRoute(val artistName: String)
 
 @Serializable

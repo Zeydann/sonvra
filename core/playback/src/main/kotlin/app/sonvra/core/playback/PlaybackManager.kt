@@ -16,6 +16,7 @@ import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.PlayHistoryRepository
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
+import app.sonvra.core.domain.SourceArtwork
 import app.sonvra.core.domain.SourceType
 import app.sonvra.core.domain.StreamHandle
 import app.sonvra.core.domain.Track
@@ -537,20 +538,7 @@ class PlaybackManager @Inject constructor(
                     .setTitle(title)
                     .setArtist(artist)
                     .setAlbumTitle(album)
-                    .setArtworkUri(
-                        artworkUri
-                            ?.let(android.net.Uri::parse)
-                            ?.takeIf { uri ->
-                                // Media3's notification bitmap loader only
-                                // understands real URLs or content URIs; a
-                                // sonvra-source URI there just logs a
-                                // MalformedURLException.
-                                uri.scheme == "https" ||
-                                    uri.scheme == "http" ||
-                                    uri.scheme == "content" ||
-                                    uri.scheme == "file"
-                            },
-                    )
+                    .setArtworkUri(notificationArtworkUri(artworkUri))
                     .setExtras(android.os.Bundle().apply {
                         putLong(EXTRA_DURATION_MS, durationMs)
                         putString(EXTRA_SOURCE_ID, sourceId)
@@ -558,6 +546,25 @@ class PlaybackManager @Inject constructor(
                     .build(),
             )
             .build()
+
+    /**
+     * Media3's notification bitmap loader understands only real URLs/content
+     * URIs. A remote track stores a `sonvra-source://` reference, so resolve it
+     * to the public HTTPS thumbnail for the notification and lock screen. No
+     * credential is stored in that reference.
+     */
+    private fun notificationArtworkUri(raw: String?): android.net.Uri? {
+        if (raw.isNullOrBlank()) return null
+        val uri = runCatching { android.net.Uri.parse(raw) }.getOrNull() ?: return null
+        if (uri.scheme == "https" || uri.scheme == "http" ||
+            uri.scheme == "content" || uri.scheme == "file"
+        ) {
+            return uri
+        }
+        val reference = SourceArtwork.parse(raw) ?: return null
+        val resolved = runCatching { android.net.Uri.parse(reference.artworkId) }.getOrNull()
+        return resolved?.takeIf { it.scheme == "https" }
+    }
 
     private fun MediaItem.toTrack(): Track {
         val metadata = mediaMetadata

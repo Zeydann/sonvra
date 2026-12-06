@@ -1,54 +1,97 @@
 ﻿package app.sonvra.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
-import app.sonvra.core.designsystem.component.EmptyState
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.domain.HomeAlbum
+import app.sonvra.core.domain.HomeFeed
+import app.sonvra.core.domain.HomeSection
+import app.sonvra.core.domain.HomeSectionType
+import app.sonvra.core.domain.HomeTrack
 import app.sonvra.core.domain.Track
 import app.sonvra.ui.library.LibraryPermissionPrompt
-import app.sonvra.ui.library.LibraryRefreshButton
-import app.sonvra.ui.library.LibraryTrackRow
 import app.sonvra.ui.library.LibraryUiState
+import app.sonvra.ui.player.TrackArtwork
+import kotlin.math.ceil
+
+private const val RECENTS_PER_PAGE = 8
+private const val RECENTS_COLUMNS = 2
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    feed: HomeFeed,
+    isRefreshing: Boolean,
+    refreshFailed: Boolean,
     library: LibraryUiState,
     debugTracks: List<Track>,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onRefresh: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
-    onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    onOpenAlbum: (HomeAlbum) -> Unit,
+    onOpenMoodQuery: (String) -> Unit,
+    onShowAll: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -60,151 +103,655 @@ fun HomeScreen(
                     modifier = Modifier.size(24.dp),
                 )
             },
-            actions = {
-                LibraryRefreshButton(onClick = onRefresh)
-            },
+            actions = { IconButton(onClick = onRefresh) { RefreshIcon() } },
         )
-
         if (!library.permissionGranted) {
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                LibraryPermissionPrompt(
-                    onRequestPermission = onRequestPermission,
-                    onOpenAppSettings = onOpenAppSettings,
-                )
-            }
-            return@Column
+            PermissionBanner(
+                onRequestPermission = onRequestPermission,
+                onOpenAppSettings = onOpenAppSettings,
+            )
         }
-
+        if (refreshFailed) {
+            RemoteErrorBanner(onRetry = onRefresh)
+        }
         if (library.error != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            RemoteErrorBanner(onRetry = onRefresh)
+        }
+
+        val hasRemote = feed.sections.any { it.isRemote }
+        val showSkeleton = isRefreshing && !hasRemote
+        val hasLocal = feed.sections.any {
+            !it.isRemote && (it.type == HomeSectionType.RECENTS || it.type == HomeSectionType.NEW_IN_LIBRARY)
+        }
+
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f),
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.library_scan_error),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onRefresh) {
-                    Text(stringResource(R.string.action_retry))
-                }
-            }
-        }
-
-        when {
-            library.recent.isNotEmpty() -> LibraryHome(
-                state = library,
-                debugTracks = debugTracks,
-                onPlayTracks = onPlayTracks,
-                onToggleFavorite = onToggleFavorite,
-                onAddToPlaylist = onAddToPlaylist,
-            )
-
-            debugTracks.isNotEmpty() -> DebugHome(
-                tracks = debugTracks,
-                onPlayTracks = onPlayTracks,
-                onAddToPlaylist = onAddToPlaylist,
-            )
-
-            else -> EmptyState(
-                title = stringResource(R.string.library_songs_empty_title),
-                body = stringResource(R.string.library_songs_empty_body),
-                actionLabel = stringResource(R.string.action_refresh),
-                onAction = onRefresh,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LibraryHome(
-    state: LibraryUiState,
-    debugTracks: List<Track>,
-    onPlayTracks: (List<Track>, Int) -> Unit,
-    onToggleFavorite: (Track) -> Unit,
-    onAddToPlaylist: (Track) -> Unit,
-) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
-                    text = stringResource(
-                        R.string.library_summary,
-                        pluralStringResource(
-                            R.plurals.library_song_count,
-                            state.songs.size,
-                            state.songs.size,
-                        ),
-                        pluralStringResource(
-                            R.plurals.library_album_count,
-                            state.albums.size,
-                            state.albums.size,
-                        ),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.home_recent_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                items(feed.sections, key = { it.id }) { section ->
+                    HomeSectionView(
+                        section = section,
+                        onPlayTracks = onPlayTracks,
+                        onAddToPlaylist = onAddToPlaylist,
+                        onOpenAlbum = onOpenAlbum,
+                        onMoodQuery = onOpenMoodQuery,
+                        onShowAll = onShowAll,
                     )
-                    FilledTonalButton(onClick = { onPlayTracks(state.recent, 0) }) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = null,
+                }
+                if (showSkeleton) {
+                    item(key = "skeleton") { SkeletonShelf() }
+                }
+                if (!hasLocal && !hasRemote && !isRefreshing) {
+                    item(key = "empty") {
+                        EmptyHome(onRefresh = onRefresh)
+                    }
+                }
+                if (debugTracks.isNotEmpty()) {
+                    item(key = "debug") {
+                        DebugSection(
+                            tracks = debugTracks,
+                            onPlayTracks = onPlayTracks,
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_play_all))
                     }
                 }
             }
         }
-        itemsIndexed(state.recent, key = { _, track -> track.id }) { index, track ->
-            LibraryTrackRow(
-                track = track,
-                onClick = { onPlayTracks(state.recent, index) },
-                onToggleFavorite = { onToggleFavorite(track) },
-                onAddToPlaylist = onAddToPlaylist,
+    }
+}
+
+@Composable
+private fun RefreshIcon() {
+    Icon(
+        imageVector = Icons.Filled.Refresh,
+        contentDescription = stringResource(R.string.action_refresh),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun HomeSectionView(
+    section: HomeSection,
+    onPlayTracks: (List<Track>, Int) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
+    onOpenAlbum: (HomeAlbum) -> Unit,
+    onMoodQuery: (String) -> Unit,
+    onShowAll: () -> Unit,
+) {
+    when (section.type) {
+        HomeSectionType.HERO -> if (section.tracks.isNotEmpty()) {
+            HeroCarousel(section.tracks, onPlayTracks)
+        }
+
+        HomeSectionType.RECENTS -> if (section.tracks.isNotEmpty()) {
+            SectionHeader(title = stringResource(R.string.home_recents_title))
+            RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist)
+        }
+
+        HomeSectionType.ALBUMS -> if (section.albums.isNotEmpty()) {
+            SectionHeader(title = stringResource(R.string.home_albums_title))
+            AlbumRow(section.albums, onOpenAlbum)
+        }
+
+        HomeSectionType.FROM_ARTIST -> if (section.tracks.isNotEmpty()) {
+            SectionHeader(
+                title = stringResource(
+                    R.string.home_from_artist,
+                    section.artistName.orEmpty(),
+                ),
+            )
+            TrackCardRow(section.tracks, onPlayTracks)
+        }
+
+        HomeSectionType.BECAUSE_YOU_LISTENED -> if (section.tracks.isNotEmpty()) {
+            SectionHeader(title = stringResource(R.string.home_because_title))
+            TrackCardRow(section.tracks, onPlayTracks)
+        }
+
+        HomeSectionType.MOODS -> MoodsSection(
+            onMoodQuery = onMoodQuery,
+            onShowAll = onShowAll,
+        )
+
+        HomeSectionType.NEW_IN_LIBRARY -> if (section.tracks.isNotEmpty()) {
+            SectionHeader(title = stringResource(R.string.home_new_title))
+            TrackCardRow(section.tracks, onPlayTracks)
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (actionLabel != null && onAction != null) {
+            TextButton(onClick = onAction) { Text(actionLabel) }
+        }
+    }
+}
+
+@Composable
+private fun HeroCarousel(
+    tracks: List<HomeTrack>,
+    onPlayTracks: (List<Track>, Int) -> Unit,
+) {
+    val domainTracks = remember(tracks) { tracks.map { it.track } }
+    val state = rememberCarouselState { domainTracks.size }
+    HorizontalMultiBrowseCarousel(
+        state = state,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(300.dp)
+            .padding(top = 8.dp),
+        preferredItemWidth = 280.dp,
+        itemSpacing = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { index ->
+        HeroCard(
+            track = domainTracks[index],
+            onClick = { onPlayTracks(domainTracks, index) },
+        )
+    }
+}
+
+@Composable
+private fun HeroCard(track: Track, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick),
+    ) {
+        TrackArtwork(
+            artworkUri = track.artworkUri,
+            modifier = Modifier.fillMaxSize(),
+            cornerRadius = 20.dp,
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                            MaterialTheme.colorScheme.surface,
+                        ),
+                        startY = 260f,
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        if (debugTracks.isNotEmpty()) {
-            item {
-                DebugSection(
-                    tracks = debugTracks,
-                    onPlayTracks = onPlayTracks,
-                )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+                .size(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = stringResource(R.string.action_play),
+                tint = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentsPager(
+    tracks: List<HomeTrack>,
+    onPlayTracks: (List<Track>, Int) -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
+) {
+    val domainTracks = remember(tracks) { tracks.map { it.track } }
+    val pages = ceil(tracks.size.toFloat() / RECENTS_PER_PAGE).toInt().coerceAtLeast(1)
+    val pagerState = rememberPagerState { pages }
+    HorizontalPager(
+        state = pagerState,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        pageSpacing = 12.dp,
+    ) { page ->
+        val start = page * RECENTS_PER_PAGE
+        val slice = tracks.drop(start).take(RECENTS_PER_PAGE)
+        Column(modifier = Modifier.heightIn(min = (4 * 72).dp)) {
+            slice.withIndex().chunked(RECENTS_COLUMNS).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    rowItems.forEach { (localIndex, item) ->
+                        RecentCell(
+                            track = item.track,
+                            index = start + localIndex,
+                            onPlayTracks = onPlayTracks,
+                            tracks = domainTracks,
+                            onAddToPlaylist = onAddToPlaylist,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (rowItems.size < RECENTS_COLUMNS) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun DebugHome(
+private fun RecentCell(
+    track: Track,
+    index: Int,
     tracks: List<Track>,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item {
-            DebugSection(tracks = tracks, onPlayTracks = onPlayTracks)
-        }
-        itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
-            LibraryTrackRow(
-                track = track,
-                onClick = { onPlayTracks(tracks, index) },
-                onToggleFavorite = {},
-                showFavorite = false,
-                onAddToPlaylist = onAddToPlaylist,
+    Row(
+        modifier = modifier
+            .height(72.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onPlayTracks(tracks, index) }
+            .padding(vertical = 4.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TrackArtwork(
+            artworkUri = track.artworkUri,
+            modifier = Modifier.size(56.dp),
+            cornerRadius = 8.dp,
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        TrackOverflow(track = track, onAddToPlaylist = onAddToPlaylist)
+    }
+}
+
+@Composable
+private fun TrackOverflow(track: Track, onAddToPlaylist: (Track) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { open = true },
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.track_more_actions),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.playlist_add_to)) },
+                leadingIcon = {
+                    Icon(Icons.Filled.PlaylistAdd, contentDescription = null)
+                },
+                onClick = {
+                    open = false
+                    onAddToPlaylist(track)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackCardRow(
+    tracks: List<HomeTrack>,
+    onPlayTracks: (List<Track>, Int) -> Unit,
+) {
+    val domainTracks = remember(tracks) { tracks.map { it.track } }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        itemsIndexed(domainTracks, key = { _, track -> track.id }) { index, track ->
+            TrackCard(track = track, onClick = { onPlayTracks(domainTracks, index) })
+        }
+    }
+}
+
+@Composable
+private fun TrackCard(track: Track, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(148.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(bottom = 4.dp),
+    ) {
+        TrackArtwork(
+            artworkUri = track.artworkUri,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            cornerRadius = 12.dp,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = track.title,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = track.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun AlbumRow(albums: List<HomeAlbum>, onOpenAlbum: (HomeAlbum) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(albums, key = { it.id }) { album ->
+            AlbumCard(album = album, onClick = { onOpenAlbum(album) })
+        }
+    }
+}
+
+@Composable
+private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(180.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(bottom = 4.dp),
+    ) {
+        TrackArtwork(
+            artworkUri = album.artworkUri,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            cornerRadius = 14.dp,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = album.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = album.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val release = album.releaseType
+        if (!release.isNullOrBlank()) {
+            Text(
+                text = release,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoodsSection(
+    onMoodQuery: (String) -> Unit,
+    onShowAll: () -> Unit,
+) {
+    SectionHeader(
+        title = stringResource(R.string.home_mood_title),
+        actionLabel = stringResource(R.string.home_show_all),
+        onAction = onShowAll,
+    )
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MoodCatalog.tiles.chunked(2).forEachIndexed { rowIndex, rowTiles ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowTiles.forEachIndexed { columnIndex, tile ->
+                    val palette = moodPalette(rowIndex * 2 + columnIndex)
+                    val query = stringResource(tile.queryRes)
+                    MoodCard(
+                        tile = tile,
+                        container = palette.first,
+                        content = palette.second,
+                        onClick = { onMoodQuery(query) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowTiles.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun moodPalette(index: Int): Pair<Color, Color> = when (index % 3) {
+    0 -> MaterialTheme.colorScheme.primaryContainer to
+        MaterialTheme.colorScheme.onPrimaryContainer
+    1 -> MaterialTheme.colorScheme.secondaryContainer to
+        MaterialTheme.colorScheme.onSecondaryContainer
+    else -> MaterialTheme.colorScheme.tertiaryContainer to
+        MaterialTheme.colorScheme.onTertiaryContainer
+}
+
+@Composable
+private fun MoodCard(
+    tile: MoodTile,
+    container: Color,
+    content: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.height(72.dp),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(imageVector = tile.icon, contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(tile.titleRes),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkeletonShelf() {
+    Column(modifier = Modifier.padding(top = 20.dp)) {
+        SkeletonBox(
+            modifier = Modifier
+                .padding(start = 16.dp, bottom = 12.dp)
+                .width(140.dp)
+                .height(20.dp),
+        )
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            repeat(3) {
+                Column(modifier = Modifier.width(140.dp)) {
+                    SkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth(0.8f)
+                            .height(14.dp),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    SkeletonBox(
+                        modifier = Modifier
+                            .fillMaxWidth(0.5f)
+                            .height(12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkeletonBox(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    )
+}
+
+@Composable
+private fun PermissionBanner(
+    onRequestPermission: () -> Unit,
+    onOpenAppSettings: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.library_permission_title),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalButton(onClick = onRequestPermission) {
+                Text(stringResource(R.string.library_permission_action))
+            }
+            TextButton(onClick = onOpenAppSettings) {
+                Text(stringResource(R.string.library_permission_settings))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoteErrorBanner(onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.home_remote_error),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+    }
+}
+
+@Composable
+private fun EmptyHome(onRefresh: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.home_empty_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.home_empty_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        FilledTonalButton(onClick = onRefresh) {
+            Text(stringResource(R.string.action_refresh))
         }
     }
 }
@@ -251,40 +798,62 @@ private val previewTracks = listOf(
     ),
 )
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, heightDp = 900)
 @Composable
 private fun HomeScreenPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         HomeScreen(
-            library = LibraryUiState(
-                permissionGranted = true,
-                songs = previewTracks,
-                recent = previewTracks,
+            feed = HomeFeed(
+                sections = listOf(
+                    HomeSection(
+                        id = "hero",
+                        type = HomeSectionType.HERO,
+                        tracks = previewTracks.map { HomeTrack(it) },
+                    ),
+                    HomeSection(
+                        id = "recents",
+                        type = HomeSectionType.RECENTS,
+                        tracks = previewTracks.map { HomeTrack(it) },
+                    ),
+                    HomeSection(id = "moods", type = HomeSectionType.MOODS),
+                ),
             ),
+            isRefreshing = false,
+            refreshFailed = false,
+            library = LibraryUiState(permissionGranted = true, songs = previewTracks),
             debugTracks = emptyList(),
             onRequestPermission = {},
             onOpenAppSettings = {},
             onRefresh = {},
             onPlayTracks = { _, _ -> },
-            onToggleFavorite = {},
             onAddToPlaylist = {},
+            onOpenAlbum = {},
+            onOpenMoodQuery = {},
+            onShowAll = {},
         )
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, heightDp = 800)
 @Composable
 private fun HomePermissionPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         HomeScreen(
+            feed = HomeFeed(
+                sections = listOf(HomeSection(id = "moods", type = HomeSectionType.MOODS)),
+            ),
+            isRefreshing = false,
+            refreshFailed = false,
             library = LibraryUiState(permissionGranted = false),
             debugTracks = emptyList(),
             onRequestPermission = {},
             onOpenAppSettings = {},
             onRefresh = {},
             onPlayTracks = { _, _ -> },
-            onToggleFavorite = {},
             onAddToPlaylist = {},
+            onOpenAlbum = {},
+            onOpenMoodQuery = {},
+            onShowAll = {},
         )
     }
 }

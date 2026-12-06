@@ -297,4 +297,38 @@
     <string name="yt_notice_read_more">Baca selengkapnya</string>
     <string name="player_loading_track">Memuat %1$s</string>
     <string name="sources_error_malformed">Server mengirim respons yang tidak dapat dibaca Sonvra.</string>
+
+    <string name="home_recents_title">Baru diputar</string>
+    <string name="home_albums_title">Album &amp; singel</string>
+    <string name="home_from_artist">Dari %1$s</string>
+    <string name="home_because_title">Karena Anda mendengarkan</string>
+    <string name="home_mood_title">Temukan suasana hati</string>
+    <string name="home_show_all">Lihat semua</string>
+    <string name="home_new_title">Baru di pustaka Anda</string>
+    <string name="home_remote_error">Beberapa rak tidak dapat dimuat.</string>
+    <string name="home_empty_title">Belum ada yang ditampilkan</string>
+    <string name="home_empty_body">Tambahkan musik ke perangkat ini atau periksa koneksi, lalu segarkan.</string>
+
+    <string name="home_mood_energy">Energik</string>
+    <string name="home_mood_energy_query">musik energik</string>
+    <string name="home_mood_chill">Santai</string>
+    <string name="home_mood_chill_query">musik santai</string>
+    <string name="home_mood_focus">Fokus</string>
+    <string name="home_mood_focus_query">musik fokus</string>
+    <string name="home_mood_workout">Olahraga</string>
+    <string name="home_mood_workout_query">musik olahraga</string>
+    <string name="home_mood_romance">Romantis</string>
+    <string name="home_mood_romance_query">lagu cinta</string>
+    <string name="home_mood_sad">Sedih</string>
+    <string name="home_mood_sad_query">lagu sedih</string>
+    <string name="home_mood_party">Pesta</string>
+    <string name="home_mood_party_query">musik pesta</string>
+    <string name="home_mood_sleep">Tidur</string>
+    <string name="home_mood_sleep_query">musik tidur</string>
+
+    <string name="remote_album_play_all">Putar semua</string>
+    <string name="remote_album_shuffle">Acak</string>
+    <string name="remote_album_loading">Memuat album…</string>
+    <string name="remote_album_error">Album ini tidak dapat dimuat.</string>
+    <string name="remote_album_empty">Album ini tidak punya lagu.</string>
 </resources>
