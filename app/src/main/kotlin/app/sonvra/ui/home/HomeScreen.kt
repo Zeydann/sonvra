@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -353,7 +354,7 @@ private fun RecentsPager(
     val pagerState = rememberPagerState { pages }
     HorizontalPager(
         state = pagerState,
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 48.dp),
         pageSpacing = 12.dp,
     ) { page ->
         val start = page * RECENTS_ROWS
@@ -386,7 +387,7 @@ private fun RecentCell(
 ) {
     Row(
         modifier = modifier
-            .height(RecentRowHeight)
+            .heightIn(min = RecentRowHeight)
             .clip(RoundedCornerShape(12.dp))
             .clickable { onPlayTracks(tracks, index) }
             .padding(vertical = 4.dp, horizontal = 4.dp),

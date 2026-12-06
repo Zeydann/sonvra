@@ -147,6 +147,13 @@ fun QueueSheet(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
+                        TrackArtwork(
+                            artworkUri = track.artworkUri,
+                            modifier = Modifier
+                                .padding(start = 12.dp)
+                                .size(40.dp),
+                            cornerRadius = 6.dp,
+                        )
                         Column(
                             modifier = Modifier
                                 .weight(1f)
