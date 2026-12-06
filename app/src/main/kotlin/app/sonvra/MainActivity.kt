@@ -73,7 +73,11 @@ class MainActivity : ComponentActivity() {
                     onDynamicColorChange = mainViewModel::setDynamicColor,
                     onAmoledChange = mainViewModel::setAmoled,
                     onFetchLyricsOnlineChange = mainViewModel::setFetchLyricsOnline,
-                    onYtMusicEnabledChange = mainViewModel::setYtMusicEnabled,
+                    onYtMusicEnabledChange = { enabled ->
+                        mainViewModel.setYtMusicEnabled(enabled)
+                        if (!enabled) playbackViewModel.stopYoutubeMusicIfPlaying()
+                    },
+                    onYtNoticeSeen = mainViewModel::markYtNoticeSeen,
                     onClearLyricsCache = {
                         mainViewModel.clearLyricsCache()
                         lyricsViewModel.reset()

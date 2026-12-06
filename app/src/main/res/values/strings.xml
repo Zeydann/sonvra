@@ -223,7 +223,7 @@
     <string name="settings_sources_manage">Manage sources</string>
     <string name="settings_sources_manage_desc">Add a server or source, test it and set priority.</string>
     <string name="settings_ytmusic">YouTube Music (unofficial)</string>
-    <string name="settings_ytmusic_desc">Allow the experimental source. Off by default; public content only, not affiliated with Google.</string>
+    <string name="settings_ytmusic_desc">Allow the experimental source. On by default; turn it off to remove it from search and playback. Public content only, not affiliated with Google.</string>
     <string name="sources_title">Sources</string>
     <string name="sources_add">Add source</string>
     <string name="sources_add_title">Add source</string>
@@ -296,5 +296,10 @@
     <string name="sources_error_unavailable">The source is not available.</string>
     <string name="sources_error_unsupported">This server does not support that.</string>
     <string name="sources_error_ytmusic_disabled">Enable YouTube Music in Settings before adding or using this source.</string>
+    <string name="yt_notice_title">YouTube Music is unofficial</string>
+    <string name="yt_notice_body">Sonvra uses an unofficial extractor for public YouTube Music content. It is not affiliated with Google or YouTube, hosts no media, and may stop working without notice. You are responsible for following local law and the service terms.</string>
+    <string name="yt_notice_dismiss">Got it</string>
+    <string name="yt_notice_read_more">Read more</string>
+    <string name="player_loading_track">Loading %1$s</string>
     <string name="sources_error_malformed">The server sent a response Sonvra could not read.</string>
 </resources>

@@ -98,6 +98,25 @@ class SourceRegistry @Inject constructor(
         }
     }
 
+    /** One-time seeding: add a YouTube Music row when none exists yet. */
+    suspend fun seedYoutubeMusicIfMissing(): Boolean {
+        if (dao.all().any { it.type == SourceType.YOUTUBE_MUSIC.name }) return false
+        val draft = SourceDraft(
+            type = SourceType.YOUTUBE_MUSIC,
+            displayName = YOUTUBE_MUSIC_NAME,
+        )
+        return save(draft) is SourceResult.Success
+    }
+
+    /**
+     * Builds each active source and lets it warm any cached handshake. Runs
+     * off the main thread; a failing source is simply skipped.
+     */
+    suspend fun warmUp() {
+        if (!settings.current().ytMusicEnabled) return
+        activeSources().forEach { source -> runCatching { source.warmUp() } }
+    }
+
     suspend fun save(draft: SourceDraft): SourceResult<SourceConfig> {
         val isYtMusic = draft.type == SourceType.YOUTUBE_MUSIC
         if (isYtMusic && !settings.current().ytMusicEnabled) {

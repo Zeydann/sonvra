@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -173,11 +175,17 @@ fun NowPlayingScreen(
             }
         }
 
+        val loadingDescription = state.loadingTrack?.let { track ->
+            stringResource(R.string.player_loading_track, track.title)
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .semantics {
+                    if (loadingDescription != null) contentDescription = loadingDescription
+                },
             contentAlignment = Alignment.Center,
         ) {
             if (showLyrics) {
@@ -197,6 +205,14 @@ fun NowPlayingScreen(
                         cornerRadius = 24.dp,
                     )
                 }
+            }
+            if (state.loading) {
+                // Sits over the artwork so the cover stays in place while the
+                // first stream URL is resolved.
+                CircularProgressIndicator(
+                    modifier = Modifier.size(48.dp),
+                    strokeWidth = 3.dp,
+                )
             }
         }
 

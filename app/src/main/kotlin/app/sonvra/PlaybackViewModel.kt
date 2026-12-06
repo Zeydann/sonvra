@@ -42,4 +42,9 @@ class PlaybackViewModel @Inject constructor(
         if (tracks.isEmpty()) return
         viewModelScope.launch { playbackManager.play(tracks, index.coerceIn(0, tracks.lastIndex)) }
     }
+
+    /** Called when the YouTube Music kill switch turns off. */
+    fun stopYoutubeMusicIfPlaying() {
+        viewModelScope.launch { playbackManager.stopYoutubeMusicIfPlaying() }
+    }
 }

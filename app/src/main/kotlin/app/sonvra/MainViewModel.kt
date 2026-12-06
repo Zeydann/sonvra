@@ -64,6 +64,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setYtMusicEnabled(enabled) }
     }
 
+    fun markYtNoticeSeen() {
+        viewModelScope.launch { settingsRepository.setYtNoticeSeen() }
+    }
+
     fun clearLyricsCache() {
         viewModelScope.launch { lyricsRepository.clearCache() }
     }

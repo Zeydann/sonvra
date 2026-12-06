@@ -18,11 +18,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +41,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -70,6 +79,7 @@ import app.sonvra.ui.player.LyricsUiState
 import app.sonvra.ui.player.NowPlayingScreen
 import app.sonvra.ui.player.PlaybackActions
 import app.sonvra.ui.player.StatsForNerdsSheet
+import app.sonvra.ui.player.playbackIssueText
 import app.sonvra.ui.sources.BrowseViewModel
 import app.sonvra.ui.sources.SourceBrowseScreen
 import app.sonvra.ui.sources.SourcesScreen
@@ -98,6 +108,7 @@ fun SonvraApp(
     onAmoledChange: (Boolean) -> Unit,
     onFetchLyricsOnlineChange: (Boolean) -> Unit,
     onYtMusicEnabledChange: (Boolean) -> Unit,
+    onYtNoticeSeen: () -> Unit,
     onClearLyricsCache: () -> Unit,
     onWifiQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
     onMobileQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
@@ -251,7 +262,38 @@ fun SonvraApp(
             onCreate = playlistViewModel::createAndAdd,
         )
     }
+
+    if (!settings.ytNoticeSeen && settings.ytMusicEnabled) {
+        YoutubeMusicNoticeDialog(onDismiss = onYtNoticeSeen)
+    }
 }
+
+@Composable
+private fun YoutubeMusicNoticeDialog(onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.yt_notice_title)) },
+        text = { Text(stringResource(R.string.yt_notice_body)) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.yt_notice_dismiss))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    uriHandler.openUri(README_URL)
+                    onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.yt_notice_read_more))
+            }
+        },
+    )
+}
+
+private const val README_URL = "https://github.com/Zeydann/sonvra#youtube-music-unofficial"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -283,6 +325,22 @@ private fun MainScaffold(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val snackbarHostState = remember { SnackbarHostState() }
+    val issue = playbackState.issue
+    val issueText = issue?.let { playbackIssueText(it) }
+    val retryLabel = stringResource(R.string.playback_retry)
+    LaunchedEffect(issue) {
+        if (issueText == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = issueText,
+            actionLabel = if (issue.retryable) retryLabel else null,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            actions.onRetryPlayback()
+        } else {
+            actions.onDismissIssue()
+        }
+    }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -310,7 +368,9 @@ private fun MainScaffold(
             }
         },
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        val playerVisible = playbackState.current != null || playbackState.loading
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
                 startDestination = HomeRoute,
@@ -331,6 +391,7 @@ private fun MainScaffold(
                 composable<SearchRoute> {
                     SearchScreen(
                         state = searchState,
+                        loadingTrack = playbackState.loadingTrack,
                         permissionGranted = libraryState.permissionGranted,
                         onQueryChange = libraryViewModel::onSearchQueryChange,
                         onPlayTracks = actions.onPlayTracks,
@@ -479,7 +540,7 @@ private fun MainScaffold(
                     )
                 }
             }
-            if (playbackState.current != null) {
+            if (playerVisible) {
                 MiniPlayer(
                     state = playbackState,
                     actions = actions,
@@ -487,6 +548,13 @@ private fun MainScaffold(
                     modifier = modifier,
                 )
             }
+            }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = if (playerVisible) 88.dp else 16.dp),
+            )
         }
     }
 }

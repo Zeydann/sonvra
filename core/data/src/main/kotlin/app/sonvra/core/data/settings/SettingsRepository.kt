@@ -37,7 +37,9 @@ class SettingsRepository @Inject constructor(
                 dynamicColor = preferences[Keys.dynamicColor] ?: true,
                 amoled = preferences[Keys.amoled] ?: false,
                 fetchLyricsOnline = preferences[Keys.fetchLyricsOnline] ?: true,
-                ytMusicEnabled = preferences[Keys.ytMusicEnabled] ?: false,
+                ytMusicEnabled = preferences[Keys.ytMusicEnabled] ?: true,
+                ytDefaultSeeded = preferences[Keys.ytDefaultSeeded] ?: false,
+                ytNoticeSeen = preferences[Keys.ytNoticeSeen] ?: false,
                 wifiQuality = preferences[Keys.wifiQuality]?.toQuality() ?: QualityLevel.LOSSLESS,
                 mobileQuality = preferences[Keys.mobileQuality]?.toQuality() ?: QualityLevel.HIGH,
             )
@@ -62,6 +64,14 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setYtMusicEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.ytMusicEnabled] = enabled }
+    }
+
+    suspend fun setYtDefaultSeeded() {
+        dataStore.edit { it[Keys.ytDefaultSeeded] = true }
+    }
+
+    suspend fun setYtNoticeSeen() {
+        dataStore.edit { it[Keys.ytNoticeSeen] = true }
     }
 
     /** Snapshot for non-UI checks such as the source kill switch. */
@@ -119,6 +129,8 @@ class SettingsRepository @Inject constructor(
         val amoled = booleanPreferencesKey("amoled")
         val fetchLyricsOnline = booleanPreferencesKey("fetch_lyrics_online")
         val ytMusicEnabled = booleanPreferencesKey("ytmusic_enabled")
+        val ytDefaultSeeded = booleanPreferencesKey("ytmusic_default_seeded")
+        val ytNoticeSeen = booleanPreferencesKey("ytmusic_notice_seen")
         val wifiQuality = stringPreferencesKey("quality_wifi")
         val mobileQuality = stringPreferencesKey("quality_mobile")
     }

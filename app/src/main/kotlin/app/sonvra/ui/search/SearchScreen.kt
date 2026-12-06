@@ -59,6 +59,7 @@ private enum class SearchTab(@param:StringRes val labelRes: Int) {
 @Composable
 fun SearchScreen(
     state: SearchUiState,
+    loadingTrack: Track?,
     permissionGranted: Boolean,
     onQueryChange: (String) -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
@@ -148,6 +149,7 @@ fun SearchScreen(
                 SearchTab.SONGS -> SearchSongList(
                     tracks = state.songs,
                     remote = state.remote,
+                    loadingTrack = loadingTrack,
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
                     onAddToPlaylist = onAddToPlaylist,
@@ -177,6 +179,7 @@ fun SearchScreen(
 private fun SearchSongList(
     tracks: List<Track>,
     remote: List<SourceSearchGroup>,
+    loadingTrack: Track?,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
@@ -202,6 +205,7 @@ private fun SearchSongList(
                 onClick = { onPlayTracks(tracks, index) },
                 onToggleFavorite = { onToggleFavorite(track) },
                 onAddToPlaylist = onAddToPlaylist,
+                loading = loadingTrack.matches(track),
             )
         }
         remoteTracks.forEach { group ->
@@ -224,6 +228,7 @@ private fun SearchSongList(
                     showFavorite = false,
                     onAddToPlaylist = onAddToPlaylist,
                     sourceLabel = group.sourceName,
+                    loading = loadingTrack.matches(track),
                 )
             }
         }
@@ -307,6 +312,9 @@ private val previewTrack = Track(
     durationMs = 24_000L,
 )
 
+private fun Track?.matches(track: Track): Boolean =
+    this != null && sourceId == track.sourceId && id == track.id
+
 @Preview(showBackground = true)
 @Composable
 private fun SearchScreenPreview() {
@@ -328,6 +336,7 @@ private fun SearchScreenPreview() {
                 ),
             ),
             permissionGranted = true,
+            loadingTrack = null,
             onQueryChange = {},
             onPlayTracks = { _, _ -> },
             onToggleFavorite = {},

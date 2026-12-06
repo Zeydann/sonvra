@@ -82,6 +82,7 @@ fun LibraryTrackRow(
     showFavorite: Boolean = true,
     onAddToPlaylist: ((Track) -> Unit)? = null,
     sourceLabel: String? = null,
+    loading: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -119,6 +120,13 @@ fun LibraryTrackRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.width(8.dp))
         }
         if (showFavorite) {
             IconButton(onClick = onToggleFavorite) {

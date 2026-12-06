@@ -220,7 +220,7 @@
     <string name="settings_sources_manage">Kelola sumber</string>
     <string name="settings_sources_manage_desc">Tambahkan server atau sumber, uji, dan atur prioritas.</string>
     <string name="settings_ytmusic">YouTube Music (tidak resmi)</string>
-    <string name="settings_ytmusic_desc">Izinkan sumber eksperimental ini. Nonaktif secara bawaan; hanya konten publik, tidak berafiliasi dengan Google.</string>
+    <string name="settings_ytmusic_desc">Izinkan sumber eksperimental ini. Aktif secara bawaan; matikan untuk menghapusnya dari pencarian dan pemutaran. Hanya konten publik, tidak berafiliasi dengan Google.</string>
     <string name="sources_title">Sumber</string>
     <string name="sources_add">Tambah sumber</string>
     <string name="sources_add_title">Tambah sumber</string>
@@ -291,5 +291,10 @@
     <string name="sources_error_unavailable">Sumber tidak tersedia.</string>
     <string name="sources_error_unsupported">Server ini tidak mendukung hal tersebut.</string>
     <string name="sources_error_ytmusic_disabled">Aktifkan YouTube Music di Pengaturan sebelum menambah atau memakai sumber ini.</string>
+    <string name="yt_notice_title">YouTube Music tidak resmi</string>
+    <string name="yt_notice_body">Sonvra memakai ekstraktor tidak resmi untuk konten publik YouTube Music. Tidak berafiliasi dengan Google atau YouTube, tidak menyimpan media, dan bisa berhenti tanpa pemberitahuan. Anda bertanggung jawab mematuhi hukum setempat dan ketentuan layanan.</string>
+    <string name="yt_notice_dismiss">Mengerti</string>
+    <string name="yt_notice_read_more">Baca selengkapnya</string>
+    <string name="player_loading_track">Memuat %1$s</string>
     <string name="sources_error_malformed">Server mengirim respons yang tidak dapat dibaca Sonvra.</string>
 </resources>
