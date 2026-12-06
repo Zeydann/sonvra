@@ -1,12 +1,10 @@
 package app.sonvra.ui.search
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,16 +13,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,17 +30,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.SourceSearchGroup
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.components.ExpressiveHeader
+import app.sonvra.ui.components.PillTabRow
 import app.sonvra.ui.library.AlbumGridCard
 import app.sonvra.ui.library.ArtistListRow
 import app.sonvra.ui.library.LibraryMessage
-import app.sonvra.ui.library.LibraryPermissionPrompt
 import app.sonvra.ui.library.LibraryTrackRow
 import app.sonvra.ui.library.SearchUiState
 
@@ -56,7 +54,6 @@ private enum class SearchTab(@param:StringRes val labelRes: Int) {
     PLAYLISTS(R.string.filter_playlists),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     state: SearchUiState,
@@ -79,14 +76,17 @@ fun SearchScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(R.string.nav_search)) })
+        ExpressiveHeader(title = stringResource(R.string.nav_search))
 
         if (!permissionGranted) {
             Text(
                 text = stringResource(R.string.search_permission_notice),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(
+                    horizontal = SonvraSpacing.Large,
+                    vertical = SonvraSpacing.ExtraSmall,
+                ),
             )
         }
 
@@ -98,7 +98,11 @@ fun SearchScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(
+                    start = SonvraSpacing.Medium,
+                    end = SonvraSpacing.Medium,
+                    top = SonvraSpacing.Small,
+                ),
             placeholder = { Text(stringResource(R.string.search_placeholder)) },
             leadingIcon = {
                 Icon(
@@ -107,6 +111,12 @@ fun SearchScreen(
                 )
             },
             singleLine = true,
+            shape = SonvraShapes.Pill,
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
         )
 
         if (query.isBlank()) {
@@ -122,21 +132,11 @@ fun SearchScreen(
             return@Column
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            SearchTab.entries.forEach { entry ->
-                FilterChip(
-                    selected = tab == entry,
-                    onClick = { tab = entry },
-                    label = { Text(stringResource(entry.labelRes)) },
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-            }
-        }
+        PillTabRow(
+            labels = SearchTab.entries.map { stringResource(it.labelRes) },
+            selectedIndex = SearchTab.entries.indexOf(tab),
+            onSelect = { index -> tab = SearchTab.entries[index] },
+        )
 
         if (state.isEmpty) {
             Box(
@@ -204,7 +204,13 @@ private fun SearchSongList(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(
+            start = SonvraSpacing.Small,
+            end = SonvraSpacing.Small,
+            top = SonvraSpacing.ExtraSmall,
+            bottom = SonvraSpacing.Medium,
+        ),
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
             LibraryTrackRow(
@@ -221,7 +227,11 @@ private fun SearchSongList(
                     text = group.sourceName,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(
+                        start = SonvraSpacing.Small,
+                        top = SonvraSpacing.Medium,
+                        bottom = SonvraSpacing.ExtraSmall,
+                    ),
                 )
             }
             itemsIndexed(
@@ -245,7 +255,10 @@ private fun SearchSongList(
                     text = stringResource(R.string.search_source_failed, group.sourceName),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(
+                        horizontal = SonvraSpacing.Medium,
+                        vertical = SonvraSpacing.ExtraSmall,
+                    ),
                 )
             }
         }
@@ -268,11 +281,11 @@ private fun SearchAlbumGrid(
         return
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 152.dp),
+        columns = GridCells.Adaptive(minSize = SonvraSizes.GridMinCell),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(SonvraSpacing.Small),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
         items(albums, key = { it.id }) { album ->
             AlbumGridCard(
@@ -300,7 +313,13 @@ private fun SearchArtistList(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(
+            start = SonvraSpacing.Small,
+            end = SonvraSpacing.Small,
+            top = SonvraSpacing.ExtraSmall,
+            bottom = SonvraSpacing.Medium,
+        ),
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
         itemsIndexed(artists, key = { _, artist -> artist.id }) { _, artist ->
             ArtistListRow(
