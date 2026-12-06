@@ -40,6 +40,9 @@ class CleartextPolicy {
 /** Applied to every request a source makes; never present on app requests. */
 data class SourceTag(val sourceId: String)
 
+/** Raised when a request would leave the app in plaintext against a host the source did not opt in to. */
+class CleartextBlockedException(host: String) : IOException("Cleartext HTTP is not permitted for $host")
+
 /**
  * One check used by an application *and* a network interceptor. The network
  * interceptor matters: OkHttp follows redirects after application interceptors
@@ -49,7 +52,7 @@ object CleartextGate {
     fun requirePermitted(url: HttpUrl, tag: SourceTag?, policy: CleartextPolicy) {
         if (url.isHttps) return
         if (policy.isAllowed(tag?.sourceId, url.host)) return
-        throw IOException("Cleartext HTTP is not permitted for ${url.host}")
+        throw CleartextBlockedException(url.host)
     }
 }
 
@@ -76,7 +79,7 @@ class CleartextHostInterceptor(private val policy: CleartextPolicy) : Intercepto
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (!request.url.isHttps && !policy.isAllowedHost(request.url.host)) {
-            throw IOException("Cleartext HTTP is not permitted for ${request.url.host}")
+            throw CleartextBlockedException(request.url.host)
         }
         return chain.proceed(request)
     }
