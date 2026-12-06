@@ -48,10 +48,15 @@ class NowPlayingContrastTest {
         Pair(scheme.primary, scheme.onPrimary, 4.5, "play glyph on primary"),
         Pair(scheme.primaryContainer, scheme.onPrimaryContainer, 4.5, "on primaryContainer"),
         Pair(scheme.secondaryContainer, scheme.onSecondaryContainer, 4.5, "on secondaryContainer"),
+        Pair(scheme.tertiaryContainer, scheme.onTertiaryContainer, 4.5, "on tertiaryContainer"),
         Pair(scheme.surfaceContainer, scheme.onSurface, 4.5, "text on surfaceContainer"),
+        Pair(scheme.surfaceContainerLow, scheme.onSurface, 4.5, "text on surfaceContainerLow"),
+        Pair(scheme.surfaceContainerLow, scheme.onSurfaceVariant, 4.5, "subtitle on surfaceContainerLow"),
         Pair(scheme.surfaceContainerHigh, scheme.onSurface, 4.5, "text on surfaceContainerHigh"),
+        Pair(scheme.surfaceContainerHigh, scheme.onSurfaceVariant, 4.5, "glyph on surfaceContainerHigh"),
         Pair(scheme.surfaceContainerHighest, scheme.onSurfaceVariant, 3.0, "inactive track"),
         Pair(scheme.surfaceContainerHigh, scheme.primary, 3.0, "active seek thumb/track"),
+        Pair(scheme.surfaceContainerHigh, scheme.onSurfaceVariant, 3.0, "inactive toggle icon on group"),
         Pair(scheme.errorContainer, scheme.onErrorContainer, 4.5, "on errorContainer"),
         Pair(scheme.inverseSurface, scheme.inverseOnSurface, 4.5, "inverse surface"),
         // Icon/control roles: 3:1
@@ -60,6 +65,8 @@ class NowPlayingContrastTest {
         Pair(scheme.surface, scheme.onSurface, 3.0, "play icon on surface"),
         Pair(scheme.surface, scheme.error, 3.0, "error text on surface"),
         Pair(scheme.surface, scheme.outline, 3.0, "outline on surface"),
+        Pair(scheme.primaryContainer, scheme.primary, 3.0, "wave on primaryContainer chip"),
+        Pair(scheme.surfaceContainerHighest, scheme.primary, 3.0, "wave on inactive track"),
     )
 
     private fun assertScheme(name: String, scheme: ColorScheme) {
