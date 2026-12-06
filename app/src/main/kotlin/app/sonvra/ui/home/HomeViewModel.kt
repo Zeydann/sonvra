@@ -34,10 +34,6 @@ class HomeViewModel @Inject constructor(
     private val refreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = refreshing
 
-    init {
-        viewModelScope.launch { runCatching { repository.refresh(force = false) } }
-    }
-
     fun refresh() {
         if (refreshing.value) return
         viewModelScope.launch {
@@ -48,6 +44,12 @@ class HomeViewModel @Inject constructor(
                 refreshing.value = false
             }
         }
+    }
+
+    /** Refreshes only when the cache is stale; called whenever Home becomes visible. */
+    fun onShown() {
+        if (refreshing.value) return
+        viewModelScope.launch { runCatching { repository.refresh(force = false) } }
     }
 
     suspend fun albumDetail(sourceId: String, albumId: String): SourceResult<SourceAlbumDetail> =

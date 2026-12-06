@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -366,7 +367,13 @@ private fun MainScaffold(
                             contentDescription = null,
                         )
                     },
-                    label = { Text(stringResource(destination.labelRes)) },
+                    label = {
+                        Text(
+                            text = stringResource(destination.labelRes),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
             }
         },
@@ -384,6 +391,7 @@ private fun MainScaffold(
                     val homeFeed by homeViewModel.feed.collectAsStateWithLifecycle()
                     val homeRefreshing by homeViewModel.isRefreshing.collectAsStateWithLifecycle()
                     val homeFailed by homeViewModel.refreshFailed.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { homeViewModel.onShown() }
                     HomeScreen(
                         feed = homeFeed,
                         isRefreshing = homeRefreshing,
