@@ -89,6 +89,8 @@ import app.sonvra.ui.sources.SourceBrowseScreen
 import app.sonvra.ui.sources.SourcesScreen
 import app.sonvra.ui.sources.SourcesViewModel
 import app.sonvra.core.domain.BrowseKind
+import app.sonvra.core.designsystem.theme.effectsSpec
+import app.sonvra.core.designsystem.theme.spatialSpec
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.sonvra.ui.player.QueueSheet
 import app.sonvra.ui.search.SearchScreen
@@ -185,11 +187,13 @@ fun SonvraApp(
     }
 
     SharedTransitionLayout {
+        val spatial = spatialSpec<Float>()
+        val effects = effectsSpec<Float>()
         AnimatedContent(
             targetState = expanded,
             transitionSpec = {
-                (fadeIn(tween(260)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260)))
-                    .togetherWith(fadeOut(tween(160)))
+                (fadeIn(effects) + scaleIn(initialScale = 0.97f, animationSpec = spatial))
+                    .togetherWith(fadeOut(effects))
             },
             label = "now-playing",
         ) { showPlayer ->
@@ -350,40 +354,27 @@ private fun MainScaffold(
         }
     }
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            TopLevelDestination.entries.forEach { destination ->
-                item(
-                    selected = currentDestination?.hierarchy
-                        ?.any { it.hasRoute(destination.route::class) } == true,
-                    onClick = {
-                        navController.navigate(destination.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = null,
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(destination.labelRes),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                )
-            }
-        },
-    ) {
+    val navItems = TopLevelDestination.entries.map { destination ->
+        SonvraNavItem(
+            selected = currentDestination?.hierarchy
+                ?.any { it.hasRoute(destination.route::class) } == true,
+            onClick = {
+                navController.navigate(destination.route) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
+            icon = destination.icon,
+            labelRes = destination.labelRes,
+        )
+    }
+
+    SonvraNavigationScaffold(items = navItems) { padding ->
         val playerVisible = playbackState.current != null || playbackState.loading
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             Column(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
