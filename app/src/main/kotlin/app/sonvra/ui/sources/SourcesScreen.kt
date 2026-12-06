@@ -1,32 +1,35 @@
-package app.sonvra.ui.sources
+﻿package app.sonvra.ui.sources
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -36,7 +39,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,12 +55,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
 import app.sonvra.core.data.source.ConnectionTest
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.SourceConfig
 import app.sonvra.core.domain.SourceHealth
 import app.sonvra.core.domain.SourceType
+import app.sonvra.ui.components.ExpressiveTopBar
+import app.sonvra.ui.components.TonalCircleAction
+import app.sonvra.ui.components.TonalIconBadge
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourcesScreen(
     viewModel: SourcesViewModel,
@@ -114,7 +122,6 @@ fun SourcesScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SourcesContent(
     sources: List<SourceConfig>,
@@ -132,23 +139,15 @@ private fun SourcesContent(
     onConfirmPin: (String, String) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.sources_title)) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
-                }
-            },
+        ExpressiveTopBar(
+            title = stringResource(R.string.sources_title),
+            onBack = onBack,
             actions = {
-                IconButton(onClick = onAdd) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.sources_add),
-                    )
-                }
+                TonalCircleAction(
+                    icon = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.sources_add),
+                    onClick = onAdd,
+                )
             },
         )
 
@@ -156,24 +155,32 @@ private fun SourcesContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(32.dp),
+                    .padding(SonvraSpacing.ExtraLarge),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = stringResource(R.string.sources_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMediumEmphasized,
                     )
                     Text(
                         text = stringResource(R.string.sources_empty_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = SonvraSpacing.Small),
                     )
                 }
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = SonvraSpacing.Medium,
+                    end = SonvraSpacing.Medium,
+                    bottom = SonvraSpacing.Medium,
+                ),
+                verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+            ) {
                 items(sources, key = { it.id }) { source ->
                     SourceRow(
                         source = source,
@@ -222,7 +229,7 @@ private fun AddSourceTypeDialog(
                         Text(stringResource(R.string.sources_add_subsonic_desc))
                     },
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = SonvraSizes.TouchTarget)
                         .clickable(onClick = onSubsonic),
                 )
                 ListItem(
@@ -239,7 +246,7 @@ private fun AddSourceTypeDialog(
                         }
                     },
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = SonvraSizes.TouchTarget)
                         .clickable(enabled = ytMusicEnabled, onClick = onYoutubeMusic),
                 )
             }
@@ -267,116 +274,129 @@ private fun SourceRow(
     onBrowse: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    ListItem(
-        content = {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onEdit)
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Medium,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TonalIconBadge(
+            icon = if (source.type == SourceType.YOUTUBE_MUSIC) {
+                Icons.Filled.Cloud
+            } else {
+                Icons.Filled.Storage
+            },
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        Spacer(Modifier.width(SonvraSpacing.Medium))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = source.displayName,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        },
-        supportingContent = {
-            Column {
-                Text(
-                    text = if (source.type == SourceType.YOUTUBE_MUSIC) {
-                        stringResource(R.string.sources_ytm_public)
-                    } else {
-                        source.serverUrl
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Text(
+                text = if (source.type == SourceType.YOUTUBE_MUSIC) {
+                    stringResource(R.string.sources_ytm_public)
+                } else {
+                    source.serverUrl
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = SonvraSpacing.ExtraSmall),
+            ) {
+                HealthChip(source.health, busy)
+                CapabilityChip(
+                    stringResource(
+                        if (source.type == SourceType.YOUTUBE_MUSIC) {
+                            R.string.sources_cap_lossy
+                        } else {
+                            R.string.sources_cap_lossless
+                        },
+                    ),
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HealthChip(source.health, busy)
-                    CapabilityChip(
-                        stringResource(
-                            if (source.type == SourceType.YOUTUBE_MUSIC) {
-                                R.string.sources_cap_lossy
-                            } else {
-                                R.string.sources_cap_lossless
-                            },
-                        ),
+            }
+        }
+        Switch(checked = source.enabled, onCheckedChange = onToggle)
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.sources_menu),
+                )
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                if (source.type != SourceType.YOUTUBE_MUSIC) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sources_browse)) },
+                        onClick = {
+                            menuOpen = false
+                            onBrowse()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Search, contentDescription = null)
+                        },
                     )
                 }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sources_test)) },
+                    onClick = {
+                        menuOpen = false
+                        onTest()
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Filled.Refresh, contentDescription = null)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sources_move_up)) },
+                    enabled = canMoveUp,
+                    onClick = {
+                        menuOpen = false
+                        onMoveUp()
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Filled.ArrowUpward, contentDescription = null)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sources_move_down)) },
+                    enabled = canMoveDown,
+                    onClick = {
+                        menuOpen = false
+                        onMoveDown()
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Filled.ArrowDownward, contentDescription = null)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sources_delete)) },
+                    onClick = {
+                        menuOpen = false
+                        onDelete()
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Filled.Delete, contentDescription = null)
+                    },
+                )
             }
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = source.enabled, onCheckedChange = onToggle)
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.sources_menu),
-                        )
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        if (source.type != SourceType.YOUTUBE_MUSIC) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sources_browse)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onBrowse()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.Search, contentDescription = null)
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.sources_test)) },
-                            onClick = {
-                                menuOpen = false
-                                onTest()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Filled.Refresh, contentDescription = null)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.sources_move_up)) },
-                            enabled = canMoveUp,
-                            onClick = {
-                                menuOpen = false
-                                onMoveUp()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Filled.ArrowUpward, contentDescription = null)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.sources_move_down)) },
-                            enabled = canMoveDown,
-                            onClick = {
-                                menuOpen = false
-                                onMoveDown()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Filled.ArrowDownward, contentDescription = null)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.sources_delete)) },
-                            onClick = {
-                                menuOpen = false
-                                onDelete()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Filled.Delete, contentDescription = null)
-                            },
-                        )
-                    }
-                }
-            }
-        },
-        modifier = Modifier
-            .heightIn(min = 72.dp)
-            .clickable(onClick = onEdit),
-    )
+        }
+    }
 }
 
 @Composable
@@ -387,15 +407,30 @@ private fun HealthChip(health: SourceHealth, busy: Boolean) {
         health is SourceHealth.Rejected -> stringResource(R.string.sources_health_rejected)
         else -> stringResource(R.string.sources_health_unreachable)
     }
-    AssistChip(
-        onClick = {},
-        label = { Text(label) },
-    )
+    MetaPill(label)
 }
 
 @Composable
 private fun CapabilityChip(label: String) {
-    AssistChip(onClick = {}, label = { Text(label) })
+    MetaPill(label)
+}
+
+/** Informational tonal pill; reads as one unit with the source row. */
+@Composable
+private fun MetaPill(label: String) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(SonvraShapes.Pill)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(
+                horizontal = SonvraSpacing.Small,
+                vertical = SonvraSpacing.ExtraSmall,
+            ),
+    )
 }
 
 @Composable
@@ -421,7 +456,7 @@ private fun SourceTestDialog(
                             },
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = SonvraSpacing.Small),
                     )
                 }
             }
@@ -477,7 +512,7 @@ private fun SourceEditorDialog(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
                     .heightIn(max = 480.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Medium),
             ) {
                 if (error != null) {
                     Text(
@@ -626,7 +661,7 @@ private fun SwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = SonvraSpacing.ExtraSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -680,3 +715,5 @@ private fun SourcesContentPreview() {
         )
     }
 }
+
+

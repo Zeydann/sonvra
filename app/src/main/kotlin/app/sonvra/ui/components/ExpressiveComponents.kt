@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -289,13 +291,7 @@ fun TonalIconBadge(
     contentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .size(SonvraSizes.Medium)
-            .clip(SonvraShapes.Pill)
-            .background(containerColor),
-        contentAlignment = Alignment.Center,
-    ) {
+    TonalBadgeBox(containerColor = containerColor, modifier = modifier) {
         Icon(
             imageVector = icon,
             contentDescription = null,
@@ -303,6 +299,40 @@ fun TonalIconBadge(
             modifier = Modifier.size(24.dp),
         )
     }
+}
+
+/** Same tonal badge for brand marks that are painted, not vector icons. */
+@Composable
+fun TonalIconBadge(
+    painter: Painter,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    TonalBadgeBox(containerColor = containerColor, modifier = modifier) {
+        Icon(
+            painter = painter,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+@Composable
+private fun TonalBadgeBox(
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .size(SonvraSizes.Medium)
+            .clip(SonvraShapes.Pill)
+            .background(containerColor),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
 }
 
 /**

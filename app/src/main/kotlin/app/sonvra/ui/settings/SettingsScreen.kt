@@ -2,30 +2,45 @@ package app.sonvra.ui.settings
 
 import android.os.Build
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,20 +49,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import app.sonvra.BuildConfig
 import app.sonvra.R
 import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.ThemeMode
-import app.sonvra.core.domain.QualityLevel
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.domain.QualityLevel
+import app.sonvra.ui.components.ExpressiveHeader
+import app.sonvra.ui.components.SegmentedCard
+import app.sonvra.ui.components.SegmentedGroup
+import app.sonvra.ui.components.TonalIconBadge
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -94,138 +115,184 @@ fun SettingsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            TopAppBar(title = { Text(stringResource(R.string.settings_title)) })
-            LazyColumn {
-                item { SectionHeader(stringResource(R.string.settings_appearance)) }
-                ThemeMode.entries.forEach { mode ->
-                    item {
-                        ThemeModeRow(
-                            label = stringResource(mode.labelRes()),
-                            selected = settings.themeMode == mode,
-                            onClick = { onThemeModeChange(mode) },
+            ExpressiveHeader(title = stringResource(R.string.settings_title))
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = SonvraSpacing.Medium,
+                    end = SonvraSpacing.Medium,
+                    bottom = SonvraSpacing.ExtraLarge,
+                ),
+            ) {
+                item {
+                    SettingsSection(stringResource(R.string.settings_appearance)) {
+                        val themeCount = ThemeMode.entries.size
+                        val count = themeCount + 2
+                        ThemeMode.entries.forEachIndexed { index, mode ->
+                            ThemeModeRow(
+                                index = index,
+                                count = count,
+                                icon = when (mode) {
+                                    ThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
+                                    ThemeMode.LIGHT -> Icons.Filled.LightMode
+                                    ThemeMode.DARK -> Icons.Filled.DarkMode
+                                },
+                                label = stringResource(mode.labelRes()),
+                                selected = settings.themeMode == mode,
+                                onClick = { onThemeModeChange(mode) },
+                            )
+                        }
+                        SwitchSetting(
+                            index = themeCount,
+                            count = count,
+                            icon = Icons.Filled.Palette,
+                            title = stringResource(R.string.settings_dynamic_color),
+                            description = stringResource(
+                                if (dynamicColorSupported) {
+                                    R.string.settings_dynamic_color_desc
+                                } else {
+                                    R.string.settings_dynamic_color_unsupported
+                                },
+                            ),
+                            checked = settings.dynamicColor,
+                            enabled = dynamicColorSupported,
+                            onCheckedChange = onDynamicColorChange,
+                        )
+                        SwitchSetting(
+                            index = themeCount + 1,
+                            count = count,
+                            icon = Icons.Filled.Contrast,
+                            title = stringResource(R.string.settings_amoled),
+                            description = stringResource(R.string.settings_amoled_desc),
+                            checked = settings.amoled,
+                            enabled = true,
+                            onCheckedChange = onAmoledChange,
                         )
                     }
                 }
-                item {
-                    SwitchSetting(
-                        title = stringResource(R.string.settings_dynamic_color),
-                        description = stringResource(
-                            if (dynamicColorSupported) {
-                                R.string.settings_dynamic_color_desc
-                            } else {
-                                R.string.settings_dynamic_color_unsupported
-                            },
-                        ),
-                        checked = settings.dynamicColor,
-                        enabled = dynamicColorSupported,
-                        onCheckedChange = onDynamicColorChange,
-                    )
-                }
-                item {
-                    SwitchSetting(
-                        title = stringResource(R.string.settings_amoled),
-                        description = stringResource(R.string.settings_amoled_desc),
-                        checked = settings.amoled,
-                        enabled = true,
-                        onCheckedChange = onAmoledChange,
-                    )
-                }
 
-                item { SectionHeader(stringResource(R.string.settings_lyrics)) }
                 item {
-                    SwitchSetting(
-                        title = stringResource(R.string.settings_lyrics_online),
-                        description = stringResource(R.string.settings_lyrics_online_desc),
-                        checked = settings.fetchLyricsOnline,
-                        enabled = true,
-                        onCheckedChange = onFetchLyricsOnlineChange,
-                    )
-                }
-                item {
-                    ListItem(
-                        content = { Text(stringResource(R.string.settings_lyrics_clear)) },
-                        supportingContent = {
-                            Text(stringResource(R.string.settings_lyrics_clear_desc))
-                        },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable {
+                    SettingsSection(stringResource(R.string.settings_lyrics)) {
+                        SwitchSetting(
+                            index = 0,
+                            count = 2,
+                            icon = Icons.Filled.Lyrics,
+                            title = stringResource(R.string.settings_lyrics_online),
+                            description = stringResource(R.string.settings_lyrics_online_desc),
+                            checked = settings.fetchLyricsOnline,
+                            enabled = true,
+                            onCheckedChange = onFetchLyricsOnlineChange,
+                        )
+                        ActionSetting(
+                            index = 1,
+                            count = 2,
+                            icon = Icons.Filled.Delete,
+                            title = stringResource(R.string.settings_lyrics_clear),
+                            description = stringResource(R.string.settings_lyrics_clear_desc),
+                            onClick = {
                                 onClearLyricsCache()
                                 scope.launch { snackbarHostState.showSnackbar(cacheClearedMessage) }
                             },
-                    )
+                        )
+                    }
                 }
 
-                item { SectionHeader(stringResource(R.string.settings_quality)) }
                 item {
-                    ListItem(
-                        content = { Text(stringResource(R.string.settings_quality_wifi)) },
-                        supportingContent = { Text(settings.wifiQuality.label()) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable { qualityTarget = QualityTarget.WIFI },
-                    )
-                }
-                item {
-                    ListItem(
-                        content = { Text(stringResource(R.string.settings_quality_mobile)) },
-                        supportingContent = { Text(settings.mobileQuality.label()) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable { qualityTarget = QualityTarget.MOBILE },
-                    )
-                }
-                item {
+                    SettingsSection(stringResource(R.string.settings_quality)) {
+                        ActionSetting(
+                            index = 0,
+                            count = 2,
+                            icon = Icons.Filled.Wifi,
+                            title = stringResource(R.string.settings_quality_wifi),
+                            description = settings.wifiQuality.label(),
+                            onClick = { qualityTarget = QualityTarget.WIFI },
+                        )
+                        ActionSetting(
+                            index = 1,
+                            count = 2,
+                            icon = Icons.Filled.Smartphone,
+                            title = stringResource(R.string.settings_quality_mobile),
+                            description = settings.mobileQuality.label(),
+                            onClick = { qualityTarget = QualityTarget.MOBILE },
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.settings_quality_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(
+                            start = SonvraSpacing.Small,
+                            end = SonvraSpacing.Small,
+                            top = SonvraSpacing.Small,
+                        ),
                     )
                 }
 
-                item { SectionHeader(stringResource(R.string.settings_sources)) }
                 item {
-                    SwitchSetting(
-                        title = stringResource(R.string.settings_ytmusic),
-                        description = stringResource(R.string.settings_ytmusic_desc),
-                        checked = settings.ytMusicEnabled,
-                        enabled = true,
-                        onCheckedChange = onYtMusicEnabledChange,
-                    )
-                }
-                item {
-                    ListItem(
-                        content = { Text(stringResource(R.string.settings_sources_manage)) },
-                        supportingContent = {
-                            Text(stringResource(R.string.settings_sources_manage_desc))
-                        },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable(onClick = onOpenSources),
-                    )
+                    SettingsSection(stringResource(R.string.settings_sources)) {
+                        SwitchSetting(
+                            index = 0,
+                            count = 2,
+                            icon = Icons.Filled.Cloud,
+                            title = stringResource(R.string.settings_ytmusic),
+                            description = stringResource(R.string.settings_ytmusic_desc),
+                            checked = settings.ytMusicEnabled,
+                            enabled = true,
+                            onCheckedChange = onYtMusicEnabledChange,
+                        )
+                        ActionSetting(
+                            index = 1,
+                            count = 2,
+                            icon = Icons.Filled.Storage,
+                            title = stringResource(R.string.settings_sources_manage),
+                            description = stringResource(R.string.settings_sources_manage_desc),
+                            onClick = onOpenSources,
+                        )
+                    }
                 }
 
-                item { SectionHeader(stringResource(R.string.settings_about)) }
                 item {
-                    ListItem(
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_sonvra_mark),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp),
+                    SettingsSection(stringResource(R.string.settings_about)) {
+                        SegmentedCard(index = 0, count = 2) {
+                            SettingsRow(
+                                title = stringResource(R.string.settings_version),
+                                subtitle = null,
+                                badge = {
+                                    TonalIconBadge(
+                                        painter = painterResource(R.drawable.ic_sonvra_mark),
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                },
+                                trailing = {
+                                    Text(
+                                        text = BuildConfig.VERSION_NAME,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
                             )
-                        },
-                        content = { Text(stringResource(R.string.settings_version)) },
-                        trailingContent = { Text(BuildConfig.VERSION_NAME) },
-                    )
-                }
-                item {
-                    ListItem(
-                        content = { Text(stringResource(R.string.settings_license)) },
-                        trailingContent = { Text(stringResource(R.string.settings_license_value)) },
-                    )
+                        }
+                        SegmentedCard(index = 1, count = 2) {
+                            SettingsRow(
+                                title = stringResource(R.string.settings_license),
+                                subtitle = null,
+                                badge = {
+                                    TonalIconBadge(
+                                        icon = Icons.Filled.Description,
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                },
+                                trailing = {
+                                    Text(
+                                        text = stringResource(R.string.settings_license_value),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -239,68 +306,170 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
-    )
+private fun SettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmallEmphasized,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(
+                start = SonvraSpacing.Small,
+                top = SonvraSpacing.Large,
+                bottom = SonvraSpacing.Small,
+            ),
+        )
+        SegmentedGroup(content = content)
+    }
+}
+
+/**
+ * Shared row skeleton: tonal icon badge, emphasized title, one-line subtitle
+ * and an optional trailing control. Selection semantics live in [modifier] so
+ * each row keeps the exact role it had before.
+ */
+@Composable
+private fun SettingsRow(
+    title: String,
+    subtitle: String?,
+    badge: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = SonvraSizes.Large)
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Small,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        badge()
+        Spacer(Modifier.width(SonvraSpacing.Medium))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        trailing()
+    }
 }
 
 @Composable
 private fun ThemeModeRow(
+    index: Int,
+    count: Int,
+    icon: ImageVector,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    androidx.compose.foundation.layout.Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .selectable(
+    SegmentedCard(index = index, count = count) {
+        SettingsRow(
+            title = label,
+            subtitle = null,
+            badge = {
+                TonalIconBadge(
+                    icon = icon,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            },
+            modifier = Modifier.selectable(
                 selected = selected,
                 role = Role.RadioButton,
                 onClick = onClick,
-            )
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 16.dp),
+            ),
+            trailing = { RadioButton(selected = selected, onClick = null) },
         )
     }
 }
 
 @Composable
 private fun SwitchSetting(
+    index: Int,
+    count: Int,
+    icon: ImageVector,
     title: String,
     description: String,
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    ListItem(
-        content = { Text(title) },
-        supportingContent = { Text(description) },
-        trailingContent = {
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-            )
-        },
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .toggleable(
+    SegmentedCard(index = index, count = count) {
+        SettingsRow(
+            title = title,
+            subtitle = description,
+            badge = { tonalBadge(icon) },
+            modifier = Modifier.toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             ),
+            trailing = {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    enabled = enabled,
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun ActionSetting(
+    index: Int,
+    count: Int,
+    icon: ImageVector,
+    title: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    SegmentedCard(index = index, count = count) {
+        SettingsRow(
+            title = title,
+            subtitle = description,
+            badge = { tonalBadge(icon) },
+            modifier = Modifier.clickable(onClick = onClick),
+            trailing = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
+    }
+}
+
+/** Section accent: appearance primary, everything else cycles a tonal role. */
+@Composable
+private fun tonalBadge(icon: ImageVector) {
+    TonalIconBadge(
+        icon = icon,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     )
 }
 
@@ -332,7 +501,7 @@ private fun QualityDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = SonvraSizes.Large)
                             .selectable(
                                 selected = level == selected,
                                 role = Role.RadioButton,
@@ -344,7 +513,7 @@ private fun QualityDialog(
                         Text(
                             text = level.label(),
                             style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 12.dp),
+                            modifier = Modifier.padding(start = SonvraSpacing.Small),
                         )
                     }
                 }
@@ -352,7 +521,7 @@ private fun QualityDialog(
                     text = stringResource(R.string.quality_dialog_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = SonvraSpacing.Small),
                 )
             }
         },
