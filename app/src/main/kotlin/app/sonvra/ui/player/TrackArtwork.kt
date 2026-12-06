@@ -18,9 +18,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.sonvra.ui.art.LetterboxTrimTransformation
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.crossfade
+import coil3.request.transformations
 
 /**
  * Album art is optional, so the placeholder is always painted underneath the
@@ -41,6 +44,14 @@ fun TrackArtwork(
             ImageRequest.Builder(context)
                 .data(Uri.parse(uri))
                 .crossfade(true)
+                .apply {
+                    // Google-hosted covers are already square. Only YouTube's
+                    // video thumbnails carry padded bars worth trimming.
+                    if (uri.contains("ytimg.com", ignoreCase = true)) {
+                        allowHardware(false)
+                        transformations(LetterboxTrimTransformation())
+                    }
+                }
                 .build()
         }
     }
