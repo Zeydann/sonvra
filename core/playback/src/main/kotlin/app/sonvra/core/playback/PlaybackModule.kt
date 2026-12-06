@@ -1,6 +1,7 @@
 package app.sonvra.core.playback
 
 import android.content.Context
+import app.sonvra.core.domain.DownloadVerifier
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -17,4 +18,10 @@ object PlaybackModule {
     fun provideSnapshotStore(
         @ApplicationContext context: Context,
     ): PlaybackSnapshotStore = PlaybackSnapshotStore(context)
+
+    @Provides
+    @Singleton
+    fun provideDownloadVerifier(
+        @ApplicationContext context: Context,
+    ): DownloadVerifier = Media3DownloadVerifier(context)
 }

@@ -11,6 +11,7 @@ import app.sonvra.core.domain.DownloadFailure
 import app.sonvra.core.domain.DownloadNaming
 import app.sonvra.core.domain.DownloadRecord
 import app.sonvra.core.domain.DownloadStatus
+import app.sonvra.core.domain.DownloadVerifier
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.SourceError
@@ -59,6 +60,7 @@ class DownloadEngineTest {
     private var freeBytes = Long.MAX_VALUE
     private var transport: DownloadTransport = ResumableDownloader()
     private var preferences = AppSettings(downloadQuality = QualityLevel.HIGH)
+    private var verifierAllows = true
 
     private val content = ByteArray(4_096) { index -> (index % 251).toByte() }
 
@@ -83,6 +85,7 @@ class DownloadEngineTest {
             freeSpace = FreeSpace { freeBytes },
             files = storage,
             downloader = transport,
+            verifier = DownloadVerifier { verifierAllows },
         )
     }
 
@@ -186,6 +189,7 @@ class DownloadEngineTest {
             freeSpace = FreeSpace { freeBytes },
             files = storage,
             downloader = transport,
+            verifier = DownloadVerifier { verifierAllows },
         )
 
         val outcome = runBlocking {
@@ -210,6 +214,40 @@ class DownloadEngineTest {
         val row = repository.find(SOURCE, TRACK) ?: error("row vanished")
         assertEquals(DownloadFailure.NOT_FOUND, row.failure)
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a file the player cannot open is deleted and failed`() = runTest {
+        verifierAllows = false
+        val before = storage.root().walkTopDown().filter { it.isFile }.toSet()
+        server.enqueue(
+            MockResponse.Builder()
+                .body(Buffer().write(content))
+                .addHeader("Content-Type", "audio/mpeg")
+                .build(),
+        )
+
+        val result = engine.run(enqueue())
+
+        assertEquals(DownloadRunResult.FAILED, result)
+        val row = repository.find(SOURCE, TRACK) ?: error("row vanished")
+        assertEquals(DownloadStatus.FAILED, row.status)
+        assertEquals(DownloadFailure.INTEGRITY, row.failure)
+        assertEquals(1, row.attempts)
+        assertNull(row.filePath)
+        // Verification failed after the rename, so the audio must be gone too.
+        val added = storage.root().walkTopDown().filter { it.isFile }.toSet() - before
+        assertTrue("integrity failure left $added", added.isEmpty())
+    }
+
+    @Test
+    fun `the download quality setting is what the source is asked for`() = runTest {
+        preferences = AppSettings(downloadQuality = QualityLevel.LOW)
+        server.enqueue(MockResponse.Builder().body(Buffer().write(content)).build())
+
+        engine.run(enqueue())
+
+        assertEquals(QualityLevel.LOW, music.lastLevel)
     }
 
     private suspend fun enqueue(claimedMime: String = "audio/mpeg"): DownloadRecord {
@@ -239,14 +277,17 @@ class DownloadEngineTest {
 
         var handle: StreamHandle? = null
         var failure: SourceResult<StreamHandle>? = null
+        var lastLevel: QualityLevel? = null
 
         override suspend fun resolve(
             track: Track,
             level: QualityLevel?,
             forceRefresh: Boolean,
-        ): SourceResult<StreamHandle> =
-            failure ?: handle?.let { SourceResult.Success(it) }
+        ): SourceResult<StreamHandle> {
+            lastLevel = level
+            return failure ?: handle?.let { SourceResult.Success(it) }
                 ?: SourceResult.Failed(SourceError.Unsupported("test"))
+        }
 
         override suspend fun searchAll(query: String, limit: Int): List<SourceSearchGroup> =
             emptyList()

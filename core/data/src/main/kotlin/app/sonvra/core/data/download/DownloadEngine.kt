@@ -7,6 +7,7 @@ import app.sonvra.core.domain.DownloadRecord
 import app.sonvra.core.domain.DownloadRepository
 import app.sonvra.core.domain.DownloadSpace
 import app.sonvra.core.domain.DownloadStatus
+import app.sonvra.core.domain.DownloadVerifier
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.SourceResult
 import app.sonvra.core.domain.StreamHandle
@@ -50,6 +51,7 @@ class DownloadEngine @Inject constructor(
     private val freeSpace: FreeSpace,
     private val files: DownloadFileStore,
     private val downloader: DownloadTransport,
+    private val verifier: DownloadVerifier,
 ) : DownloadRunner {
 
     override suspend fun run(record: DownloadRecord): DownloadRunResult =
@@ -141,6 +143,19 @@ class DownloadEngine @Inject constructor(
     ): DownloadRunResult {
         val extension = DownloadNaming.extensionFor(success.mimeType ?: handle.mimeType, handle.codec)
         val file = withExtension(success.file, extension)
+        val bytes = file.length()
+
+        // A file only counts as downloaded when the byte count matches what the
+        // server promised and Media3 can prepare it. Anything else is deleted
+        // and reported, so offline playback never meets a broken file.
+        val sizeOk = bytes > 0L &&
+            bytes == success.bytes &&
+            (record.bytesTotal <= 0L || bytes == record.bytesTotal)
+        if (!sizeOk || !verifier.canPlay(file.absolutePath)) {
+            files.deleteQuietly(file)
+            return fail(record, DownloadFailure.INTEGRITY, "verification failed", bytes)
+        }
+
         repository.markCompleted(
             sourceId = record.sourceId,
             trackId = record.trackId,
