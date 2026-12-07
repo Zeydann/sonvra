@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
 
 package app.sonvra.ui.player
 
@@ -47,7 +50,6 @@ import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -739,11 +741,19 @@ private fun SeekSection(
     onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var scrubFraction by remember { mutableStateOf<Float?>(null) }
+    val displayPositionMs = scrubFraction?.let { fraction ->
+        SeekBarMath.positionForFraction(fraction, playbackProgress.durationMs)
+    } ?: playbackProgress.positionMs
+
     Column(modifier = modifier.fillMaxWidth()) {
         WavySeekBar(
             positionMs = playbackProgress.positionMs,
             durationMs = playbackProgress.durationMs,
+            isSeekable = playbackProgress.isSeekable,
             isPlaying = isPlaying,
+            scrubFraction = scrubFraction,
+            onScrubFractionChange = { scrubFraction = it },
             onSeek = onSeek,
         )
         Row(
@@ -751,7 +761,7 @@ private fun SeekSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = formatTime(playbackProgress.positionMs),
+                text = formatTime(displayPositionMs),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -769,87 +779,110 @@ private fun SeekSection(
 
 /**
  * Played part is a wavy line whose amplitude rises while audio plays and
- * flattens on pause. The [Slider] on top keeps the original drag, tap,
- * keyboard and TalkBack seek behaviour; only its painting is transparent.
+ * flattens on pause. The [Slider] owns the real full-width track and thumb
+ * slots so tap/drag bounds match the visual bar and stay normalized in 0..1
+ * even when duration arrives after prepare.
  */
 @Composable
-private fun WavySeekBar(
+internal fun WavySeekBar(
     positionMs: Long,
     durationMs: Long,
+    isSeekable: Boolean,
     isPlaying: Boolean,
+    scrubFraction: Float?,
+    onScrubFractionChange: (Float?) -> Unit,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val duration = durationMs
-    val maxValue = if (duration > 0L) duration.toFloat() else 1f
+    val seekEnabled = isSeekable && durationMs > 0L
+    val latestDuration by rememberUpdatedState(durationMs)
+    val latestOnSeek by rememberUpdatedState(onSeek)
+    // Plain array, not state: the committed fraction is only read inside the
+    // gesture callback, so writing it must not invalidate the composition.
+    val pendingFraction = remember { FloatArray(1) { -1f } }
     val sliderState = rememberSliderState(
-        value = positionMs.coerceIn(0L, duration.coerceAtLeast(0L)).toFloat(),
-        trackRange = 0f..maxValue,
+        value = SeekBarMath.fractionForPosition(positionMs, durationMs),
+        trackRange = 0f..1f,
     )
 
-    LaunchedEffect(positionMs, duration) {
-        if (!sliderState.isDragging) {
-            sliderState.value = positionMs.coerceIn(0L, duration.coerceAtLeast(0L)).toFloat()
+    LaunchedEffect(seekEnabled) {
+        if (!seekEnabled) {
+            pendingFraction[0] = -1f
+            onScrubFractionChange(null)
+            sliderState.value = 0f
         }
     }
 
-    val fraction = if (duration > 0L) {
-        (sliderState.value / duration).coerceIn(0f, 1f)
-    } else {
-        0f
+    LaunchedEffect(positionMs, durationMs, scrubFraction) {
+        if (scrubFraction == null && !sliderState.isDragging) {
+            sliderState.value = SeekBarMath.fractionForPosition(positionMs, durationMs)
+        }
     }
+
     val animatorsEnabled = rememberAnimatorsEnabled()
     val waveAmplitude = if (isPlaying && animatorsEnabled) 1f else 0f
+    val thumbColor = if (seekEnabled) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
 
-    Box(
+    Slider(
+        state = sliderState,
+        onValueChange = { next ->
+            if (!seekEnabled) return@Slider
+            val clamped = next.coerceIn(0f, 1f)
+            sliderState.value = clamped
+            pendingFraction[0] = clamped
+            onScrubFractionChange(clamped)
+        },
+        onValueChangeFinished = {
+            val committed = if (pendingFraction[0] >= 0f) {
+                pendingFraction[0]
+            } else {
+                sliderState.value.coerceIn(0f, 1f)
+            }
+            pendingFraction[0] = -1f
+            onScrubFractionChange(null)
+            if (seekEnabled && latestDuration > 0L) {
+                latestOnSeek(SeekBarMath.positionForFraction(committed, latestDuration))
+            }
+        },
+        enabled = seekEnabled,
+        thumb = { _ ->
+            Canvas(modifier = Modifier.size(SonvraSizes.SeekThumb)) {
+                drawCircle(
+                    color = thumbColor,
+                    radius = size.minDimension / 2f,
+                )
+            }
+        },
+        track = { state ->
+            val trackFraction = state.value.coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(SonvraSizes.TouchTarget),
+                contentAlignment = Alignment.Center,
+            ) {
+                LinearWavyProgressIndicator(
+                    progress = { trackFraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(SonvraSpacing.Medium)
+                        .clearAndSetSemantics {},
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    stopSize = 0.dp,
+                    // Captured by value so pausing swaps the lambda and rebuilds the wave cache.
+                    amplitude = { waveAmplitude },
+                )
+            }
+        },
         modifier = modifier
             .fillMaxWidth()
             .height(SonvraSizes.TouchTarget),
-        contentAlignment = Alignment.Center,
-    ) {
-        LinearWavyProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SonvraSpacing.Medium)
-                .clearAndSetSemantics {},
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            stopSize = 0.dp,
-            // Captured by value so pausing swaps the lambda and rebuilds the wave cache.
-            amplitude = { waveAmplitude },
-        )
-        val thumbColor = if (duration > 0L) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        }
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = SonvraSizes.SeekThumb.toPx() / 2f
-            val centerX = (fraction * size.width).coerceIn(radius, size.width - radius)
-            drawCircle(
-                color = thumbColor,
-                radius = radius,
-                center = Offset(centerX, size.height / 2f),
-            )
-        }
-        Slider(
-            state = sliderState,
-            onValueChange = { sliderState.value = it },
-            onValueChangeFinished = { onSeek(sliderState.value.toLong()) },
-            enabled = duration > 0L,
-            colors = SliderDefaults.colors(
-                thumbColor = Color.Transparent,
-                activeTrackColor = Color.Transparent,
-                inactiveTrackColor = Color.Transparent,
-            ),
-            thumb = {},
-            track = {},
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SonvraSizes.TouchTarget),
-        )
-    }
+    )
 }
 
 /** Compact codec / sample rate / bitrate readout; opens the stats sheet. */

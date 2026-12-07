@@ -189,7 +189,10 @@ private fun SyncedLyrics(
                     line = line,
                     active = index == activeIndex,
                     currentLineDescription = currentLineDescription,
-                    onClick = { onSeek(line.timeMs) },
+                    onClick = {
+                        autoScroll = true
+                        onSeek(line.timeMs)
+                    },
                 )
             }
             item { Spacer(Modifier.height(edgePadding)) }
