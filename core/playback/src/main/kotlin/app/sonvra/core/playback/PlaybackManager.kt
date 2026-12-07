@@ -159,9 +159,10 @@ class PlaybackManager @Inject constructor(
                         val position = controller.currentPosition.coerceAtLeast(0L)
                         val duration = controller.duration.validDuration()
                         val buffered = controller.bufferedPosition.coerceAtLeast(0L)
+                        val seekable = duration > 0L && controller.isCurrentMediaItemSeekable
                         pendingPositionMs = position
                         maybeRecordPending(position)
-                        _progress.value = PlaybackProgress(position, duration, buffered)
+                        _progress.value = PlaybackProgress(position, duration, buffered, seekable)
                     }
                 }
                 delay(PROGRESS_INTERVAL_MS)
@@ -322,7 +323,16 @@ class PlaybackManager @Inject constructor(
     }
 
     fun seekTo(positionMs: Long) {
-        controllerFlow.value?.seekTo(positionMs.coerceAtLeast(0L))
+        val controller = controllerFlow.value ?: return
+        val duration = controller.duration.validDuration()
+        if (duration > 0L && !controller.isCurrentMediaItemSeekable) return
+        val clamped = if (duration > 0L) {
+            positionMs.coerceIn(0L, duration)
+        } else {
+            positionMs.coerceAtLeast(0L)
+        }
+        controller.seekTo(clamped)
+        _progress.value = _progress.value.copy(positionMs = clamped)
     }
 
     fun next() {
@@ -455,7 +465,8 @@ class PlaybackManager @Inject constructor(
         val position = player.currentPosition.coerceAtLeast(0L)
         val duration = player.duration.validDuration()
         val buffered = player.bufferedPosition.coerceAtLeast(0L)
-        _progress.value = PlaybackProgress(position, duration, buffered)
+        val seekable = duration > 0L && player.isCurrentMediaItemSeekable
+        _progress.value = PlaybackProgress(position, duration, buffered, seekable)
         _state.value = PlaybackUiState(
             connected = true,
             isPlaying = player.isPlaying,
@@ -574,6 +585,9 @@ class PlaybackManager @Inject constructor(
         MediaItem.Builder()
             .setMediaId(id)
             .setUri(stream.url)
+            .apply {
+                if (!stream.mimeType.isNullOrBlank()) setMimeType(stream.mimeType)
+            }
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)

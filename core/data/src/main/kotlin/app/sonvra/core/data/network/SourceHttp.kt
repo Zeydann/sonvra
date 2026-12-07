@@ -80,9 +80,13 @@ class SourceHttp @Inject constructor(
 
     /**
      * Media3 hands the data source a URL without our tag, so playback gets the
-     * host-scoped gate instead. Everything else keeps the stricter tagged gate.
+     * host-scoped gate instead. Progressive streams stay open longer than 30 s,
+     * so whole-call timeout is disabled while per-read timeouts remain.
      */
     val playback: OkHttpClient = build(CleartextHostInterceptor(policy))
+        .newBuilder()
+        .callTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
 
     /**
      * Downloads read for minutes, so the base client's 30 s whole-call cap
