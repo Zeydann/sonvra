@@ -100,6 +100,16 @@ class DefaultHomeFeedRepository @Inject constructor(
         remoteFailures.set(0)
         shelfStates.value = HomeShelfState(loading = REMOTE_TYPES)
         val artists = topArtistNames()
+        if (artists.isEmpty()) {
+            // Below the history thresholds: no artist-derived shelf may survive,
+            // including a stale one from a previous run.
+            cacheDao.deleteByType(HomeSectionType.BECAUSE_YOU_LISTENED.name)
+            cacheDao.deleteByType(HomeSectionType.FROM_ARTIST.name)
+            cacheDao.deleteByType(HomeSectionType.ALBUMS.name)
+            shelfStates.value = HomeShelfState()
+            refreshFailedState.value = false
+            return
+        }
         val historyIds = historySeeds(source.id)
 
         // One job per shelf family, each written to Room the moment it is ready.
@@ -314,8 +324,8 @@ class DefaultHomeFeedRepository @Inject constructor(
     }
 
     private suspend fun topArtistNames(): List<String> =
-        HomeFeedLogic.topArtists(
-            sortedTracks = library.librarySongs(
+        HomeFeedLogic.qualifiedArtists(
+            songs = library.librarySongs(
                 LibraryView(
                     sortField = LibrarySortField.MOST_PLAYED,
                     direction = SortDirection.DESCENDING,

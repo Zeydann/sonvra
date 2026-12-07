@@ -24,13 +24,37 @@ internal object HomeFeedLogic {
             .distinctBy { it.id }
             .take(limit)
 
-    /** Distinct artists from an already play-ranked list, case-insensitively. */
-    fun topArtists(sortedTracks: List<Track>, limit: Int): List<String> =
-        sortedTracks
-            .map { it.artist.trim() }
-            .filter { it.isNotEmpty() }
-            .distinctBy { it.lowercase() }
+    /**
+     * Artists that actually earned a history shelf: at least
+     * [minTotalPlays] qualified plays across the library and at least
+     * [minArtistPlays] for the artist itself. Unknown or blank artists never
+     * qualify, so a phone full of unnamed WhatsApp audio produces no shelf.
+     */
+    fun qualifiedArtists(
+        songs: List<Track>,
+        limit: Int,
+        minTotalPlays: Int = MIN_TOTAL_PLAYS,
+        minArtistPlays: Int = MIN_ARTIST_PLAYS,
+    ): List<String> {
+        val known = songs.filter { it.playCount > 0 && it.artist.isKnownArtist() }
+        if (known.sumOf { it.playCount } < minTotalPlays) return emptyList()
+        return known
+            .groupBy { it.artist.trim().lowercase() }
+            .values
+            .filter { group -> group.sumOf { it.playCount } >= minArtistPlays }
+            .sortedByDescending { group -> group.sumOf { it.playCount } }
+            .map { group -> group.first().artist.trim() }
             .take(limit)
+    }
+
+    private fun String.isKnownArtist(): Boolean {
+        val normalized = trim().lowercase()
+        return normalized.isNotEmpty() && normalized !in UNKNOWN_ARTISTS
+    }
+
+    private val UNKNOWN_ARTISTS = setOf("<unknown>", "unknown", "unknown artist")
+    private const val MIN_TOTAL_PLAYS = 5
+    private const val MIN_ARTIST_PLAYS = 2
 
     /** Remote shelves must disappear entirely when the source kill switch is off. */
     fun visibleSections(sections: List<HomeSection>, remoteEnabled: Boolean): List<HomeSection> =

@@ -37,19 +37,47 @@ class HomeFeedLogicTest {
     }
 
     @Test
-    fun topArtistsAreDistinctCaseInsensitivelyAndLimited() {
-        val tracks = listOf(
-            track("1", "Coldplay"),
-            track("2", "coldplay"),
-            track("3", "Ed Sheeran"),
-            track("4", ""),
-            track("5", "Maroon 5"),
-            track("6", "Imagine Dragons"),
+    fun qualifiedArtistsNeedFivePlaysOverallAndTwoForTheArtist() {
+        val belowTotal = listOf(
+            track("1", "Coldplay", plays = 2),
+            track("2", "Ed Sheeran", plays = 2),
+        )
+        assertEquals(emptyList<String>(), HomeFeedLogic.qualifiedArtists(belowTotal, limit = 3))
+
+        val belowArtist = listOf(
+            track("1", "Coldplay", plays = 1),
+            track("2", "Ed Sheeran", plays = 4),
         )
         assertEquals(
-            listOf("Coldplay", "Ed Sheeran", "Maroon 5"),
-            HomeFeedLogic.topArtists(tracks, limit = 3),
+            listOf("Ed Sheeran"),
+            HomeFeedLogic.qualifiedArtists(belowArtist, limit = 3),
         )
+    }
+
+    @Test
+    fun qualifiedArtistsSkipUnknownNamesAndRankByPlays() {
+        val songs = listOf(
+            track("1", "Coldplay", plays = 3),
+            track("2", "coldplay", plays = 2),
+            track("3", "Ed Sheeran", plays = 2),
+            track("4", "<unknown>", plays = 10),
+            track("5", "", plays = 10),
+        )
+        assertEquals(
+            listOf("Coldplay", "Ed Sheeran"),
+            HomeFeedLogic.qualifiedArtists(songs, limit = 5),
+        )
+    }
+
+    @Test
+    fun qualifiedArtistListIsCapped() {
+        val songs = (1..4).flatMap { index ->
+            listOf(
+                track("$index-a", "Artist $index", plays = 1),
+                track("$index-b", "Artist $index", plays = 1),
+            )
+        }
+        assertEquals(2, HomeFeedLogic.qualifiedArtists(songs, limit = 2).size)
     }
 
     @Test
@@ -95,9 +123,10 @@ class HomeFeedLogicTest {
         artist = "Artist",
     )
 
-    private fun track(id: String, artist: String = "Artist") = Track(
+    private fun track(id: String, artist: String = "Artist", plays: Int = 0) = Track(
         id = id,
         title = "Track $id",
         artist = artist,
+        playCount = plays,
     )
 }
