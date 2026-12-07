@@ -30,4 +30,22 @@ object LyricsTimeline {
         positionMs: Long,
         lookAheadMs: Long = 0L,
     ): Int = indexAt(lines, positionMs + lookAheadMs.coerceAtLeast(0L))
+
+    /**
+     * How much of [index] has been sung, 0..1, for the left-to-right wipe on
+     * the active line. The lyrics providers this app talks to publish line
+     * timestamps only, never word timings, so the wipe is interpolated from
+     * the line start to the next line start; the last line gets a fixed window.
+     */
+    fun fillFraction(lines: List<LyricLine>, index: Int, positionMs: Long): Float {
+        if (index !in lines.indices) return 0f
+        val start = lines[index].timeMs
+        val next = lines.getOrNull(index + 1)?.timeMs?.takeIf { it > start }
+        val end = next ?: (start + LAST_LINE_WINDOW_MS)
+        if (positionMs <= start) return 0f
+        if (positionMs >= end) return 1f
+        return ((positionMs - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+    }
+
+    private const val LAST_LINE_WINDOW_MS = 5_000L
 }

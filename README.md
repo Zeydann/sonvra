@@ -122,6 +122,11 @@ Lyrics are cached on the device so they still appear offline. Turn off
 "Fetch lyrics online" in Settings to disable all lyric network requests; cached
 lyrics remain available.
 
+LRCLIB publishes line timestamps, not per-word timings. The lyrics screen
+therefore highlights one line at a time and fills it left to right by
+interpolating between that line's timestamp and the next one; no word-level
+highlight is invented.
+
 ## Build
 
 Requirements: JDK 21, Android SDK with platform 37.2.

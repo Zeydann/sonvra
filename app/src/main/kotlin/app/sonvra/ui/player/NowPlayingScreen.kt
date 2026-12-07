@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
@@ -41,6 +42,10 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -227,70 +232,162 @@ private fun PortraitContent(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline)) {
-                TonalCircleAction(
-                    icon = Icons.AutoMirrored.Filled.List,
-                    contentDescription = stringResource(R.string.queue_title),
-                    onClick = onOpenQueue,
-                )
-                TonalCircleAction(
-                    icon = Icons.Filled.PlaylistAdd,
-                    contentDescription = stringResource(R.string.playlist_add_to),
-                    onClick = { current?.let(onAddToPlaylist) },
-                    enabled = current != null,
-                )
-                DownloadCircleAction(downloads = downloads, track = current)
+            if (showLyrics) {
+                LyricsToggle(showLyrics = true, onToggle = onToggleLyrics)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline)) {
+                    TonalCircleAction(
+                        icon = Icons.AutoMirrored.Filled.List,
+                        contentDescription = stringResource(R.string.queue_title),
+                        onClick = onOpenQueue,
+                    )
+                    TonalCircleAction(
+                        icon = Icons.Filled.PlaylistAdd,
+                        contentDescription = stringResource(R.string.playlist_add_to),
+                        onClick = { current?.let(onAddToPlaylist) },
+                        enabled = current != null,
+                    )
+                    DownloadCircleAction(downloads = downloads, track = current)
+                }
             }
         }
 
         IssueRow(state, actions)
 
-        val loadingDescription = state.loadingTrack?.let { track ->
-            stringResource(R.string.player_loading_track, track.title)
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Small)
-                .semantics {
-                    if (loadingDescription != null) contentDescription = loadingDescription
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (showLyrics) {
-                LyricsPanel(
-                    state = lyricsState,
-                    positionMs = lyricsPositionProvider,
-                    onSeek = actions.onSeek,
-                    onRetry = onRetryLyrics,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
+        if (showLyrics) {
+            LyricsPanel(
+                state = lyricsState,
+                positionMs = lyricsPositionProvider,
+                onSeek = actions.onSeek,
+                onRetry = onRetryLyrics,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = SonvraSpacing.Small),
+            )
+            CompactLyricsPlayer(
+                state = state,
+                current = current,
+                playbackProgress = playbackProgress,
+                actions = actions,
+                downloads = downloads,
+                onOpenQueue = onOpenQueue,
+                onOpenStats = onOpenStats,
+                onAddToPlaylist = onAddToPlaylist,
+            )
+        } else {
+            val loadingDescription = state.loadingTrack?.let { track ->
+                stringResource(R.string.player_loading_track, track.title)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Small)
+                    .semantics {
+                        if (loadingDescription != null) contentDescription = loadingDescription
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 ArtworkBlock(
                     artworkUri = current?.artworkUri,
                     title = current?.title.orEmpty(),
                     artist = current?.artist.orEmpty(),
                     isPlaying = state.isPlaying,
                 )
+                if (state.loading) {
+                    SonvraLoadingIndicator(modifier = Modifier.size(SonvraSizes.Medium))
+                }
             }
-            if (state.loading) {
-                SonvraLoadingIndicator(modifier = Modifier.size(SonvraSizes.Medium))
+
+            Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
+
+            TrackTitleRow(
+                title = current?.title.orEmpty(),
+                artist = current?.artist.orEmpty(),
+                modifier = Modifier.padding(horizontal = SonvraSpacing.Large),
+                trailing = {
+                    LyricsToggle(showLyrics = showLyrics, onToggle = onToggleLyrics)
+                },
+            )
+
+            Spacer(Modifier.height(SonvraSpacing.Small))
+
+            SeekSection(
+                playbackProgress = playbackProgress,
+                stats = state.stats,
+                isPlaying = state.isPlaying,
+                onSeek = actions.onSeek,
+                onOpenStats = onOpenStats,
+                modifier = Modifier.padding(horizontal = SonvraSpacing.Medium),
+            )
+
+            Spacer(Modifier.height(SonvraSpacing.Medium))
+
+            TransportSection(
+                state = state,
+                actions = actions,
+                modifier = Modifier.padding(bottom = SonvraSpacing.Medium),
+            )
+        }
+    }
+}
+
+/**
+ * Bottom block of the lyrics screen: a small artwork/title row, the wavy
+ * seekbar with times, a wide primary play/pause with a text label, and the
+ * playback toggles that already exist in the app. Nothing new is introduced
+ * here; the overflow only repeats actions that are available elsewhere.
+ */
+@Composable
+private fun CompactLyricsPlayer(
+    state: PlaybackUiState,
+    current: Track?,
+    playbackProgress: PlaybackProgress,
+    actions: PlaybackActions,
+    downloads: DownloadActions,
+    onOpenQueue: () -> Unit,
+    onOpenStats: () -> Unit,
+    onAddToPlaylist: (Track) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var overflowOpen by remember { mutableStateOf(false) }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = SonvraSpacing.Medium,
+                end = SonvraSpacing.Medium,
+                top = SonvraSpacing.Small,
+                bottom = SonvraSpacing.Small,
+            ),
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TrackArtwork(
+                artworkUri = current?.artworkUri,
+                modifier = Modifier.size(SonvraSizes.ExtraLarge),
+                cornerRadius = 12.dp,
+                contentDescription = "${current?.title} by ${current?.artist}",
+            )
+            Spacer(Modifier.width(SonvraSpacing.Small))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = current?.title.orEmpty(),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = current?.artist.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-
-        Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
-
-        TrackTitleRow(
-            title = current?.title.orEmpty(),
-            artist = current?.artist.orEmpty(),
-            modifier = Modifier.padding(horizontal = SonvraSpacing.Large),
-            trailing = {
-                LyricsToggle(showLyrics = showLyrics, onToggle = onToggleLyrics)
-            },
-        )
-
-        Spacer(Modifier.height(SonvraSpacing.Small))
 
         SeekSection(
             playbackProgress = playbackProgress,
@@ -298,16 +395,93 @@ private fun PortraitContent(
             isPlaying = state.isPlaying,
             onSeek = actions.onSeek,
             onOpenStats = onOpenStats,
-            modifier = Modifier.padding(horizontal = SonvraSpacing.Medium),
         )
 
-        Spacer(Modifier.height(SonvraSpacing.Medium))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+        ) {
+            TonalCircleAction(
+                icon = Icons.Filled.SkipPrevious,
+                contentDescription = stringResource(R.string.player_previous),
+                onClick = actions.onPrevious,
+            )
+            Button(
+                onClick = actions.onTogglePlayPause,
+                shape = SonvraShapes.Pill,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(SonvraSizes.Large),
+            ) {
+                Icon(
+                    imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(SonvraSizes.Glyph),
+                )
+                Spacer(Modifier.width(SonvraSpacing.Small))
+                Text(
+                    text = stringResource(
+                        if (state.isPlaying) R.string.player_pause else R.string.player_play,
+                    ),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    maxLines = 1,
+                )
+            }
+            TonalCircleAction(
+                icon = Icons.Filled.SkipNext,
+                contentDescription = stringResource(R.string.player_next),
+                onClick = actions.onNext,
+            )
+        }
 
-        TransportSection(
-            state = state,
-            actions = actions,
-            modifier = Modifier.padding(bottom = SonvraSpacing.Medium),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TransportModeGroup(state = state, actions = actions)
+            Spacer(Modifier.width(SonvraSpacing.Small))
+            DownloadCircleAction(downloads = downloads, track = current)
+            Spacer(Modifier.width(SonvraSpacing.Small))
+            Box {
+                TonalCircleAction(
+                    icon = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.track_more_actions),
+                    onClick = { overflowOpen = true },
+                )
+                DropdownMenu(
+                    expanded = overflowOpen,
+                    onDismissRequest = { overflowOpen = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlist_add_to)) },
+                        onClick = {
+                            overflowOpen = false
+                            current?.let(onAddToPlaylist)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.stats_title)) },
+                        onClick = {
+                            overflowOpen = false
+                            onOpenStats()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.queue_title)) },
+                        onClick = {
+                            overflowOpen = false
+                            onOpenQueue()
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1176,6 +1350,61 @@ private fun NowPlayingFoldablePreview() {
 @Composable
 private fun NowPlayingFoldableDarkPreview() {
     NowPlayingPreviewContent(darkTheme = true)
+}
+
+@Preview(widthDp = 412, heightDp = 915, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun LyricsScreenPreview() {
+    val track = Track(
+        id = "preview-1",
+        title = "Aurora Drift",
+        artist = "Sonvra Test Tones",
+        album = "Debug Sessions",
+        durationMs = 24_000L,
+    )
+    SonvraTheme(darkTheme = true, dynamicColor = false, amoled = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                LyricsPanel(
+                    state = LyricsUiState.Synced(
+                        listOf(
+                            LyricLine(0L, "Aurora on the dashboard"),
+                            LyricLine(4_000L, "Drifting past the city line"),
+                            LyricLine(8_000L, "Every sign points back to you"),
+                            LyricLine(12_000L, "And the radio repeats"),
+                        ),
+                    ),
+                    positionMs = { 9_000L },
+                    onSeek = {},
+                    onRetry = {},
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = SonvraSpacing.ExtraSmall),
+                )
+                CompactLyricsPlayer(
+                    state = PlaybackUiState(
+                        connected = true,
+                        isPlaying = true,
+                        current = track,
+                        queue = listOf(track),
+                        repeatMode = RepeatMode.ALL,
+                        stats = PlaybackStats(
+                            codec = "flac",
+                            sampleRateHz = 44_100,
+                            bitrateKbps = 1411,
+                        ),
+                    ),
+                    current = track,
+                    playbackProgress = PlaybackProgress(positionMs = 9_000L, durationMs = 24_000L),
+                    actions = PlaybackActions(),
+                    downloads = DownloadActions(),
+                    onOpenQueue = {},
+                    onOpenStats = {},
+                    onAddToPlaylist = {},
+                )
+            }
+        }
+    }
 }
 
 @Composable

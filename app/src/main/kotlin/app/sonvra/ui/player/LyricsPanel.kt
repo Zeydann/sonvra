@@ -1,6 +1,9 @@
 package app.sonvra.ui.player
 
 import android.animation.ValueAnimator
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -173,14 +178,17 @@ private fun SyncedLyrics(
     }
 
     BoxWithConstraints(modifier = modifier) {
-        // Half a viewport of padding above and below lets the first and last
-        // lines still land in the exact center of the panel.
-        val edgePadding = maxHeight * 0.5f
+        // The active line sits in the upper third instead of dead centre, so
+        // the next lines stay readable while the current one is sung. The
+        // spacers are sized for that same anchor so first and last lines can
+        // reach it too.
+        val topPadding = maxHeight * ACTIVE_LINE_ANCHOR
+        val bottomPadding = maxHeight * (1f - ACTIVE_LINE_ANCHOR)
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
         ) {
-            item { Spacer(Modifier.height(edgePadding)) }
+            item { Spacer(Modifier.height(topPadding)) }
             itemsIndexed(
                 items = lines,
                 key = { index, line -> "$index:${line.timeMs}" },
@@ -188,6 +196,9 @@ private fun SyncedLyrics(
                 LyricLineRow(
                     line = line,
                     active = index == activeIndex,
+                    fill = {
+                        LyricsTimeline.fillFraction(lines, index, position.value())
+                    },
                     currentLineDescription = currentLineDescription,
                     onClick = {
                         autoScroll = true
@@ -195,7 +206,7 @@ private fun SyncedLyrics(
                     },
                 )
             }
-            item { Spacer(Modifier.height(edgePadding)) }
+            item { Spacer(Modifier.height(bottomPadding)) }
         }
 
         if (!autoScroll) {
@@ -212,31 +223,66 @@ private fun SyncedLyrics(
     }
 }
 
+/**
+ * One lyric line. Inactive lines stay dim; the active line is bright and is
+ * revealed left to right as the song plays. There is no blur anywhere: the
+ * wipe is a hard clip over a second copy of the same text.
+ */
 @Composable
 private fun LyricLineRow(
     line: LyricLine,
     active: Boolean,
+    fill: () -> Float,
     currentLineDescription: String,
     onClick: () -> Unit,
 ) {
-    val color = if (active) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Text(
-        text = line.text.ifBlank { "\u00A0" },
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-        color = color,
-        textAlign = TextAlign.Start,
+    // A new line starts its wipe at zero, so the animation never runs backwards
+    // from the previous line's full width.
+    val target = if (active) fill() else 0f
+    val wipe by animateFloatAsState(
+        targetValue = target,
+        animationSpec = tween(durationMillis = WIPE_MS, easing = LinearEasing),
+        label = "lyric-wipe",
+    )
+    val display = line.text.ifBlank { "\u00A0" }
+    val style = MaterialTheme.typography.headlineSmallEmphasized
+    val weight = if (active) FontWeight.Bold else FontWeight.SemiBold
+    val baseColor = MaterialTheme.colorScheme.onSurface.copy(
+        alpha = if (active) 0.55f else 0.38f,
+    )
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(horizontal = 24.dp, vertical = 10.dp)
             .semantics { if (active) stateDescription = currentLineDescription },
-    )
+    ) {
+        Text(
+            text = display,
+            style = style,
+            fontWeight = weight,
+            color = baseColor,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (active) {
+            Text(
+                text = display,
+                style = style,
+                fontWeight = weight,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Start,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawWithContent {
+                        clipRect(right = size.width * wipe) {
+                            this@drawWithContent.drawContent()
+                        }
+                    },
+            )
+        }
+    }
 }
 
 @Composable
@@ -325,18 +371,25 @@ private suspend fun scrollToActiveLine(
     val itemHeight = info.visibleItemsInfo.firstOrNull { it.index == index }?.size
         ?: info.visibleItemsInfo.firstOrNull()?.size
         ?: 0
-    val centerOffset = if (viewport > 0 && itemHeight > 0) {
-        -((viewport - itemHeight) / 2)
+    val targetTop = if (viewport > 0) {
+        val anchored = viewport * ACTIVE_LINE_ANCHOR
+        // Keep a tall line fully visible instead of pinning it by the third.
+        anchored.coerceAtMost((viewport - itemHeight).coerceAtLeast(0) * 0.5f)
     } else {
-        0
+        0f
     }
+    val offset = -targetTop.toInt()
     if (reducedMotion) {
-        listState.scrollToItem(index, centerOffset)
+        listState.scrollToItem(index, offset)
     } else {
-        listState.animateScrollToItem(index, centerOffset)
+        // Compose's item scroll animates with a spring internally.
+        listState.animateScrollToItem(index, offset)
     }
 }
 
+/** Active line top, as a fraction of the viewport height. */
+private const val ACTIVE_LINE_ANCHOR = 0.38f
+private const val WIPE_MS = 500
 private const val LINE_ITEM_OFFSET = 1
 
 @Preview(showBackground = true)

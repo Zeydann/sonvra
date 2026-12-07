@@ -50,6 +50,27 @@ class LyricsTimelineTest {
     }
 
     @Test
+    fun `wipe fills from the line start to the next line`() {
+        assertEquals(0f, LyricsTimeline.fillFraction(lines, 0, 500L), 0.0001f)
+        assertEquals(0.5f, LyricsTimeline.fillFraction(lines, 0, 3_000L), 0.0001f)
+        assertEquals(1f, LyricsTimeline.fillFraction(lines, 0, 5_000L), 0.0001f)
+        assertEquals(1f, LyricsTimeline.fillFraction(lines, 0, 500_000L), 0.0001f)
+    }
+
+    @Test
+    fun `last line uses a fixed wipe window`() {
+        assertEquals(0.5f, LyricsTimeline.fillFraction(lines, 2, 11_500L), 0.0001f)
+        assertEquals(1f, LyricsTimeline.fillFraction(lines, 2, 14_000L), 0.0001f)
+    }
+
+    @Test
+    fun `wipe is safe outside the line list`() {
+        assertEquals(0f, LyricsTimeline.fillFraction(lines, -1, 3_000L), 0.0001f)
+        assertEquals(0f, LyricsTimeline.fillFraction(lines, 3, 3_000L), 0.0001f)
+        assertEquals(0f, LyricsTimeline.fillFraction(emptyList(), 0, 3_000L), 0.0001f)
+    }
+
+    @Test
     fun `best match prefers title artist and duration`() {
         val query = LyricsQuery("Cairo", "The Midnight", "Days of Thunder", 240_000L)
         val right = LyricsCandidate(
