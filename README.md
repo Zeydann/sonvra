@@ -9,12 +9,14 @@ Material 3 only, single activity, Kotlin and Compose.
 
 ## Status
 
-Milestone 6c of 9: pluggable sources and offline downloads. Subsonic and
+Milestone 7 of 9: Google sign-in and playlist import. Subsonic and
 OpenSubsonic servers can be added, tested, prioritised, browsed and searched
 alongside the local library. Songs can be downloaded and played with no
 connection. The built-in YouTube Music module can search public tracks and
-resolve their audio. Each source reports what it can actually deliver, and
-playback never upgrades a lossy stream to a lossless label.
+resolve their audio. Playlists can be imported from a public YouTube link, or
+from the user's own YouTube account after an optional read-only sign-in. Each
+source reports what it can actually deliver, and playback never upgrades a lossy
+stream to a lossless label.
 
 ## Sources
 
@@ -48,6 +50,36 @@ media, sends no account cookies or credentials, and may stop working without
 notice. The first run shows a one-time notice linking here. The kill switch in
 Settings ("YouTube Music (unofficial)") removes the source from search
 fan-out and blocks playback immediately, including after a restart.
+
+## Playlist import
+
+Two ways to bring a YouTube playlist into a local Sonvra playlist. Both show the
+same review step before anything is saved, and both write through the ordinary
+playlist repository, so imported playlists behave like ones you made yourself.
+
+- **Paste a link.** No account and no sign-in. The link must be HTTPS on a known
+  YouTube host with a playlist id, and it is read through the same public NewPipe
+  extractor as the rest of the YouTube Music source, so the source kill switch
+  still applies. No intent filter is registered for links: you paste the URL.
+- **Your own account.** Optional, read-only, and off unless the build has a
+  Google OAuth client id (see `docs/google-oauth-setup.md`). Settings shows the
+  connected channel, and you pick which playlists to import. The app asks Google
+  for `youtube.readonly` and nothing else, uses authorization code with PKCE S256
+  and state/nonce checks, and keeps the refresh token in the Keystore-backed
+  secret store. Access tokens are memory-only. There is no client secret, no
+  embedded WebView, and no cookie or session scraping.
+
+Each entry is matched against the YouTube Music source. A match keeps the exact
+YouTube video id as the track id; an entry that is unavailable, private, or not
+music is listed as not found with a reason instead of being dropped silently.
+You can import into a new playlist or add to an existing one, entries keep their
+order, and re-importing the same list does not duplicate tracks.
+
+Imported playlists remember where they came from. "Update from YouTube" pulls the
+current list one way; if you edited the local playlist since the last import, the
+app asks whether to keep your version or replace it with the remote one.
+Disconnecting the account revokes the grant when Google is reachable, wipes the
+stored refresh token and cached channel, and cancels a running import.
 
 ## Downloads
 
@@ -105,6 +137,11 @@ Unit tests and lint:
 ./gradlew testDebugUnitTest
 ./gradlew lintDebug
 ```
+
+The app builds and runs without a Google OAuth client id; sign-in is then
+disabled and Settings says so. To enable account playlist import, see
+`docs/google-oauth-setup.md` and put the id in `local.properties` (ignored by
+git, template in `local.properties.example`).
 
 ## Privacy and security
 

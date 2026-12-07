@@ -1,0 +1,10 @@
+# Written by Android Studio. Do not commit this file; copy it to
+# local.properties and edit the values.
+#
+# Android SDK location.
+sdk.dir=/path/to/Android/Sdk
+#
+# Optional: Google OAuth client id for "Connect YouTube" (account playlist
+# import). Leave it unset to build an app whose sign-in is disabled.
+# See docs/google-oauth-setup.md.
+# sonvra.google.clientId=YOUR_ID.apps.googleusercontent.com

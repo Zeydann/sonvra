@@ -62,6 +62,40 @@ maintained release branches yet.
   (search, playback, warm-up). Downloading from it is a separate opt-in, off by
   default, behind a one-time warning, and obeys the same kill switch. It is not
   an official YouTube or Google client.
+- **Google account sign-in.** Optional and only present when the build was given
+  a client id. The `:account-google` module talks to Google's official OAuth 2.0
+  endpoints and YouTube Data API v3 over HTTPS, with the shared OkHttp client.
+  - Scope is exactly `https://www.googleapis.com/auth/youtube.readonly`. No
+    email, profile, Drive or write scope is requested. The app never sees or
+    asks for the account password.
+  - Authorization code with PKCE (`S256`) plus `state` and `nonce`. The redirect
+    activity is exported only because the browser must reach it, and it
+    compares scheme, host and path exactly before accepting a code; anything
+    else is ignored. The request is launched in a Custom Tab, never an embedded
+    WebView. There is no client secret, because an installed app cannot keep
+    one.
+  - The refresh token is stored by the same Keystore-backed secret store as
+    source passwords (AES-256/GCM, `noBackupFilesDir`, account key as associated
+    data). Access tokens are held in memory only. A single mutex-guarded refresh
+    keeps parallel callers from racing. `invalid_grant` moves the UI to "Sign in
+    again" instead of crashing or retrying forever.
+  - Disconnecting revokes the grant at Google on a best-effort basis, then wipes
+    the refresh token and cached channel and cancels a running import.
+  - Authorization codes, tokens, state and nonces never reach logs, the database
+    or backups. The redaction helper knows OAuth parameter names.
+  - Google's own documentation notes that custom URI schemes are not supported
+    on Android for installed clients. Consent may therefore be refused; the app
+    degrades to a friendly error and public-link import still works. This is a
+    documented limitation, not a silent fallback.
+  - There is no Google Play services dependency and no backend server.
+  - Setup and the current limits (Testing-mode tokens expire after 7 days,
+    verification required for public use) are in `docs/google-oauth-setup.md`.
+- **Playlist import.** A pasted public link is accepted only over HTTPS, on a
+  known YouTube host, with a playlist id, and is read by the existing public
+  extractor. Imported rows keep the remote playlist id and last-synced time; the
+  write goes through the playlist repository. Account import uses the flows
+  above. Neither path registers a link intent filter, so the app cannot be
+  opened by an arbitrary URL.
 
 ## Out of scope
 
