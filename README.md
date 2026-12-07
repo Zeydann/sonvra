@@ -9,11 +9,12 @@ Material 3 only, single activity, Kotlin and Compose.
 
 ## Status
 
-Milestone 6b of 9: pluggable sources. Subsonic and OpenSubsonic servers can be
-added, tested, prioritised, browsed and searched alongside the local library.
-The built-in YouTube Music module can search public tracks and resolve
-their audio. Each source reports what it can actually deliver, and playback
-never upgrades a lossy stream to a lossless label.
+Milestone 6c of 9: pluggable sources and offline downloads. Subsonic and
+OpenSubsonic servers can be added, tested, prioritised, browsed and searched
+alongside the local library. Songs can be downloaded and played with no
+connection. The built-in YouTube Music module can search public tracks and
+resolve their audio. Each source reports what it can actually deliver, and
+playback never upgrades a lossy stream to a lossless label.
 
 ## Sources
 
@@ -47,6 +48,38 @@ media, sends no account cookies or credentials, and may stop working without
 notice. The first run shows a one-time notice linking here. The kill switch in
 Settings ("YouTube Music (unofficial)") removes the source from search
 fan-out and blocks playback immediately, including after a restart.
+
+## Downloads
+
+A downloaded song plays from app-private storage, so it works with no
+connection and no server. Files live under the app's own directory, are
+excluded from cloud backup and device transfer, and never appear in the shared
+Music, Download or DCIM folders.
+
+- One queue keyed by source and track id. It survives a restart: a run that was
+  interrupted resumes from the last byte the server still has, and a link that
+  expired is resolved again before the transfer continues.
+- Wi-Fi only is on by default. Downloads pause instead of running on metered
+  data until you allow it in Settings.
+- Quality follows the download level in Settings and the same capability rules
+  as streaming: Subsonic serves the original file when the server allows it,
+  otherwise a transcode; YouTube Music serves audio only. A transcoded file is
+  never labelled lossless, and the saved file records the codec, bitrate,
+  sample rate and container it actually has.
+- Every file is checked before it counts as downloaded: the byte count must
+  match and Media3 must be able to open it. A file that fails is deleted and
+  the row shows why.
+- Free space is checked before a transfer starts. A download that cannot
+  succeed, such as a missing track or a full disk, stops with a reason instead
+  of retrying forever.
+- YouTube Music downloads are off by default, need their own Settings toggle,
+  and show a one-time warning before the first file. The source kill switch
+  removes download capability along with search and playback.
+
+Downloads need two foreground-service permissions, `FOREGROUND_SERVICE_DATA_SYNC`
+for the transfer itself and `POST_NOTIFICATIONS` for the progress notification
+with Pause and Cancel. No storage permission is requested: the files are private
+to the app and removed when you uninstall it or clear its data.
 
 ## Lyrics
 

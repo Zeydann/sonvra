@@ -38,10 +38,19 @@ maintained release branches yet.
   the pin per source. A changed fingerprint blocks the source until the user
   confirms the new one.
 - **Least privilege.** The app requests audio read access, notifications for
-  playback, and foreground-service permissions. It does not request contacts,
-  location, camera, microphone or broad storage access.
+  playback and downloads, and foreground-service permissions. It does not
+  request contacts, location, camera, microphone or broad storage access.
 - **Backups.** `android:allowBackup="false"`, and secrets live outside any backup
   location, so a device backup cannot carry another user's credentials.
+  Downloaded audio is stored in the app's private directory and is explicitly
+  excluded from cloud backup and device transfer.
+- **Downloads.** A download is fetched from the source that issued the track,
+  over the same shared OkHttp client and HTTPS policy as streaming. Signed or
+  tokenised media URLs are never logged, and the URL is resolved again rather
+  than reassembled when it expires. A transfer writes to a `.part` file and is
+  renamed only after its size is verified and Media3 can open it; a file that
+  fails verification is deleted. File names are sanitised before they touch the
+  filesystem.
 - **Third-party services.** Spotify import, when added, must use the official
   Web API. Any unofficial service integration is kept in its own Gradle module
   so it can be removed without touching the rest of the app. Sonvra is not
@@ -50,7 +59,9 @@ maintained release branches yet.
   Extractor from JitPack, pinned to a tested version. It reads public content
   only, sends no account cookies or credentials, is enabled by default on a
   fresh install, and has a Settings kill switch that blocks every runtime path
-  (search, playback, warm-up). It is not an official YouTube or Google client.
+  (search, playback, warm-up). Downloading from it is a separate opt-in, off by
+  default, behind a one-time warning, and obeys the same kill switch. It is not
+  an official YouTube or Google client.
 
 ## Out of scope
 
