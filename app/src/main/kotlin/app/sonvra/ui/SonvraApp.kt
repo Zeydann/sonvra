@@ -1,6 +1,7 @@
 package app.sonvra.ui
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -10,6 +11,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
@@ -17,6 +20,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -420,12 +426,37 @@ private fun MainScaffold(
 
     SonvraNavigationScaffold(items = navItems) { padding ->
         val playerVisible = playbackState.current != null || playbackState.loading
+        val navSpatial = spatialSpec<IntOffset>()
+        val navEffects = effectsSpec<Float>()
+        val navAnimations = remember { ValueAnimator.areAnimatorsEnabled() }
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             Column(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
                 startDestination = HomeRoute,
                 modifier = Modifier.weight(1f),
+                enterTransition = {
+                    if (!navAnimations) {
+                        EnterTransition.None
+                    } else {
+                        slideInHorizontally(navSpatial) { width -> width / 10 } +
+                            fadeIn(navEffects)
+                    }
+                },
+                exitTransition = {
+                    if (!navAnimations) ExitTransition.None else fadeOut(navEffects)
+                },
+                popEnterTransition = {
+                    if (!navAnimations) EnterTransition.None else fadeIn(navEffects)
+                },
+                popExitTransition = {
+                    if (!navAnimations) {
+                        ExitTransition.None
+                    } else {
+                        slideOutHorizontally(navSpatial) { width -> width / 10 } +
+                            fadeOut(navEffects)
+                    }
+                },
             ) {
                 composable<HomeRoute> {
                     val homeViewModel: HomeViewModel = hiltViewModel()

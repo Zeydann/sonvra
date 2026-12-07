@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
+import app.sonvra.core.designsystem.component.skeleton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -92,6 +93,7 @@ fun LibraryTrackRow(
     onAddToPlaylist: ((Track) -> Unit)? = null,
     sourceLabel: String? = null,
     loading: Boolean = false,
+    skeleton: Boolean = false,
     current: Boolean = false,
     downloadStatus: DownloadStatus? = null,
     downloadAction: DownloadAction? = null,
@@ -117,7 +119,7 @@ fun LibraryTrackRow(
             .fillMaxWidth()
             .clip(SonvraShapes.Card)
             .background(container)
-            .clickable(onClick = onClick)
+            .clickable(enabled = !skeleton, onClick = onClick)
             .padding(
                 horizontal = SonvraSpacing.Small,
                 vertical = SonvraSpacing.Small,
@@ -126,7 +128,9 @@ fun LibraryTrackRow(
     ) {
         TrackArtwork(
             artworkUri = track.artworkUri,
-            modifier = Modifier.size(SonvraSizes.Medium),
+            modifier = Modifier
+                .size(SonvraSizes.Medium)
+                .skeleton(skeleton, SonvraShapes.Small),
             shape = SonvraShapes.Small,
         )
         Spacer(Modifier.width(SonvraSpacing.Medium))
@@ -141,6 +145,7 @@ fun LibraryTrackRow(
                 color = content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
             )
             Text(
                 text = trackSubtitle(track),
@@ -148,8 +153,9 @@ fun LibraryTrackRow(
                 color = secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
             )
-            if (sourceLabel != null) {
+            if (sourceLabel != null && !skeleton) {
                 Text(
                     text = sourceLabel,
                     style = MaterialTheme.typography.labelSmall,
@@ -159,13 +165,13 @@ fun LibraryTrackRow(
                 )
             }
         }
-        if (loading) {
+        if (loading && !skeleton) {
             SonvraLoadingIndicator(
                 modifier = Modifier.size(SonvraSizes.Glyph),
             )
             Spacer(Modifier.width(SonvraSpacing.Small))
         }
-        if (showsDownloadIndicator(downloadStatus)) {
+        if (showsDownloadIndicator(downloadStatus) && !skeleton) {
             downloadStatusIcon(downloadStatus)?.let { icon ->
                 Icon(
                     imageVector = icon,
@@ -181,7 +187,7 @@ fun LibraryTrackRow(
                 )
             }
         }
-        if (showFavorite) {
+        if (showFavorite && !skeleton) {
             IconButton(onClick = onToggleFavorite) {
                 Icon(
                     imageVector = if (track.isFavorite) {
@@ -204,7 +210,7 @@ fun LibraryTrackRow(
                 )
             }
         }
-        if (onAddToPlaylist != null || (downloadAction != null && onDownloadAction != null)) {
+        if (!skeleton && (onAddToPlaylist != null || (downloadAction != null && onDownloadAction != null))) {
             var menuOpen by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menuOpen = true }) {

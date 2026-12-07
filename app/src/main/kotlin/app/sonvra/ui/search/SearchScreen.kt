@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -140,7 +141,7 @@ fun SearchScreen(
             onSelect = { index -> tab = SearchTab.entries[index] },
         )
 
-        if (state.isEmpty) {
+        if (state.isEmpty && !state.searching) {
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.Center,
@@ -159,6 +160,7 @@ fun SearchScreen(
                     tracks = state.songs,
                     remote = state.remote,
                     loadingTrack = loadingTrack,
+                    searching = state.searching,
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
                     onAddToPlaylist = onAddToPlaylist,
@@ -190,12 +192,17 @@ private fun SearchSongList(
     tracks: List<Track>,
     remote: List<SourceSearchGroup>,
     loadingTrack: Track?,
+    searching: Boolean,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     downloads: DownloadActions = DownloadActions(),
 ) {
     val remoteTracks = remote.filter { it.tracks.isNotEmpty() }
+    if (searching && tracks.isEmpty() && remoteTracks.isEmpty()) {
+        SearchResultSkeleton()
+        return
+    }
     if (tracks.isEmpty() && remoteTracks.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -275,6 +282,43 @@ private fun SearchSongList(
             }
         }
     }
+}
+
+/**
+ * Result-shaped loading state: eight real rows with dummy data, painted over
+ * by the skeleton modifier. It appears as soon as a query is entered, so the
+ * list never flashes "no results" while the sources are still working.
+ */
+@Composable
+private fun SearchResultSkeleton() {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = SonvraSpacing.Small,
+            end = SonvraSpacing.Small,
+            top = SonvraSpacing.ExtraSmall,
+            bottom = SonvraSpacing.Medium,
+        ),
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
+        userScrollEnabled = false,
+    ) {
+        items(skeletonSearchTracks, key = { it.id }) { track ->
+            LibraryTrackRow(
+                track = track,
+                onClick = {},
+                onToggleFavorite = {},
+                skeleton = true,
+            )
+        }
+    }
+}
+
+private val skeletonSearchTracks = List(8) { index ->
+    Track(
+        id = "search-skeleton-$index",
+        title = "Placeholder result",
+        artist = "Placeholder artist",
+    )
 }
 
 @Composable

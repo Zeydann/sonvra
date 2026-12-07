@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
 import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
+import app.sonvra.core.designsystem.component.skeleton
 import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
@@ -294,8 +295,9 @@ private fun PortraitContent(
                     title = current?.title.orEmpty(),
                     artist = current?.artist.orEmpty(),
                     isPlaying = state.isPlaying,
+                    skeleton = state.loading && current == null,
                 )
-                if (state.loading) {
+                if (state.loading && current != null) {
                     SonvraLoadingIndicator(modifier = Modifier.size(SonvraSizes.Medium))
                 }
             }
@@ -306,6 +308,7 @@ private fun PortraitContent(
                 title = current?.title.orEmpty(),
                 artist = current?.artist.orEmpty(),
                 modifier = Modifier.padding(horizontal = SonvraSpacing.Large),
+                skeleton = state.loading && current == null,
                 trailing = {
                     LyricsToggle(showLyrics = showLyrics, onToggle = onToggleLyrics)
                 },
@@ -538,6 +541,7 @@ private fun TwoPaneContent(
                     title = current?.title.orEmpty(),
                     artist = current?.artist.orEmpty(),
                     isPlaying = state.isPlaying,
+                    skeleton = state.loading && current == null,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -626,6 +630,7 @@ private fun ControlsPane(
             title = current?.title.orEmpty(),
             artist = current?.artist.orEmpty(),
             emphasized = true,
+            skeleton = state.loading && current == null,
             trailing = {
                 TonalCircleAction(
                     icon = Icons.Filled.PlaylistAdd,
@@ -770,6 +775,7 @@ private fun ArtworkBlock(
     artist: String,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
+    skeleton: Boolean = false,
 ) {
     val scale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.92f,
@@ -785,7 +791,8 @@ private fun ArtworkBlock(
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
-                },
+                }
+                .skeleton(skeleton, SonvraShapes.Artwork),
             cornerRadius = 28.dp,
             shape = SonvraShapes.Artwork,
             contentDescription = "$title by $artist",
@@ -803,6 +810,7 @@ private fun TrackTitleRow(
     artist: String,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    skeleton: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val fadeColor = MaterialTheme.colorScheme.surface
@@ -820,6 +828,7 @@ private fun TrackTitleRow(
                 overflow = TextOverflow.Clip,
                 modifier = Modifier
                     .weight(1f)
+                    .skeleton(skeleton, SonvraShapes.Small)
                     .drawWithContent {
                         drawContent()
                         val fadeWidth = size.width * 0.16f
@@ -846,6 +855,7 @@ private fun TrackTitleRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
         )
     }
 }

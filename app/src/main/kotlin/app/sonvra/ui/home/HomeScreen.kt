@@ -61,6 +61,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.component.skeleton
 import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
@@ -205,6 +206,7 @@ private fun HomeSectionView(
                 title = stringResource(R.string.home_albums_title),
                 section = section,
                 onRetry = onRetry,
+                albumCards = true,
             )
         }
 
@@ -252,6 +254,7 @@ private fun SectionHeader(
     title: String,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    skeleton: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -267,7 +270,9 @@ private fun SectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLargeEmphasized,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .skeleton(skeleton, SonvraShapes.Small),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -282,35 +287,11 @@ private fun ShelfState(
     title: String,
     section: HomeSection,
     onRetry: () -> Unit,
+    albumCards: Boolean = false,
 ) {
     SectionHeader(title = title)
     if (section.loading) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SonvraSpacing.Medium),
-            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
-        ) {
-            repeat(3) {
-                Column(modifier = Modifier.width(SonvraSizes.TrackCardWidth)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(SonvraShapes.Card)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    )
-                    Spacer(Modifier.height(SonvraSpacing.Small))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.8f)
-                            .height(SonvraSpacing.Small)
-                            .clip(SonvraShapes.Small)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    )
-                }
-            }
-        }
+        if (albumCards) AlbumCardsSkeleton() else TrackCardsSkeleton()
     } else {
         Row(
             modifier = Modifier
@@ -557,7 +538,7 @@ private fun TrackCardRow(
 }
 
 @Composable
-private fun TrackCard(track: Track, onClick: () -> Unit) {
+private fun TrackCard(track: Track, onClick: () -> Unit, skeleton: Boolean = false) {
     Column(
         modifier = Modifier
             .width(SonvraSizes.TrackCardWidth)
@@ -570,7 +551,8 @@ private fun TrackCard(track: Track, onClick: () -> Unit) {
             artworkUri = track.artworkUri,
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1f)
+                .skeleton(skeleton, SonvraShapes.Small),
             shape = SonvraShapes.Small,
             contentDescription = "${track.title} by ${track.artist}",
         )
@@ -580,6 +562,7 @@ private fun TrackCard(track: Track, onClick: () -> Unit) {
             style = MaterialTheme.typography.titleSmallEmphasized,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
         )
         Text(
             text = track.artist,
@@ -587,6 +570,7 @@ private fun TrackCard(track: Track, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
         )
     }
 }
@@ -604,7 +588,7 @@ private fun AlbumRow(albums: List<HomeAlbum>, onOpenAlbum: (HomeAlbum) -> Unit) 
 }
 
 @Composable
-private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit) {
+private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit, skeleton: Boolean = false) {
     Column(
         modifier = Modifier
             .width(SonvraSizes.AlbumCardWidth)
@@ -617,7 +601,8 @@ private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit) {
             artworkUri = album.artworkUri,
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f),
+                .aspectRatio(1f)
+                .skeleton(skeleton, SonvraShapes.Small),
             shape = SonvraShapes.Small,
             contentDescription = "${album.title} by ${album.artist}",
         )
@@ -627,6 +612,7 @@ private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit) {
             style = MaterialTheme.typography.titleSmallEmphasized,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
         )
         Text(
             text = album.artist,
@@ -634,6 +620,7 @@ private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
         )
         val release = album.releaseType
         if (!release.isNullOrBlank()) {
@@ -694,47 +681,55 @@ private fun moodPalette(index: Int): Pair<Color, Color> = when (index % 3) {
 @Composable
 private fun SkeletonShelf() {
     Column(modifier = Modifier.padding(top = SonvraSpacing.Large)) {
-        SkeletonBox(
-            modifier = Modifier
-                .padding(start = SonvraSpacing.Medium, bottom = SonvraSpacing.Small)
-                .width(SonvraSizes.TrackCardWidth)
-                .height(SonvraSpacing.Large),
+        SectionHeader(
+            title = stringResource(R.string.home_recents_title),
+            skeleton = true,
         )
-        Row(
-            modifier = Modifier.padding(horizontal = SonvraSpacing.Medium),
-            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
-        ) {
-            repeat(3) {
-                Column(modifier = Modifier.width(SonvraSizes.TrackCardWidth)) {
-                    SkeletonBox(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f),
-                    )
-                    Spacer(Modifier.height(SonvraSpacing.Small))
-                    SkeletonBox(
-                        modifier = Modifier
-                            .fillMaxWidth(0.8f)
-                            .height(SonvraSpacing.Medium),
-                    )
-                    Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
-                    SkeletonBox(
-                        modifier = Modifier
-                            .fillMaxWidth(0.5f)
-                            .height(SonvraSpacing.Small),
-                    )
-                }
-            }
+        TrackCardsSkeleton()
+    }
+}
+
+/** Real cards with dummy data; the skeleton modifier paints over the text. */
+@Composable
+private fun TrackCardsSkeleton() {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = SonvraSpacing.Medium),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+        userScrollEnabled = false,
+    ) {
+        items(skeletonTracks, key = { it.id }) { track ->
+            TrackCard(track = track, onClick = {}, skeleton = true)
         }
     }
 }
 
 @Composable
-private fun SkeletonBox(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .clip(SonvraShapes.Small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+private fun AlbumCardsSkeleton() {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = SonvraSpacing.Medium),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+        userScrollEnabled = false,
+    ) {
+        items(skeletonAlbums, key = { it.id }) { album ->
+            AlbumCard(album = album, onClick = {}, skeleton = true)
+        }
+    }
+}
+
+private val skeletonTracks = List(3) { index ->
+    Track(
+        id = "skeleton-$index",
+        title = "Placeholder track",
+        artist = "Placeholder artist",
+    )
+}
+
+private val skeletonAlbums = List(3) { index ->
+    HomeAlbum(
+        id = "skeleton-$index",
+        sourceId = "skeleton",
+        title = "Placeholder album",
+        artist = "Placeholder artist",
     )
 }
 
@@ -913,8 +908,7 @@ private fun HomeScreenPreview() {
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
-private fun HomePermissionPreview() {
-    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
+private fun HomePermissionPreview() {    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         HomeScreen(
             feed = HomeFeed(
                 sections = listOf(HomeSection(id = "moods", type = HomeSectionType.MOODS)),
@@ -932,5 +926,15 @@ private fun HomePermissionPreview() {
             onOpenMoodQuery = {},
             onShowAll = {},
         )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 360)
+@Composable
+private fun HomeSkeletonPreview() {
+    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
+        Column {
+            SkeletonShelf()
+        }
     }
 }

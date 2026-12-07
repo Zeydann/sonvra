@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -75,6 +76,7 @@ data class SearchUiState(
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val remote: List<SourceSearchGroup> = emptyList(),
+    val searching: Boolean = false,
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
     val hasRemoteTracks: Boolean get() = remote.any { it.tracks.isNotEmpty() }
@@ -212,6 +214,10 @@ class LibraryViewModel @Inject constructor(
                         artists = artists,
                         remote = remote,
                     )
+                }.onStart {
+                    // Show the result-shaped skeleton while the four sources are
+                    // still working instead of a premature "no results".
+                    emit(SearchUiState(query = value, searching = true))
                 }
             }
         }

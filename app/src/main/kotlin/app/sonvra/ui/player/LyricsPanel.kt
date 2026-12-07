@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MusicNote
-import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
+import app.sonvra.core.designsystem.component.skeleton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +58,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.LyricLine
 import app.sonvra.core.domain.LyricsTimeline
@@ -122,21 +126,24 @@ fun LyricsPanel(
 
 @Composable
 private fun LoadingLyrics() {
+    val loadingDescription = stringResource(R.string.lyrics_loading)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .padding(horizontal = 24.dp, vertical = 24.dp)
+            .clearAndSetSemantics { contentDescription = loadingDescription },
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Medium),
     ) {
-        SonvraLoadingIndicator()
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.lyrics_loading),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        repeat(4) { index ->
+            Text(
+                text = "Placeholder lyric line that is long enough to wrap like a real one",
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                maxLines = 1,
+                modifier = Modifier
+                    .fillMaxWidth(if (index % 2 == 0) 1f else 0.72f)
+                    .skeleton(true, SonvraShapes.Small),
+            )
+        }
     }
 }
 
@@ -442,6 +449,20 @@ private fun LyricsErrorPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         LyricsPanel(
             state = LyricsUiState.Error("timeout"),
+            positionMs = { 0L },
+            onSeek = {},
+            onRetry = {},
+            modifier = Modifier.height(480.dp),
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LyricsLoadingPreview() {
+    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
+        LyricsPanel(
+            state = LyricsUiState.Loading,
             positionMs = { 0L },
             onSeek = {},
             onRetry = {},
