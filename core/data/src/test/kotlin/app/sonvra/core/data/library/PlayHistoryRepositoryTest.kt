@@ -112,6 +112,25 @@ class PlayHistoryRepositoryTest {
 
     @Test
     fun recentsMixLocalAndRemoteNewestFirst() = runTest {
+        db.libraryDao().upsertAll(
+            listOf(
+                LibraryTrackEntity(
+                    id = "local-1",
+                    mediaId = 1L,
+                    title = "Local One",
+                    artist = "Artist",
+                    album = "Album",
+                    albumId = 1L,
+                    trackNumber = 1,
+                    durationMs = 10_000L,
+                    mimeType = "audio/mpeg",
+                    artworkUri = null,
+                    dateAddedSeconds = 1_700_000_000L,
+                    isFavorite = false,
+                    lastSeenScan = 1L,
+                ),
+            ),
+        )
         repository.recordPlay(localTrack("local-1", title = "Local One"))
         repository.recordPlay(remoteTrack("remote-1"))
 
@@ -120,5 +139,20 @@ class PlayHistoryRepositoryTest {
         assertEquals("remote-1", recent[0].id)
         assertEquals("local-1", recent[1].id)
         assertEquals(LOCAL_SOURCE_ID, recent[1].sourceId)
+    }
+
+    @Test
+    fun missingLocalTrackIsHiddenFromRecentsAndPruned() = runTest {
+        repository.recordPlay(localTrack("content://media/deleted", title = "Andromeda"))
+        repository.recordPlay(remoteTrack("remote-1"))
+
+        val recent = repository.recent(10).first()
+        assertEquals(listOf("remote-1"), recent.map { it.id })
+        assertEquals(listOf("remote-1"), db.trackPlayDao().recentPlays(10).map { it.sourceTrackId })
+
+        val pruned = db.trackPlayDao().deleteOrphanLocalPlays()
+        assertEquals(1, pruned)
+        assertEquals(null, db.trackPlayDao().stats(LOCAL_SOURCE_ID, "content://media/deleted"))
+        assertEquals(1, db.trackPlayDao().stats("ytmusic", "remote-1")?.playCount)
     }
 }

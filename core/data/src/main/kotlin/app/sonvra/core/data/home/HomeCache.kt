@@ -43,6 +43,9 @@ interface HomeCacheDao {
     @Query("DELETE FROM home_cache")
     suspend fun clear()
 
+    @Query("DELETE FROM home_cache WHERE type = :type")
+    suspend fun deleteByType(type: String)
+
     @Query("SELECT MAX(fetchedAtMs) FROM home_cache")
     suspend fun newestAtMs(): Long?
 }

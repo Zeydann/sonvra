@@ -1,5 +1,9 @@
 package app.sonvra.core.data.library
 
+import app.sonvra.core.data.home.HomeCacheDao
+import app.sonvra.core.data.home.HomeCacheEntity
+import app.sonvra.core.domain.HomeSectionType
+import app.sonvra.core.domain.LOCAL_SOURCE_ID
 import app.sonvra.core.domain.LibraryScanResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +26,7 @@ class DefaultLibraryRepositoryTest {
                 scanned(id = "u2", title = "Second"),
             ),
         )
-        val repository = DefaultLibraryRepository(dao, scanner)
+        val repository = DefaultLibraryRepository(dao, scanner, FakeTrackPlayDao(dao), FakeHomeCacheDao())
 
         val result = repository.scan()
 
@@ -38,9 +42,13 @@ class DefaultLibraryRepositoryTest {
         val dao = FakeLibraryDao()
         dao.seed(entity(id = "u1"))
         dao.seed(entity(id = "u2"))
+        val playDao = FakeTrackPlayDao(dao)
+        val homeCacheDao = FakeHomeCacheDao()
         val repository = DefaultLibraryRepository(
             dao,
             FakeScanner(rows = listOf(scanned(id = "u2"))),
+            playDao,
+            homeCacheDao,
         )
 
         val result = repository.scan()
@@ -54,7 +62,7 @@ class DefaultLibraryRepositoryTest {
         val dao = FakeLibraryDao()
         dao.seed(entity(id = "u1"))
         val before = dao.tracks.value
-        val repository = DefaultLibraryRepository(dao, FakeScanner(rows = null))
+        val repository = DefaultLibraryRepository(dao, FakeScanner(rows = null), FakeTrackPlayDao(dao), FakeHomeCacheDao())
 
         val result = repository.scan()
 
@@ -66,7 +74,7 @@ class DefaultLibraryRepositoryTest {
     fun ensureFreshScansOnlyOnceWithinTheWindow() = runTest {
         val dao = FakeLibraryDao()
         val scanner = FakeScanner(rows = listOf(scanned(id = "u1")))
-        val repository = DefaultLibraryRepository(dao, scanner)
+        val repository = DefaultLibraryRepository(dao, scanner, FakeTrackPlayDao(dao), FakeHomeCacheDao())
 
         repository.ensureFresh()
         repository.ensureFresh()
@@ -80,7 +88,7 @@ class DefaultLibraryRepositoryTest {
     fun setFavoriteUpdatesTheRow() = runTest {
         val dao = FakeLibraryDao()
         dao.seed(entity(id = "u1", favorite = false))
-        val repository = DefaultLibraryRepository(dao, FakeScanner(rows = emptyList()))
+        val repository = DefaultLibraryRepository(dao, FakeScanner(rows = emptyList()), FakeTrackPlayDao(dao), FakeHomeCacheDao())
 
         repository.setFavorite("u1", true)
 
@@ -93,13 +101,87 @@ class DefaultLibraryRepositoryTest {
         dao.seed(entity(id = "u1", title = "Night Bus", album = "Debug Sessions"))
         dao.seed(entity(id = "u2", title = "Aurora Drift", album = "Night Sketches"))
         dao.seed(entity(id = "u3", title = "Paper Lantern"))
-        val repository = DefaultLibraryRepository(dao, FakeScanner(rows = emptyList()))
+        val repository = DefaultLibraryRepository(dao, FakeScanner(rows = emptyList()), FakeTrackPlayDao(dao), FakeHomeCacheDao())
 
         val matches = repository.searchNow("night", 10)
         assertEquals(listOf("Aurora Drift", "Night Bus"), matches.map { it.title })
 
         val limited = repository.searchNow("n", 2)
         assertEquals(2, limited.size)
+    }
+
+    @Test
+    fun scanPrunesOrphanLocalHistoryFavoritesAndStaleArtistShelves() = runTest {
+        val dao = FakeLibraryDao()
+        dao.seed(entity(id = "u1", favorite = true))
+        dao.seed(entity(id = "u2", favorite = true))
+        val playDao = FakeTrackPlayDao(dao)
+        playDao.upsert(
+            TrackPlayEntity(
+                sourceId = LOCAL_SOURCE_ID,
+                sourceTrackId = "u1",
+                playCount = 3,
+                lastPlayedAtMs = 1_000L,
+                title = "Gone Local",
+                artist = "Dr. MAD",
+            ),
+        )
+        playDao.upsert(
+            TrackPlayEntity(
+                sourceId = LOCAL_SOURCE_ID,
+                sourceTrackId = "u2",
+                playCount = 2,
+                lastPlayedAtMs = 2_000L,
+                title = "Surviving Local",
+                artist = "Artist",
+            ),
+        )
+        playDao.upsert(
+            TrackPlayEntity(
+                sourceId = "ytmusic",
+                sourceTrackId = "vid1",
+                playCount = 1,
+                lastPlayedAtMs = 3_000L,
+                title = "Remote Song",
+                artist = "Remote Artist",
+            ),
+        )
+        val homeCacheDao = FakeHomeCacheDao()
+        homeCacheDao.upsertAll(
+            listOf(
+                HomeCacheEntity(
+                    id = "artist:dr. mad",
+                    type = HomeSectionType.FROM_ARTIST.name,
+                    artistName = "Dr. MAD",
+                    payloadJson = "{}",
+                    fetchedAtMs = 1_000L,
+                    position = 0,
+                ),
+                HomeCacheEntity(
+                    id = "albums",
+                    type = HomeSectionType.ALBUMS.name,
+                    artistName = null,
+                    payloadJson = "{}",
+                    fetchedAtMs = 1_000L,
+                    position = 1,
+                ),
+            ),
+        )
+        val repository = DefaultLibraryRepository(
+            dao = dao,
+            scanner = FakeScanner(rows = listOf(scanned(id = "u2"))),
+            playDao = playDao,
+            homeCacheDao = homeCacheDao,
+        )
+
+        val result = repository.scan()
+
+        assertEquals(1, result.removedCount)
+        assertEquals(listOf("u2"), dao.tracks.value.filter { it.isFavorite }.map { it.id })
+        assertEquals(null, playDao.stats(LOCAL_SOURCE_ID, "u1"))
+        assertEquals(2, playDao.stats(LOCAL_SOURCE_ID, "u2")?.playCount)
+        assertEquals(1, playDao.stats("ytmusic", "vid1")?.playCount)
+        assertEquals(listOf("albums"), homeCacheDao.all().map { it.id })
     }
 
     private class FakeLibraryDao : LibraryDao {
@@ -173,6 +255,59 @@ class DefaultLibraryRepositoryTest {
                 if (it.id == id) it.copy(isFavorite = favorite) else it
             }
         }
+    }
+
+    private class FakeTrackPlayDao(
+        private val libraryDao: FakeLibraryDao,
+    ) : TrackPlayDao {
+        private val rows = mutableListOf<TrackPlayEntity>()
+
+        override suspend fun stats(sourceId: String, sourceTrackId: String): TrackPlayEntity? =
+            rows.firstOrNull { it.sourceId == sourceId && it.sourceTrackId == sourceTrackId }
+
+        override suspend fun upsert(stats: TrackPlayEntity) {
+            rows.removeAll { it.sourceId == stats.sourceId && it.sourceTrackId == stats.sourceTrackId }
+            rows.add(stats)
+        }
+
+        override fun observeStats(sourceId: String, sourceTrackId: String): Flow<TrackPlayEntity?> =
+            flowOf(rows.firstOrNull { it.sourceId == sourceId && it.sourceTrackId == sourceTrackId })
+
+        override suspend fun recentPlays(limit: Int): List<TrackPlayEntity> =
+            rows.sortedByDescending { it.lastPlayedAtMs }.take(limit)
+
+        override fun observeRecentPlays(limit: Int): Flow<List<RecentPlayRow>> = flowOf(emptyList())
+
+        override suspend fun deleteOrphanLocalPlays(): Int {
+            val existingIds = libraryDao.tracks.value.map { it.id }.toSet()
+            val before = rows.size
+            rows.removeAll { it.sourceId == LOCAL_SOURCE_ID && it.sourceTrackId !in existingIds }
+            return before - rows.size
+        }
+    }
+
+    private class FakeHomeCacheDao : HomeCacheDao {
+        private val rows = MutableStateFlow<List<HomeCacheEntity>>(emptyList())
+
+        override fun observeAll(): Flow<List<HomeCacheEntity>> = rows
+
+        override suspend fun all(): List<HomeCacheEntity> = rows.value
+
+        override suspend fun upsertAll(rows: List<HomeCacheEntity>) {
+            val merged = this.rows.value.associateBy { it.id }.toMutableMap()
+            rows.forEach { merged[it.id] = it }
+            this.rows.value = merged.values.toList()
+        }
+
+        override suspend fun clear() {
+            rows.value = emptyList()
+        }
+
+        override suspend fun deleteByType(type: String) {
+            rows.value = rows.value.filterNot { it.type == type }
+        }
+
+        override suspend fun newestAtMs(): Long? = rows.value.maxOfOrNull { it.fetchedAtMs }
     }
 
     private class FakeScanner(

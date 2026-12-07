@@ -118,7 +118,9 @@ class DefaultHomeFeedRepository @Inject constructor(
             }
             launch {
                 isolated(HomeSectionType.FROM_ARTIST) {
-                    fetchArtistShelves(artists)
+                    val shelves = fetchArtistShelves(artists)
+                    cacheDao.deleteByType(HomeSectionType.FROM_ARTIST.name)
+                    shelves
                 }?.forEach { writeShelf(it) }
             }
         }

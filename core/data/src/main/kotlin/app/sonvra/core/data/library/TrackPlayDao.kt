@@ -28,15 +28,17 @@ interface TrackPlayDao {
      * upsert replaces the row, so the later play is the newer one.
      */
     @Query(
-        "SELECT * FROM track_play_stats " +
-            "ORDER BY lastPlayedAtMs DESC, rowid DESC LIMIT :limit",
+        "SELECT s.* FROM track_play_stats s " +
+            "LEFT JOIN library_tracks t " +
+            "ON s.sourceId = 'local' AND s.sourceTrackId = t.id " +
+            "WHERE s.sourceId != 'local' OR t.id IS NOT NULL " +
+            "ORDER BY s.lastPlayedAtMs DESC, s.rowid DESC LIMIT :limit",
     )
     suspend fun recentPlays(limit: Int): List<TrackPlayEntity>
 
     /**
-     * Recents across every source. Local rows join `library_tracks` so a rescan
-     * refresh keeps the title and cover current; remote rows fall back to the
-     * snapshot written when the play was recorded.
+     * Recents across every source. Local rows must still exist in `library_tracks`;
+     * remote rows fall back to the snapshot written when the play was recorded.
      */
     @Query(
         "SELECT s.sourceId AS sourceId, s.sourceTrackId AS sourceTrackId, " +
@@ -50,8 +52,17 @@ interface TrackPlayDao {
             "FROM track_play_stats s " +
             "LEFT JOIN library_tracks t " +
             "ON s.sourceId = 'local' AND s.sourceTrackId = t.id " +
-            "WHERE s.lastPlayedAtMs > 0 AND (t.id IS NOT NULL OR s.title != '') " +
+            "WHERE s.lastPlayedAtMs > 0 " +
+            "AND ((s.sourceId = 'local' AND t.id IS NOT NULL) " +
+            "OR (s.sourceId != 'local' AND s.title != '')) " +
             "ORDER BY s.lastPlayedAtMs DESC, s.rowid DESC LIMIT :limit",
     )
     fun observeRecentPlays(limit: Int): kotlinx.coroutines.flow.Flow<List<RecentPlayRow>>
+
+    @Query(
+        "DELETE FROM track_play_stats " +
+            "WHERE sourceId = 'local' " +
+            "AND sourceTrackId NOT IN (SELECT id FROM library_tracks)",
+    )
+    suspend fun deleteOrphanLocalPlays(): Int
 }

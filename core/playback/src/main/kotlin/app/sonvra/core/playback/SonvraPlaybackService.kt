@@ -201,7 +201,15 @@ class SonvraPlaybackService : MediaSessionService() {
 
     private fun restoreSnapshot() {
         val saved = snapshotStore.load() ?: return
-        val items = saved.entries.map { entry ->
+        val pruned = saved.pruneMissing(::localUriExists)
+        if (pruned == null) {
+            snapshotStore.clear()
+            return
+        }
+        if (pruned.entries.size != saved.entries.size) {
+            snapshotStore.save(pruned)
+        }
+        val items = pruned.entries.map { entry ->
             MediaItem.Builder()
                 .setMediaId(entry.mediaId)
                 .setUri(entry.uri)
@@ -219,10 +227,22 @@ class SonvraPlaybackService : MediaSessionService() {
                 )
                 .build()
         }
-        player.setMediaItems(items, saved.index.coerceIn(0, items.lastIndex), saved.positionMs)
-        player.shuffleModeEnabled = saved.shuffle
-        player.repeatMode = saved.repeatMode
+        player.setMediaItems(items, pruned.index.coerceIn(0, items.lastIndex), pruned.positionMs)
+        player.shuffleModeEnabled = pruned.shuffle
+        player.repeatMode = pruned.repeatMode
         player.prepare()
+    }
+
+    private fun localUriExists(raw: String): Boolean {
+        val uri = runCatching { android.net.Uri.parse(raw) }.getOrNull() ?: return false
+        return when (uri.scheme) {
+            "file" -> uri.path?.let { java.io.File(it).isFile } == true
+            "content" -> runCatching {
+                contentResolver.query(uri, arrayOf("_id"), null, null, null)?.use { it.moveToFirst() }
+                    ?: false
+            }.getOrDefault(false)
+            else -> false
+        }
     }
 
     private companion object {

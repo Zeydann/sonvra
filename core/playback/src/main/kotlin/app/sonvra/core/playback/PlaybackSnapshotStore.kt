@@ -23,7 +23,28 @@ data class SavedSession(
     val positionMs: Long = 0L,
     val shuffle: Boolean = false,
     val repeatMode: Int = 0,
-)
+) {
+    /** Drops entries whose backing local URI no longer exists and remaps index/position. */
+    fun pruneMissing(exists: (String) -> Boolean): SavedSession? {
+        if (entries.isEmpty()) return null
+        val activeIndex = index.coerceIn(0, entries.lastIndex)
+        val surviving = ArrayList<SavedQueueEntry>(entries.size)
+        var remappedIndex = -1
+        for (i in entries.indices) {
+            val entry = entries[i]
+            if (!exists(entry.uri)) continue
+            if (i == activeIndex) remappedIndex = surviving.size
+            surviving.add(entry)
+        }
+        if (surviving.isEmpty()) return null
+        val keptActive = remappedIndex >= 0
+        return copy(
+            entries = surviving,
+            index = if (keptActive) remappedIndex else 0,
+            positionMs = if (keptActive) positionMs.coerceAtLeast(0L) else 0L,
+        )
+    }
+}
 
 /**
  * Survives process death. Holds queue, index and position only, never tokens or

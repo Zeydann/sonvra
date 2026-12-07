@@ -1,7 +1,9 @@
 package app.sonvra.core.data.library
 
+import app.sonvra.core.data.home.HomeCacheDao
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
+import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LibraryScanResult
 import app.sonvra.core.domain.LibraryView
@@ -20,6 +22,8 @@ import java.util.concurrent.atomic.AtomicLong
 class DefaultLibraryRepository @Inject constructor(
     private val dao: LibraryDao,
     private val scanner: LibraryScanner,
+    private val playDao: TrackPlayDao,
+    private val homeCacheDao: HomeCacheDao,
 ) : LibraryRepository {
 
     private val scanMutex = Mutex()
@@ -139,6 +143,10 @@ class DefaultLibraryRepository @Inject constructor(
             scanned.map { row -> row.toEntity(scanToken = token, isFavorite = row.id in favorites) },
         )
         val removed = dao.deleteStale(token)
+        playDao.deleteOrphanLocalPlays()
+        if (removed > 0) {
+            homeCacheDao.deleteByType(HomeSectionType.FROM_ARTIST.name)
+        }
         lastScanAtMs = token
 
         return LibraryScanResult(
