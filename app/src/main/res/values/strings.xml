@@ -384,4 +384,79 @@
     <string name="remote_album_loading">Loading album…</string>
     <string name="remote_album_error">Could not load this album.</string>
     <string name="remote_album_empty">This album has no tracks.</string>
+
+    <string name="youtube_account_section">YouTube</string>
+    <string name="youtube_account_read_only">Sonvra can read your YouTube playlists so you can import them. It cannot change anything on your account.</string>
+    <string name="youtube_account_not_configured_title">YouTube sign-in is off in this build</string>
+    <string name="youtube_account_not_configured_body">No Google OAuth client id was compiled in. You can still import a public playlist by link.</string>
+    <string name="youtube_account_signed_in_body">Connected. The token stays on this device.</string>
+    <string name="youtube_account_signed_out_title">Connect YouTube</string>
+    <string name="youtube_account_signed_out_body">List and import your own playlists. Google shares read-only access.</string>
+    <string name="youtube_account_connect">Connect</string>
+    <string name="youtube_account_disconnect">Disconnect</string>
+    <string name="youtube_account_disconnect_title">Disconnect YouTube?</string>
+    <string name="youtube_account_disconnect_body">Sonvra will forget the token and every imported playlist stays on this device. YouTube updates stop until you connect again.</string>
+    <string name="youtube_account_disconnect_action">Disconnect</string>
+    <string name="youtube_account_offline_title">Can’t reach YouTube</string>
+    <string name="youtube_account_offline_body">Check your connection, then try again. The stored access is still valid.</string>
+    <string name="youtube_account_retry">Try again</string>
+    <string name="youtube_account_needs_reauth_title">Sign in again</string>
+    <string name="youtube_account_needs_reauth_body">Google no longer accepts the stored access. Connect again to keep importing.</string>
+    <string name="youtube_account_quota_title">YouTube quota reached</string>
+    <string name="youtube_account_quota_body">The daily limit for this app is used up. Try again tomorrow; importing a public link by pasting still works.</string>
+    <string name="youtube_account_channel_fallback">YouTube channel</string>
+
+    <string name="youtube_import_title">Import from YouTube</string>
+    <string name="youtube_import_tab_account">My playlists</string>
+    <string name="youtube_import_tab_link">Paste a link</string>
+    <string name="youtube_import_link_label">Playlist link</string>
+    <string name="youtube_import_link_hint">https://music.youtube.com/playlist?list=…</string>
+    <string name="youtube_import_link_action">Review playlist</string>
+    <string name="youtube_import_bad_link">That is not a public YouTube playlist link.</string>
+    <string name="youtube_import_sign_in_required">Connect YouTube in Settings to list your playlists, or paste a public link.</string>
+    <string name="youtube_import_listing">Loading your playlists…</string>
+    <string name="youtube_import_picker_empty">No playlists were found on this channel.</string>
+    <plurals name="youtube_import_playlist_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="youtube_import_reviewing">Reading the playlist…</string>
+    <string name="youtube_import_review_title">Review playlist</string>
+    <string name="youtube_import_review_summary">Ready: %1$d · unsure: %2$d · skipped: %3$d</string>
+    <string name="youtube_import_name_label">Playlist name</string>
+    <plurals name="youtube_import_action">
+        <item quantity="one">Import %1$d track</item>
+        <item quantity="other">Import %1$d tracks</item>
+    </plurals>
+    <string name="youtube_import_nothing">Nothing in this playlist can be imported.</string>
+    <string name="youtube_import_progress_fetching">Reading page %1$d…</string>
+    <string name="youtube_import_progress_matching">Matching %1$d of %2$d…</string>
+    <string name="youtube_import_progress_writing">Saving %1$d of %2$d…</string>
+    <string name="youtube_import_done_title">Imported</string>
+    <string name="youtube_import_done_body">Added: %1$d · skipped: %2$d</string>
+    <plurals name="youtube_import_done_unsure">
+        <item quantity="one">%1$d kept with incomplete details.</item>
+        <item quantity="other">%1$d kept with incomplete details.</item>
+    </plurals>
+    <string name="youtube_import_open">Open playlist</string>
+    <string name="youtube_import_cancel">Cancel</string>
+    <string name="youtube_import_done">Done</string>
+    <string name="youtube_import_item_not_found">Not importable</string>
+    <string name="youtube_import_item_unsure">Kept with a caveat</string>
+    <string name="youtube_import_reason_unavailable">Unavailable</string>
+    <string name="youtube_import_reason_not_music">Not music</string>
+    <string name="youtube_import_reason_private">Private</string>
+    <string name="youtube_import_reason_deleted">Deleted</string>
+    <string name="youtube_import_reason_malformed">Missing details</string>
+
+    <string name="playlist_update_remote">Update from YouTube</string>
+    <string name="playlist_update_title">Update from YouTube?</string>
+    <string name="playlist_update_body">This playlist was imported. Choose what wins where they differ.</string>
+    <string name="playlist_update_keep">Keep my order</string>
+    <string name="playlist_update_replace">Use YouTube order</string>
+    <string name="playlist_update_keep_desc">New videos are added; nothing you added or removed locally is changed.</string>
+    <string name="playlist_update_replace_desc">YouTube order and membership replace the local playlist.</string>
+    <string name="playlist_update_running">Updating…</string>
+    <string name="playlist_update_done">Updated: added %1$d, removed %2$d.</string>
+    <string name="playlist_update_failed">Could not update this playlist.</string>
 </resources>

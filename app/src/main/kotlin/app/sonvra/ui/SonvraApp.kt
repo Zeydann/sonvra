@@ -68,6 +68,8 @@ import app.sonvra.ui.home.HomeScreen
 import app.sonvra.ui.home.HomeViewModel
 import app.sonvra.ui.home.RemoteAlbumScreen
 import app.sonvra.ui.home.RemoteAlbumViewModel
+import app.sonvra.ui.imports.YouTubeImportScreen
+import app.sonvra.ui.imports.YouTubeImportViewModel
 import app.sonvra.ui.library.AddToPlaylistSheet
 import app.sonvra.ui.library.AlbumDetailScreen
 import app.sonvra.ui.library.ArtistDetailScreen
@@ -97,6 +99,7 @@ import app.sonvra.ui.downloads.DownloadsUiState
 import app.sonvra.ui.player.QueueSheet
 import app.sonvra.ui.search.SearchScreen
 import app.sonvra.ui.settings.SettingsScreen
+import app.sonvra.ui.settings.YouTubeAccountViewModel
 import kotlinx.coroutines.CancellationException
 
 @OptIn(
@@ -377,6 +380,7 @@ private fun MainScaffold(
     modifier: Modifier,
 ) {
     val navController = rememberNavController()
+    val context = LocalContext.current
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val snackbarHostState = remember { SnackbarHostState() }
@@ -505,6 +509,7 @@ private fun MainScaffold(
                         },
                         onUndoDeletePlaylist = playlistViewModel::undoDelete,
                         onDismissUndoDelete = playlistViewModel::dismissUndo,
+                        onImportPlaylists = { navController.navigate(YouTubeImportRoute) },
                         downloads = downloads,
                         downloadActions = downloadActions,
                         currentTrack = playbackState.current,
@@ -580,10 +585,23 @@ private fun MainScaffold(
                             playlistViewModel.moveEntry(route.playlistId, from, to)
                         },
                         onAddEntryToQueue = { track -> actions.onAddToQueue(listOf(track)) },
+                        onResync = { mode ->
+                            detail.playlist?.remote?.let { remote ->
+                                playlistViewModel.resync(
+                                    playlistId = route.playlistId,
+                                    remoteSource = remote.source,
+                                    remotePlaylistId = remote.remotePlaylistId,
+                                    mode = mode,
+                                )
+                            }
+                        },
+                        onDismissResync = playlistViewModel::dismissResync,
                         downloads = downloadActions,
                     )
                 }
                 composable<SettingsRoute> {
+                    val youtubeAccountViewModel: YouTubeAccountViewModel = hiltViewModel()
+                    val accountState by youtubeAccountViewModel.state.collectAsStateWithLifecycle()
                     SettingsScreen(
                         settings = settings,
                         onThemeModeChange = onThemeModeChange,
@@ -600,6 +618,42 @@ private fun MainScaffold(
                         onYoutubeDownloadsAllowedChange = onYoutubeDownloadsAllowedChange,
                         onClearDownloads = onClearDownloads,
                         downloads = downloads.storage,
+                        accountState = accountState,
+                        onConnectYouTube = {
+                            youtubeAccountViewModel.signInIntent()?.let(context::startActivity)
+                        },
+                        onDisconnectYouTube = youtubeAccountViewModel::signOut,
+                        onRefreshYouTube = youtubeAccountViewModel::refresh,
+                        onOpenYouTubeImport = { navController.navigate(YouTubeImportRoute) },
+                    )
+                }
+                composable<YouTubeImportRoute> {
+                    val importViewModel: YouTubeImportViewModel = hiltViewModel()
+                    val importState by importViewModel.state.collectAsStateWithLifecycle()
+                    val accountState by importViewModel.accountState.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { importViewModel.refreshAccount() }
+                    YouTubeImportScreen(
+                        state = importState,
+                        accountState = accountState,
+                        onBack = { navController.popBackStack() },
+                        onTabChange = importViewModel::selectTab,
+                        onLinkChange = importViewModel::setLink,
+                        onSubmitLink = importViewModel::reviewLink,
+                        onRefreshAccount = importViewModel::refreshAccount,
+                        onListPlaylists = importViewModel::listAccountPlaylists,
+                        onPick = importViewModel::reviewPlaylist,
+                        onNameChange = importViewModel::setName,
+                        onImport = importViewModel::importNow,
+                        onCancel = importViewModel::cancelWork,
+                        onReset = importViewModel::reset,
+                        onOpenPlaylist = { playlistId ->
+                            navController.navigate(PlaylistDetailRoute(playlistId)) {
+                                popUpTo<YouTubeImportRoute> { inclusive = true }
+                            }
+                        },
+                        onSignIn = {
+                            importViewModel.signInIntent()?.let(context::startActivity)
+                        },
                     )
                 }
                 composable<SourcesRoute> {

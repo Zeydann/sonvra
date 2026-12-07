@@ -73,6 +73,7 @@ import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.DeletedPlaylist
 import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.PlaylistTrack
+import app.sonvra.core.domain.ResyncMode
 import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.QueueDrag
 import app.sonvra.ui.components.ExpressiveTopBar
@@ -96,6 +97,7 @@ fun PlaylistsTabContent(
     onDelete: (Playlist) -> Unit,
     onUndoDelete: () -> Unit,
     onDismissUndo: () -> Unit,
+    onImport: () -> Unit,
 ) {
     var dialog by remember { mutableStateOf<PlaylistNameDialog?>(null) }
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
@@ -148,6 +150,12 @@ fun PlaylistsTabContent(
                     Spacer(Modifier.width(SonvraSpacing.Small))
                     Text(stringResource(R.string.playlists_new))
                 }
+                Spacer(Modifier.width(SonvraSpacing.Small))
+                TonalCircleAction(
+                    icon = Icons.Filled.Download,
+                    contentDescription = stringResource(R.string.youtube_import_title),
+                    onClick = onImport,
+                )
             }
 
             if (playlists.isEmpty()) {
@@ -300,10 +308,13 @@ fun PlaylistDetailScreen(
     onRemoveEntry: (Long) -> Unit,
     onMoveEntry: (Int, Int) -> Unit,
     onAddEntryToQueue: (Track) -> Unit,
+    onResync: (ResyncMode) -> Unit = {},
+    onDismissResync: () -> Unit = {},
     downloads: DownloadActions = DownloadActions(),
 ) {
     var renameDialog by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var resyncDialog by remember { mutableStateOf(false) }
     val playlist = state.playlist
     val available = state.tracks.filter { it.isAvailable }.map { it.track }
     val rowHeight = 64.dp
@@ -312,6 +323,39 @@ fun PlaylistDetailScreen(
     val moveDownLabel = stringResource(R.string.playlist_move_down)
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
+
+    if (resyncDialog) {
+        AlertDialog(
+            onDismissRequest = { resyncDialog = false },
+            title = { Text(stringResource(R.string.playlist_update_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small)) {
+                    Text(stringResource(R.string.playlist_update_body))
+                    ResyncChoice(
+                        label = stringResource(R.string.playlist_update_keep),
+                        description = stringResource(R.string.playlist_update_keep_desc),
+                        onClick = {
+                            resyncDialog = false
+                            onResync(ResyncMode.KEEP_MINE)
+                        },
+                    )
+                    ResyncChoice(
+                        label = stringResource(R.string.playlist_update_replace),
+                        description = stringResource(R.string.playlist_update_replace_desc),
+                        onClick = {
+                            resyncDialog = false
+                            onResync(ResyncMode.REPLACE_FROM_REMOTE)
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { resyncDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ExpressiveTopBar(
@@ -325,6 +369,15 @@ fun PlaylistDetailScreen(
                         onClick = { menuOpen = true },
                     )
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (playlist?.remote != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.playlist_update_remote)) },
+                                onClick = {
+                                    menuOpen = false
+                                    resyncDialog = true
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.playlist_rename)) },
                             onClick = {
@@ -346,6 +399,10 @@ fun PlaylistDetailScreen(
                 }
             },
         )
+
+        if (state.resync != ResyncState.Idle) {
+            ResyncBanner(state = state.resync, onDismiss = onDismissResync)
+        }
 
         if (state.tracks.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -732,6 +789,71 @@ internal fun PlaylistNameDialog(
 }
 
 @Composable
+private fun ResyncChoice(label: String, description: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SonvraSizes.TouchTarget)
+            .background(MaterialTheme.colorScheme.surfaceContainer, SonvraShapes.Card)
+            .clickable(onClick = onClick)
+            .padding(SonvraSpacing.Small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Text(text = label, style = MaterialTheme.typography.titleSmallEmphasized)
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResyncBanner(state: ResyncState, onDismiss: () -> Unit) {
+    val message = when (state) {
+        ResyncState.Running -> stringResource(R.string.playlist_update_running)
+        is ResyncState.Done -> stringResource(
+            R.string.playlist_update_done,
+            state.added,
+            state.removed,
+        )
+        ResyncState.Failed -> stringResource(R.string.playlist_update_failed)
+        ResyncState.Idle -> return
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.Small)
+            .background(
+                color = if (state == ResyncState.Failed) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                shape = SonvraShapes.Card,
+            )
+            .padding(SonvraSpacing.Small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+        )
+        if (state != ResyncState.Running) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = SonvraSizes.TouchTarget),
+            ) {
+                Text(stringResource(R.string.youtube_import_done))
+            }
+        }
+    }
+}
+
+@Composable
 private fun playlistCountDuration(playlist: Playlist): String = stringResource(
     R.string.playlist_count_duration,
     pluralStringResource(
@@ -811,6 +933,7 @@ private fun PlaylistsTabPreview() {
             onDelete = {},
             onUndoDelete = {},
             onDismissUndo = {},
+            onImport = {},
         )
     }
 }

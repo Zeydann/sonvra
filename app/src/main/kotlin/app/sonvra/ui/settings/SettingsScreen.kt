@@ -65,6 +65,8 @@ import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.DownloadStorage
 import app.sonvra.core.domain.QualityLevel
+import app.sonvra.core.domain.YouTubeAccountState
+import app.sonvra.core.domain.YouTubeChannel
 import app.sonvra.ui.components.ExpressiveHeader
 import app.sonvra.ui.components.SegmentedCard
 import app.sonvra.ui.components.SegmentedGroup
@@ -89,6 +91,11 @@ fun SettingsScreen(
     onYoutubeDownloadsAllowedChange: (Boolean) -> Unit,
     onClearDownloads: () -> Unit,
     downloads: DownloadStorage,
+    accountState: YouTubeAccountState,
+    onConnectYouTube: () -> Unit,
+    onDisconnectYouTube: () -> Unit,
+    onRefreshYouTube: () -> Unit,
+    onOpenYouTubeImport: () -> Unit,
 ) {
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val snackbarHostState = remember { SnackbarHostState() }
@@ -97,6 +104,30 @@ fun SettingsScreen(
     val downloadsClearedMessage = stringResource(R.string.settings_download_cleared)
     var qualityTarget by remember { mutableStateOf<QualityTarget?>(null) }
     var confirmClearDownloads by remember { mutableStateOf(false) }
+    var confirmDisconnect by remember { mutableStateOf(false) }
+
+    if (confirmDisconnect) {
+        AlertDialog(
+            onDismissRequest = { confirmDisconnect = false },
+            title = { Text(stringResource(R.string.youtube_account_disconnect_title)) },
+            text = { Text(stringResource(R.string.youtube_account_disconnect_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDisconnect = false
+                        onDisconnectYouTube()
+                    },
+                ) {
+                    Text(stringResource(R.string.youtube_account_disconnect_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDisconnect = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 
     if (confirmClearDownloads) {
         AlertDialog(
@@ -335,6 +366,23 @@ fun SettingsScreen(
                 }
 
                 item {
+                    SettingsSection(stringResource(R.string.youtube_account_section)) {
+                        YouTubeAccountCard(
+                            state = accountState,
+                            onConnect = onConnectYouTube,
+                            onDisconnect = { confirmDisconnect = true },
+                            onRefresh = onRefreshYouTube,
+                        )
+                        ActionSetting(
+                            icon = Icons.Filled.Download,
+                            title = stringResource(R.string.youtube_import_title),
+                            description = stringResource(R.string.youtube_account_read_only),
+                            onClick = onOpenYouTubeImport,
+                        )
+                    }
+                }
+
+                item {
                     SettingsSection(stringResource(R.string.settings_about)) {
                         SegmentedCard {
                             SettingsRow(
@@ -551,6 +599,101 @@ private fun tonalBadge(icon: ImageVector) {
     )
 }
 
+/**
+ * Six distinct account states. Each one names what to do next instead of
+ * collapsing into a generic error: an expired consent is not an outage, and a
+ * quota wall is not something "retry" can fix.
+ */
+@Composable
+private fun YouTubeAccountCard(
+    state: YouTubeAccountState,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val title: String
+    val body: String
+    var action: (@Composable () -> Unit)? = null
+    when (state) {
+        YouTubeAccountState.NotConfigured -> {
+            title = stringResource(R.string.youtube_account_not_configured_title)
+            body = stringResource(R.string.youtube_account_not_configured_body)
+        }
+        YouTubeAccountState.SignedOut -> {
+            title = stringResource(R.string.youtube_account_signed_out_title)
+            body = stringResource(R.string.youtube_account_signed_out_body)
+            action = { AccountAction(stringResource(R.string.youtube_account_connect), onConnect) }
+        }
+        YouTubeAccountState.NeedsReauth -> {
+            title = stringResource(R.string.youtube_account_needs_reauth_title)
+            body = stringResource(R.string.youtube_account_needs_reauth_body)
+            action = { AccountAction(stringResource(R.string.youtube_account_connect), onConnect) }
+        }
+        is YouTubeAccountState.SignedIn -> {
+            title = state.channel.title.ifBlank {
+                stringResource(R.string.youtube_account_channel_fallback)
+            }
+            body = stringResource(R.string.youtube_account_signed_in_body)
+            action = {
+                AccountAction(stringResource(R.string.youtube_account_disconnect), onDisconnect)
+            }
+        }
+        YouTubeAccountState.Offline -> {
+            title = stringResource(R.string.youtube_account_offline_title)
+            body = stringResource(R.string.youtube_account_offline_body)
+            action = { AccountAction(stringResource(R.string.youtube_account_retry), onRefresh) }
+        }
+        YouTubeAccountState.QuotaExceeded -> {
+            title = stringResource(R.string.youtube_account_quota_title)
+            body = stringResource(R.string.youtube_account_quota_body)
+        }
+    }
+    SegmentedCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = SonvraSizes.Large)
+                .padding(
+                    horizontal = SonvraSpacing.Medium,
+                    vertical = SonvraSpacing.Small,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TonalIconBadge(
+                icon = Icons.Filled.Cloud,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Spacer(Modifier.width(SonvraSpacing.Medium))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = SonvraSpacing.Hairline),
+                )
+            }
+            action?.invoke()
+        }
+    }
+}
+
+@Composable
+private fun AccountAction(label: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = SonvraSizes.TouchTarget),
+    ) {
+        Text(label)
+    }
+}
+
 private enum class QualityTarget { WIFI, MOBILE, DOWNLOAD }
 
 @Composable
@@ -617,10 +760,9 @@ private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.DARK -> R.string.theme_dark
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun SettingsScreenPreview() {
-    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
+private fun SettingsScreenPreviewContent(accountState: YouTubeAccountState, dark: Boolean) {
+    SonvraTheme(darkTheme = dark, dynamicColor = false, amoled = false) {
         SettingsScreen(
             settings = AppSettings(),
             onThemeModeChange = {},
@@ -637,6 +779,50 @@ private fun SettingsScreenPreview() {
             onYoutubeDownloadsAllowedChange = {},
             onClearDownloads = {},
             downloads = DownloadStorage(),
+            accountState = accountState,
+            onConnectYouTube = {},
+            onDisconnectYouTube = {},
+            onRefreshYouTube = {},
+            onOpenYouTubeImport = {},
         )
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsScreenPreview() {
+    SettingsScreenPreviewContent(accountState = YouTubeAccountState.SignedOut, dark = false)
+}
+
+@Preview(name = "Connect not configured", showBackground = true)
+@Composable
+private fun SettingsAccountNotConfiguredPreview() {
+    SettingsScreenPreviewContent(accountState = YouTubeAccountState.NotConfigured, dark = false)
+}
+
+@Preview(name = "Connect signed in dark", showBackground = true)
+@Composable
+private fun SettingsAccountSignedInDarkPreview() {
+    SettingsScreenPreviewContent(
+        accountState = YouTubeAccountState.SignedIn(YouTubeChannel(title = "Jack")),
+        dark = true,
+    )
+}
+
+@Preview(name = "Connect needs reauth", showBackground = true)
+@Composable
+private fun SettingsAccountNeedsReauthPreview() {
+    SettingsScreenPreviewContent(accountState = YouTubeAccountState.NeedsReauth, dark = false)
+}
+
+@Preview(name = "Connect offline dark", showBackground = true)
+@Composable
+private fun SettingsAccountOfflineDarkPreview() {
+    SettingsScreenPreviewContent(accountState = YouTubeAccountState.Offline, dark = true)
+}
+
+@Preview(name = "Connect quota 200%", showBackground = true, fontScale = 2f)
+@Composable
+private fun SettingsAccountQuotaLargeTextPreview() {
+    SettingsScreenPreviewContent(accountState = YouTubeAccountState.QuotaExceeded, dark = false)
 }

@@ -378,4 +378,76 @@
     <string name="remote_album_loading">Memuat album…</string>
     <string name="remote_album_error">Album ini tidak dapat dimuat.</string>
     <string name="remote_album_empty">Album ini tidak punya lagu.</string>
+
+    <string name="youtube_account_section">YouTube</string>
+    <string name="youtube_account_read_only">Sonvra hanya dapat membaca playlist YouTube Anda untuk diimpor. Sonvra tidak dapat mengubah apa pun di akun Anda.</string>
+    <string name="youtube_account_not_configured_title">Login YouTube nonaktif di build ini</string>
+    <string name="youtube_account_not_configured_body">Client id Google OAuth tidak disertakan saat build. Anda tetap dapat mengimpor playlist publik lewat tautan.</string>
+    <string name="youtube_account_signed_in_body">Terhubung. Token tetap di perangkat ini.</string>
+    <string name="youtube_account_signed_out_title">Hubungkan YouTube</string>
+    <string name="youtube_account_signed_out_body">Lihat dan impor playlist Anda sendiri. Google hanya memberi akses baca.</string>
+    <string name="youtube_account_connect">Hubungkan</string>
+    <string name="youtube_account_disconnect">Putuskan</string>
+    <string name="youtube_account_disconnect_title">Putuskan YouTube?</string>
+    <string name="youtube_account_disconnect_body">Sonvra akan melupakan token dan semua playlist yang sudah diimpor tetap ada di perangkat ini. Pembaruan dari YouTube berhenti sampai Anda menghubungkan lagi.</string>
+    <string name="youtube_account_disconnect_action">Putuskan</string>
+    <string name="youtube_account_offline_title">YouTube tidak dapat dijangkau</string>
+    <string name="youtube_account_offline_body">Periksa koneksi, lalu coba lagi. Akses yang tersimpan masih berlaku.</string>
+    <string name="youtube_account_retry">Coba lagi</string>
+    <string name="youtube_account_needs_reauth_title">Masuk lagi</string>
+    <string name="youtube_account_needs_reauth_body">Google tidak lagi menerima akses yang tersimpan. Hubungkan lagi untuk terus mengimpor.</string>
+    <string name="youtube_account_quota_title">Kuota YouTube tercapai</string>
+    <string name="youtube_account_quota_body">Batas harian aplikasi ini sudah habis. Coba lagi besok; mengimpor tautan publik tetap bisa.</string>
+    <string name="youtube_account_channel_fallback">Kanal YouTube</string>
+
+    <string name="youtube_import_title">Impor dari YouTube</string>
+    <string name="youtube_import_tab_account">Playlist saya</string>
+    <string name="youtube_import_tab_link">Tempel tautan</string>
+    <string name="youtube_import_link_label">Tautan playlist</string>
+    <string name="youtube_import_link_hint">https://music.youtube.com/playlist?list=…</string>
+    <string name="youtube_import_link_action">Tinjau playlist</string>
+    <string name="youtube_import_bad_link">Itu bukan tautan playlist YouTube publik.</string>
+    <string name="youtube_import_sign_in_required">Hubungkan YouTube di Pengaturan untuk melihat playlist Anda, atau tempel tautan publik.</string>
+    <string name="youtube_import_listing">Memuat playlist Anda…</string>
+    <string name="youtube_import_picker_empty">Tidak ada playlist di kanal ini.</string>
+    <plurals name="youtube_import_playlist_tracks">
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
+    <string name="youtube_import_reviewing">Membaca playlist…</string>
+    <string name="youtube_import_review_title">Tinjau playlist</string>
+    <string name="youtube_import_review_summary">Siap: %1$d · ragu: %2$d · dilewati: %3$d</string>
+    <string name="youtube_import_name_label">Nama playlist</string>
+    <plurals name="youtube_import_action">
+        <item quantity="other">Impor %1$d lagu</item>
+    </plurals>
+    <string name="youtube_import_nothing">Tidak ada yang bisa diimpor dari playlist ini.</string>
+    <string name="youtube_import_progress_fetching">Membaca halaman %1$d…</string>
+    <string name="youtube_import_progress_matching">Mencocokkan %1$d dari %2$d…</string>
+    <string name="youtube_import_progress_writing">Menyimpan %1$d dari %2$d…</string>
+    <string name="youtube_import_done_title">Terimpor</string>
+    <string name="youtube_import_done_body">Ditambahkan: %1$d · dilewati: %2$d</string>
+    <plurals name="youtube_import_done_unsure">
+        <item quantity="other">%1$d disimpan dengan detail tidak lengkap.</item>
+    </plurals>
+    <string name="youtube_import_open">Buka playlist</string>
+    <string name="youtube_import_cancel">Batal</string>
+    <string name="youtube_import_done">Selesai</string>
+    <string name="youtube_import_item_not_found">Tidak bisa diimpor</string>
+    <string name="youtube_import_item_unsure">Disimpan dengan catatan</string>
+    <string name="youtube_import_reason_unavailable">Tidak tersedia</string>
+    <string name="youtube_import_reason_not_music">Bukan musik</string>
+    <string name="youtube_import_reason_private">Privat</string>
+    <string name="youtube_import_reason_deleted">Dihapus</string>
+    <string name="youtube_import_reason_malformed">Detail tidak lengkap</string>
+
+    <string name="playlist_update_remote">Perbarui dari YouTube</string>
+    <string name="playlist_update_title">Perbarui dari YouTube?</string>
+    <string name="playlist_update_body">Playlist ini hasil impor. Pilih mana yang menang jika berbeda.</string>
+    <string name="playlist_update_keep">Pertahankan urutan saya</string>
+    <string name="playlist_update_replace">Ikuti urutan YouTube</string>
+    <string name="playlist_update_keep_desc">Video baru ditambahkan; yang Anda tambah atau hapus sendiri tidak berubah.</string>
+    <string name="playlist_update_replace_desc">Urutan dan isi YouTube menggantikan playlist lokal.</string>
+    <string name="playlist_update_running">Memperbarui…</string>
+    <string name="playlist_update_done">Diperbarui: ditambahkan %1$d, dihapus %2$d.</string>
+    <string name="playlist_update_failed">Playlist ini tidak dapat diperbarui.</string>
 </resources>

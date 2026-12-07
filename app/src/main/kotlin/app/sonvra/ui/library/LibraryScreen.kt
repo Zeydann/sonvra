@@ -83,6 +83,7 @@ fun LibraryScreen(
     onDeletePlaylist: (Playlist) -> Unit,
     onUndoDeletePlaylist: () -> Unit,
     onDismissUndoDelete: () -> Unit,
+    onImportPlaylists: () -> Unit,
     downloads: DownloadsUiState,
     downloadActions: DownloadActions,
     currentTrack: Track? = null,
@@ -246,6 +247,7 @@ fun LibraryScreen(
                             onDelete = onDeletePlaylist,
                             onUndoDelete = onUndoDeletePlaylist,
                             onDismissUndo = onDismissUndoDelete,
+                            onImport = onImportPlaylists,
                         )
                     }
                 }
@@ -424,6 +426,7 @@ private fun LibraryScreenPreview() {
             onDeletePlaylist = {},
             onUndoDeletePlaylist = {},
             onDismissUndoDelete = {},
+            onImportPlaylists = {},
             downloads = DownloadsUiState(),
             downloadActions = DownloadActions(),
         )
@@ -455,6 +458,7 @@ private fun LibraryPermissionPreview() {
             onDeletePlaylist = {},
             onUndoDeletePlaylist = {},
             onDismissUndoDelete = {},
+            onImportPlaylists = {},
             downloads = DownloadsUiState(),
             downloadActions = DownloadActions(),
         )
