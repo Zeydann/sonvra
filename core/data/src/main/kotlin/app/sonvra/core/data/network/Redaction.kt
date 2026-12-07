@@ -8,6 +8,23 @@ package app.sonvra.core.data.network
  */
 object Redaction {
 
+    /**
+     * Names whose values are credentials on every service Sonvra talks to:
+     * OAuth authorization codes and tokens, PKCE verifiers, CSRF state, nonce.
+     */
+    private val SECRET_PARAMETERS = setOf(
+        "code",
+        "state",
+        "nonce",
+        "access_token",
+        "refresh_token",
+        "id_token",
+        "client_secret",
+        "code_verifier",
+        "code_challenge",
+        "token",
+    )
+
     fun url(raw: String?): String {
         if (raw.isNullOrBlank()) return "<none>"
         val uri = runCatching { java.net.URI(raw) }.getOrNull() ?: return "<redacted-url>"
@@ -21,5 +38,30 @@ object Redaction {
     fun host(raw: String?): String {
         if (raw.isNullOrBlank()) return "<none>"
         return runCatching { java.net.URI(raw).host }.getOrNull() ?: "<redacted-url>"
+    }
+
+    /** A credential value: presence only, never the bytes. */
+    fun secret(raw: String?): String = if (raw.isNullOrBlank()) "<none>" else "<redacted>"
+
+    /**
+     * A header line for logs. Authorization schemes are useful; the credential
+     * after them is not.
+     */
+    fun header(name: String, value: String?): String {
+        if (value.isNullOrBlank()) return "$name: <none>"
+        val isAuth = name.equals("Authorization", ignoreCase = true) ||
+            name.equals("Proxy-Authorization", ignoreCase = true)
+        if (!isAuth) return "$name: $value"
+        val scheme = value.substringBefore(' ').trim()
+        return "$name: ${scheme.ifBlank { "<redacted>" }} <redacted>"
+    }
+
+    /**
+     * A query or form parameter for logs. Secret-named parameters collapse to
+     * a marker; anything else is shown as-is unless the caller redacts it.
+     */
+    fun parameter(name: String, value: String?): String {
+        val shown = if (name.lowercase() in SECRET_PARAMETERS) secret(value) else value.orEmpty()
+        return "$name=$shown"
     }
 }

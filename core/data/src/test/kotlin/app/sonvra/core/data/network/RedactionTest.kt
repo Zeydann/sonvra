@@ -40,4 +40,66 @@ class RedactionTest {
         assertEquals("music.example.com", Redaction.host("https://u:p@music.example.com/x?t=1"))
         assertFalse(Redaction.host("https://u:p@music.example.com/x?t=1").contains("u:p"))
     }
+
+    @Test
+    fun secretOnlyReportsPresence() {
+        assertEquals("<none>", Redaction.secret(null))
+        assertEquals("<none>", Redaction.secret(""))
+        assertEquals("<redacted>", Redaction.secret("ya29.a0AfH6SMBx"))
+        assertFalse(Redaction.secret("ya29.a0AfH6SMBx").contains("ya29"))
+    }
+
+    @Test
+    fun headerKeepsTheSchemeAndDropsTheCredential() {
+        assertEquals(
+            "Authorization: Bearer <redacted>",
+            Redaction.header("Authorization", "Bearer ya29.a0AfH6SMBx"),
+        )
+        assertEquals(
+            "authorization: Basic <redacted>",
+            Redaction.header("authorization", "Basic dXNlcjpwYXNz"),
+        )
+    }
+
+    @Test
+    fun headerLeavesHarmlessHeadersAlone() {
+        assertEquals("Accept: application/json", Redaction.header("Accept", "application/json"))
+        assertEquals("X-Empty: <none>", Redaction.header("X-Empty", null))
+    }
+
+    @Test
+    fun secretParametersCollapseToAMarker() {
+        val names = listOf(
+            "code",
+            "state",
+            "nonce",
+            "access_token",
+            "refresh_token",
+            "id_token",
+            "client_secret",
+            "code_verifier",
+            "code_challenge",
+            "token",
+            "ACCESS_TOKEN",
+        )
+        names.forEach { name ->
+            val line = Redaction.parameter(name, "super-secret-value")
+            assertEquals("$name=<redacted>", line)
+            assertFalse(line.contains("super-secret-value"))
+        }
+    }
+
+    @Test
+    fun ordinaryParametersAreShown() {
+        assertEquals("list=PL123", Redaction.parameter("list", "PL123"))
+        assertEquals("pageToken=", Redaction.parameter("pageToken", null))
+    }
+
+    @Test
+    fun urlNeverCarriesACodeOrToken() {
+        val raw = "com.googleusercontent.apps.client:/oauth2redirect?code=4/0AbC&state=xyz"
+        val line = Redaction.url(raw)
+        assertFalse(line.contains("4/0AbC"))
+        assertFalse(line.contains("state"))
+    }
 }
