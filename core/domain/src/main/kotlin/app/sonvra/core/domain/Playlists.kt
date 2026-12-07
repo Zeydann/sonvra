@@ -8,6 +8,8 @@ data class Playlist(
     val totalDurationMs: Long = 0L,
     val coverArtworkUris: List<String> = emptyList(),
     val updatedAtMs: Long = 0L,
+    /** Present when this playlist was imported from a remote service. */
+    val remote: PlaylistRemoteInfo? = null,
 )
 
 /**
@@ -50,6 +52,31 @@ interface PlaylistRepository {
     suspend fun addTracks(playlistId: Long, tracks: List<Track>): PlaylistAddResult
     suspend fun removeEntry(entryId: Long)
     suspend fun moveEntry(playlistId: Long, from: Int, to: Int)
+
+    /**
+     * Creates a playlist from a resolved review, preserving remote order and
+     * deduplicating by (sourceId, trackId). [remote] is stored so the same
+     * playlist can be updated later.
+     */
+    suspend fun createImported(
+        name: String,
+        remote: PlaylistRemoteInfo,
+        tracks: List<Track>,
+    ): ImportedPlaylist
+
+    /** Null when the playlist has no remote origin (or was deleted). */
+    fun remoteInfo(playlistId: Long): kotlinx.coroutines.flow.Flow<PlaylistRemoteInfo?>
+
+    /**
+     * One-way refresh from the remote service. [KEEP_MINE] never removes a
+     * local row; [REPLACE_FROM_REMOTE] makes remote order and membership win.
+     */
+    suspend fun resync(
+        playlistId: Long,
+        remote: PlaylistRemoteInfo,
+        tracks: List<Track>,
+        mode: ResyncMode,
+    ): ImportedPlaylist
 }
 
 /**

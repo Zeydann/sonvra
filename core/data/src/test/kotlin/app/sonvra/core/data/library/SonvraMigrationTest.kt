@@ -78,6 +78,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_4_5,
                 SonvraMigrations.MIGRATION_5_6,
                 SonvraMigrations.MIGRATION_6_7,
+                SonvraMigrations.MIGRATION_7_8,
             )
             .allowMainThreadQueries()
             .build()
@@ -258,6 +259,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_4_5,
                 SonvraMigrations.MIGRATION_5_6,
                 SonvraMigrations.MIGRATION_6_7,
+                SonvraMigrations.MIGRATION_7_8,
             )
             .allowMainThreadQueries()
             .build()
@@ -469,6 +471,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_4_5,
                 SonvraMigrations.MIGRATION_5_6,
                 SonvraMigrations.MIGRATION_6_7,
+                SonvraMigrations.MIGRATION_7_8,
             )
             .allowMainThreadQueries()
             .build()
@@ -525,6 +528,225 @@ class SonvraMigrationTest {
 
         // The tables that existed before the migration still hold their data.
         assertEquals(1, db.libraryDao().trackById("content://media/7")?.let { 1 } ?: 0)
+
+        db.close()
+        context.deleteDatabase(name)
+    }
+
+    /**
+     * v8 adds remote-origin columns to `playlists`. Downloads, favourites,
+     * history, lyrics and configured sources from v7 must survive, and existing
+     * playlists must stay local (no remote id, zero sync time).
+     */
+    @Test
+    fun migrate7To8KeepsDownloadsAndLeavesExistingPlaylistsLocal() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "sonvra-migration-7-8.db"
+        context.deleteDatabase(name)
+
+        val v7 = context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null)
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `library_tracks` (`id` TEXT NOT NULL, " +
+                "`mediaId` INTEGER NOT NULL, `title` TEXT NOT NULL, `artist` TEXT NOT NULL, " +
+                "`album` TEXT NOT NULL, `albumId` INTEGER NOT NULL, " +
+                "`trackNumber` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, " +
+                "`mimeType` TEXT, `artworkUri` TEXT, `dateAddedSeconds` INTEGER NOT NULL, " +
+                "`isFavorite` INTEGER NOT NULL, `lastSeenScan` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_library_tracks_albumId` " +
+                "ON `library_tracks` (`albumId`)",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_library_tracks_artist` " +
+                "ON `library_tracks` (`artist`)",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_library_tracks_isFavorite` " +
+                "ON `library_tracks` (`isFavorite`)",
+        )
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `playlists` (`id` INTEGER PRIMARY KEY " +
+                "AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `nameKey` TEXT NOT NULL, " +
+                "`createdAtMs` INTEGER NOT NULL, `updatedAtMs` INTEGER NOT NULL)",
+        )
+        v7.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_playlists_nameKey` " +
+                "ON `playlists` (`nameKey`)",
+        )
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `playlist_tracks` (`id` INTEGER PRIMARY KEY " +
+                "AUTOINCREMENT NOT NULL, `playlistId` INTEGER NOT NULL, " +
+                "`sourceId` TEXT NOT NULL, `sourceTrackId` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT, " +
+                "`durationMs` INTEGER NOT NULL, `artworkUri` TEXT, `mimeType` TEXT, " +
+                "`position` INTEGER NOT NULL, `addedAtMs` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`playlistId`) REFERENCES `playlists`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_playlist_tracks_playlistId` " +
+                "ON `playlist_tracks` (`playlistId`)",
+        )
+        v7.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_playlist_tracks_playlistId_sourceId_sourceTrackId` " +
+                "ON `playlist_tracks` (`playlistId`, `sourceId`, `sourceTrackId`)",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_playlist_tracks_sourceId_sourceTrackId` " +
+                "ON `playlist_tracks` (`sourceId`, `sourceTrackId`)",
+        )
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `track_play_stats` (`sourceId` TEXT NOT NULL, " +
+                "`sourceTrackId` TEXT NOT NULL, `playCount` INTEGER NOT NULL, " +
+                "`lastPlayedAtMs` INTEGER NOT NULL, `title` TEXT NOT NULL, " +
+                "`artist` TEXT NOT NULL, `album` TEXT, `durationMs` INTEGER NOT NULL, " +
+                "`artworkUri` TEXT, `mimeType` TEXT, " +
+                "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+        )
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `lyrics_cache` (`sourceId` TEXT NOT NULL, " +
+                "`sourceTrackId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`artist` TEXT NOT NULL, `albumName` TEXT, `durationMs` INTEGER NOT NULL, " +
+                "`providerId` TEXT NOT NULL, `instrumental` INTEGER NOT NULL, " +
+                "`plainText` TEXT, `syncedLinesJson` TEXT, `fetchedAtMs` INTEGER NOT NULL, " +
+                "`lastAccessedAtMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+        )
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sources` (`id` TEXT NOT NULL, `type` TEXT NOT NULL, " +
+                "`displayName` TEXT NOT NULL, `serverUrl` TEXT NOT NULL, " +
+                "`username` TEXT NOT NULL, `enabled` INTEGER NOT NULL, " +
+                "`priority` INTEGER NOT NULL, `allowSelfSigned` INTEGER NOT NULL, " +
+                "`allowCleartext` INTEGER NOT NULL, `certificatePin` TEXT, " +
+                "`healthStatus` TEXT NOT NULL, `healthDetail` TEXT, " +
+                "`lastCheckedAtMs` INTEGER NOT NULL, `createdAtMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_sources_priority` ON `sources` (`priority`)",
+        )
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `source_tracks` (`sourceId` TEXT NOT NULL, " +
+                "`sourceTrackId` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                "`artist` TEXT NOT NULL, `album` TEXT, `albumId` TEXT, " +
+                "`durationMs` INTEGER NOT NULL, `artworkUri` TEXT, `mimeType` TEXT, " +
+                "`isFavorite` INTEGER NOT NULL, `lastSyncedAtMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_source_tracks_sourceId` " +
+                "ON `source_tracks` (`sourceId`)",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_source_tracks_lastSyncedAtMs` " +
+                "ON `source_tracks` (`lastSyncedAtMs`)",
+        )
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `home_cache` (`id` TEXT NOT NULL, `type` TEXT NOT NULL, " +
+                "`artistName` TEXT, `payloadJson` TEXT NOT NULL, " +
+                "`fetchedAtMs` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+        v7.execSQL(
+            "CREATE TABLE IF NOT EXISTS `downloads` (" +
+                "`sourceId` TEXT NOT NULL, `sourceTrackId` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT, " +
+                "`albumId` TEXT, `durationMs` INTEGER NOT NULL, `artworkUri` TEXT, " +
+                "`artworkPath` TEXT, `filePath` TEXT, `partPath` TEXT, `mimeType` TEXT, " +
+                "`codec` TEXT, `container` TEXT, `bitrateKbps` INTEGER, " +
+                "`sampleRateHz` INTEGER, `bitDepth` INTEGER, `lossless` INTEGER NOT NULL, " +
+                "`transcoded` INTEGER NOT NULL, `quality` TEXT NOT NULL, " +
+                "`sizeBytes` INTEGER NOT NULL, `bytesDone` INTEGER NOT NULL, " +
+                "`bytesTotal` INTEGER NOT NULL, `status` TEXT NOT NULL, `failure` TEXT, " +
+                "`failureDetail` TEXT, `attempts` INTEGER NOT NULL, `sourceName` TEXT, " +
+                "`createdAtMs` INTEGER NOT NULL, `updatedAtMs` INTEGER NOT NULL, " +
+                "`completedAtMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`sourceId`, `sourceTrackId`))",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_downloads_status` ON `downloads` (`status`)",
+        )
+        v7.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_downloads_completedAtMs` " +
+                "ON `downloads` (`completedAtMs`)",
+        )
+
+        v7.execSQL(
+            "INSERT INTO library_tracks (id, mediaId, title, artist, album, albumId, " +
+                "trackNumber, durationMs, mimeType, artworkUri, dateAddedSeconds, " +
+                "isFavorite, lastSeenScan) VALUES ('content://media/8', 8, 'Local Song', " +
+                "'Artist', 'Album', 8, 1, 2000, 'audio/flac', NULL, 4, 1, 2)",
+        )
+        v7.execSQL(
+            "INSERT INTO playlists (id, name, nameKey, createdAtMs, updatedAtMs) " +
+                "VALUES (3, 'Winter', 'winter', 5, 5)",
+        )
+        v7.execSQL(
+            "INSERT INTO playlist_tracks (id, playlistId, sourceId, sourceTrackId, title, " +
+                "artist, album, durationMs, artworkUri, mimeType, position, addedAtMs) " +
+                "VALUES (1, 3, 'source-a', 'track-1', 'Remote Song', 'Artist', 'Album', " +
+                "2000, NULL, 'audio/flac', 0, 5)",
+        )
+        v7.execSQL(
+            "INSERT INTO downloads (sourceId, sourceTrackId, title, artist, album, albumId, " +
+                "durationMs, artworkUri, artworkPath, filePath, partPath, mimeType, codec, " +
+                "container, bitrateKbps, sampleRateHz, bitDepth, lossless, transcoded, " +
+                "quality, sizeBytes, bytesDone, bytesTotal, status, failure, failureDetail, " +
+                "attempts, sourceName, createdAtMs, updatedAtMs, completedAtMs) " +
+                "VALUES ('source-a', 'track-1', 'Remote Song', 'Artist', 'Album', 'album-1', " +
+                "2000, NULL, NULL, '/music/track-1.flac', NULL, 'audio/flac', 'flac', 'flac', " +
+                "900, 44100, 16, 1, 0, 'LOSSLESS', 1234, 1234, 1234, 'COMPLETED', NULL, " +
+                "NULL, 0, 'Home', 10, 10, 10)",
+        )
+        v7.execSQL("PRAGMA user_version = 7")
+        v7.close()
+
+        val db = Room.databaseBuilder(context, SonvraDatabase::class.java, name)
+            .addMigrations(
+                SonvraMigrations.MIGRATION_1_2,
+                SonvraMigrations.MIGRATION_2_3,
+                SonvraMigrations.MIGRATION_3_4,
+                SonvraMigrations.MIGRATION_4_5,
+                SonvraMigrations.MIGRATION_5_6,
+                SonvraMigrations.MIGRATION_6_7,
+                SonvraMigrations.MIGRATION_7_8,
+            )
+            .allowMainThreadQueries()
+            .build()
+
+        // Room validates the v8 schema on open; these reads prove the rows.
+        assertEquals("Local Song", db.libraryDao().trackById("content://media/8")?.title)
+        assertEquals(1, db.playlistDao().entriesOnce(3).size)
+        assertEquals(
+            "/music/track-1.flac",
+            db.downloadDao().find("source-a", "track-1")?.filePath,
+        )
+        assertEquals("COMPLETED", db.downloadDao().find("source-a", "track-1")?.status)
+
+        val existing = db.playlistDao().playlistById(3)
+        assertNotNull(existing)
+        assertNull(existing?.remoteSource)
+        assertNull(existing?.remotePlaylistId)
+        assertEquals(0L, existing?.lastSyncedAtMs)
+
+        // The new columns are writable and group the same remote playlist.
+        val imported = db.playlistDao().insertPlaylist(
+            PlaylistEntity(
+                name = "From YouTube",
+                nameKey = "from youtube",
+                createdAtMs = 20L,
+                updatedAtMs = 20L,
+                remoteSource = "YOUTUBE_ACCOUNT",
+                remotePlaylistId = "PL1",
+                lastSyncedAtMs = 20L,
+            ),
+        )
+        val info = db.playlistDao().playlistById(imported)
+        assertEquals("YOUTUBE_ACCOUNT", info?.remoteSource)
+        assertEquals("PL1", info?.remotePlaylistId)
 
         db.close()
         context.deleteDatabase(name)

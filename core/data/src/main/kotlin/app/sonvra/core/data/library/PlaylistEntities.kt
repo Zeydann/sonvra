@@ -12,7 +12,10 @@ import androidx.room.PrimaryKey
  */
 @Entity(
     tableName = "playlists",
-    indices = [Index(value = ["nameKey"], unique = true)],
+    indices = [
+        Index(value = ["nameKey"], unique = true),
+        Index(value = ["remoteSource", "remotePlaylistId"]),
+    ],
 )
 data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -20,6 +23,10 @@ data class PlaylistEntity(
     val nameKey: String,
     val createdAtMs: Long,
     val updatedAtMs: Long,
+    /** Set only for playlists imported from a remote service. */
+    val remoteSource: String? = null,
+    val remotePlaylistId: String? = null,
+    val lastSyncedAtMs: Long = 0L,
 )
 
 /**
@@ -112,4 +119,7 @@ data class PlaylistSummaryRow(
     @ColumnInfo(name = "trackCount") val trackCount: Int,
     @ColumnInfo(name = "totalDurationMs") val totalDurationMs: Long,
     @ColumnInfo(name = "updatedAtMs") val updatedAtMs: Long,
+    @ColumnInfo(name = "remoteSource") val remoteSource: String? = null,
+    @ColumnInfo(name = "remotePlaylistId") val remotePlaylistId: String? = null,
+    @ColumnInfo(name = "lastSyncedAtMs") val lastSyncedAtMs: Long = 0L,
 )

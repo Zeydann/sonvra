@@ -227,4 +227,23 @@ object SonvraMigrations {
             )
         }
     }
+
+    /**
+     * v8 records where an imported playlist came from and when it last synced.
+     * Existing playlists stay purely local: the new columns are null or zero.
+     */
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `playlists` ADD COLUMN `remoteSource` TEXT")
+            db.execSQL("ALTER TABLE `playlists` ADD COLUMN `remotePlaylistId` TEXT")
+            db.execSQL(
+                "ALTER TABLE `playlists` ADD COLUMN `lastSyncedAtMs` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS " +
+                    "`index_playlists_remoteSource_remotePlaylistId` " +
+                    "ON `playlists` (`remoteSource`, `remotePlaylistId`)",
+            )
+        }
+    }
 }

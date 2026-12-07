@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -12,7 +13,9 @@ interface PlaylistDao {
 
     @Query(
         "SELECT p.id AS id, p.name AS name, COUNT(e.id) AS trackCount, " +
-            "COALESCE(SUM(e.durationMs), 0) AS totalDurationMs, p.updatedAtMs AS updatedAtMs " +
+            "COALESCE(SUM(e.durationMs), 0) AS totalDurationMs, p.updatedAtMs AS updatedAtMs, " +
+            "p.remoteSource AS remoteSource, p.remotePlaylistId AS remotePlaylistId, " +
+            "p.lastSyncedAtMs AS lastSyncedAtMs " +
             "FROM playlists p LEFT JOIN playlist_tracks e ON e.playlistId = p.id " +
             "GROUP BY p.id ORDER BY p.updatedAtMs DESC, p.name COLLATE NOCASE",
     )
@@ -20,7 +23,9 @@ interface PlaylistDao {
 
     @Query(
         "SELECT p.id AS id, p.name AS name, COUNT(e.id) AS trackCount, " +
-            "COALESCE(SUM(e.durationMs), 0) AS totalDurationMs, p.updatedAtMs AS updatedAtMs " +
+            "COALESCE(SUM(e.durationMs), 0) AS totalDurationMs, p.updatedAtMs AS updatedAtMs, " +
+            "p.remoteSource AS remoteSource, p.remotePlaylistId AS remotePlaylistId, " +
+            "p.lastSyncedAtMs AS lastSyncedAtMs " +
             "FROM playlists p LEFT JOIN playlist_tracks e ON e.playlistId = p.id " +
             "WHERE p.id = :playlistId GROUP BY p.id",
     )
@@ -78,11 +83,35 @@ interface PlaylistDao {
     @Query("SELECT COALESCE(MAX(position), -1) FROM playlist_tracks WHERE playlistId = :playlistId")
     suspend fun maxPosition(playlistId: Long): Int
 
+    @Query("SELECT playlistId FROM playlist_tracks WHERE id = :entryId")
+    suspend fun playlistIdOfEntry(entryId: Long): Long?
+
     @Query("DELETE FROM playlist_tracks WHERE id = :entryId")
     suspend fun deleteEntry(entryId: Long)
 
     @Query("UPDATE playlist_tracks SET position = :position WHERE id = :entryId")
     suspend fun updateEntryPosition(entryId: Long, position: Int)
+
+    @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun clearEntries(playlistId: Long)
+
+    /** Clear-and-insert in one transaction so a killed process cannot lose a playlist. */
+    @Transaction
+    suspend fun replaceEntries(playlistId: Long, entries: List<PlaylistTrackEntity>) {
+        clearEntries(playlistId)
+        insertEntries(entries)
+    }
+
+    @Query(
+        "UPDATE playlists SET remoteSource = :source, remotePlaylistId = :remoteId, " +
+            "lastSyncedAtMs = :syncedAtMs WHERE id = :playlistId",
+    )
+    suspend fun setRemote(
+        playlistId: Long,
+        source: String,
+        remoteId: String,
+        syncedAtMs: Long,
+    )
 
     @Query("UPDATE playlists SET updatedAtMs = :updatedAtMs WHERE id = :playlistId")
     suspend fun touch(playlistId: Long, updatedAtMs: Long)
