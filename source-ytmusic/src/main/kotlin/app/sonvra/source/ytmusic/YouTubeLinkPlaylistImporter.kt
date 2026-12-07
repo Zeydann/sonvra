@@ -2,9 +2,6 @@ package app.sonvra.source.ytmusic
 
 import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.source.SourceRegistry
-import app.sonvra.core.domain.ImportMatchStatus
-import app.sonvra.core.domain.ImportReviewItem
-import app.sonvra.core.domain.ImportSkipReason
 import app.sonvra.core.domain.ImportSource
 import app.sonvra.core.domain.ImportedPlaylist
 import app.sonvra.core.domain.PlaylistImportProgress
@@ -18,7 +15,6 @@ import app.sonvra.core.domain.SourceArtwork
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
 import app.sonvra.core.domain.SourceType
-import app.sonvra.core.domain.Track
 import app.sonvra.core.domain.YouTubePlaylistLinks
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -26,15 +22,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.exceptions.HttpResponseException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
-import org.schabi.newpipe.extractor.stream.ContentAvailability
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
-import org.schabi.newpipe.extractor.stream.StreamType
 
 /**
  * Imports a public playlist from a pasted link through the same unofficial
@@ -105,14 +98,14 @@ class YouTubeLinkPlaylistImporter(
             val items = entries.mapIndexedNotNull { index, item ->
                 val videoId = YoutubeMusicMapper.videoIdFromUrl(item.url) ?: return@mapIndexedNotNull null
                 if (!seen.add(videoId)) return@mapIndexedNotNull null
-                item.toReviewItem(index, videoId, sourceId)
+                item.toImportReviewItem(index, videoId, sourceId)
             }
             SourceResult.Success(
                 PlaylistImportReview(
                     source = kind,
                     remotePlaylistId = playlistId,
                     title = info.name?.trim().orEmpty().ifBlank { UNTITLED },
-                    artworkUri = bestThumbnail(info.thumbnails)?.let { SourceArtwork.uri(sourceId, it) },
+                    artworkUri = bestThumbnailOf(info.thumbnails)?.let { SourceArtwork.uri(sourceId, it) },
                     items = items,
                 ),
             )
@@ -142,58 +135,6 @@ class YouTubeLinkPlaylistImporter(
         return PlaylistImportWriter(repository).resync(review, playlistId, mode, onProgress)
     }
 
-    private fun StreamInfoItem.toReviewItem(
-        position: Int,
-        videoId: String,
-        sourceId: String,
-    ): ImportReviewItem {
-        val title = name?.trim().orEmpty()
-        val artist = uploaderName?.trim().orEmpty()
-        val artwork = bestThumbnail(thumbnails)?.let { SourceArtwork.uri(sourceId, it) }
-        val base = ImportReviewItem(
-            position = position,
-            videoId = videoId,
-            title = title,
-            artist = artist.ifBlank { UNKNOWN_ARTIST },
-            durationMs = duration.takeIf { it > 0 }?.times(1_000) ?: 0L,
-            artworkUri = artwork,
-        )
-        if (title.isBlank()) {
-            return base.copy(status = ImportMatchStatus.NOT_FOUND, reason = ImportSkipReason.MALFORMED)
-        }
-        if (contentAvailability != ContentAvailability.AVAILABLE &&
-            contentAvailability != ContentAvailability.UNKNOWN
-        ) {
-            return base.copy(status = ImportMatchStatus.NOT_FOUND, reason = ImportSkipReason.UNAVAILABLE)
-        }
-        if (streamType == StreamType.LIVE_STREAM ||
-            streamType == StreamType.AUDIO_LIVE_STREAM ||
-            streamType == StreamType.POST_LIVE_STREAM ||
-            streamType == StreamType.POST_LIVE_AUDIO_STREAM
-        ) {
-            return base.copy(status = ImportMatchStatus.NOT_FOUND, reason = ImportSkipReason.UNAVAILABLE)
-        }
-        val track = Track(
-            id = videoId,
-            title = title,
-            artist = artist.ifBlank { UNKNOWN_ARTIST },
-            durationMs = base.durationMs,
-            artworkUri = artwork,
-            sourceId = sourceId,
-        )
-        return if (artist.isBlank()) {
-            base.copy(status = ImportMatchStatus.UNCERTAIN, track = track)
-        } else {
-            base.copy(status = ImportMatchStatus.MATCHED, track = track)
-        }
-    }
-
-    private fun bestThumbnail(images: List<Image>?): String? =
-        images.orEmpty().asSequence()
-            .filter { YoutubeMusicMapper.artworkHostAllowed(it.url.orEmpty()) }
-            .maxByOrNull { image -> image.width.coerceAtLeast(0).toLong() * image.height.coerceAtLeast(0) }
-            ?.url
-
     private fun Exception.toSourceError(): SourceError = when (this) {
         is ReCaptchaException -> SourceError.Forbidden(message ?: "Captcha required")
         is HttpResponseException -> SourceError.Forbidden(message ?: "Request refused")
@@ -218,7 +159,6 @@ class YouTubeLinkPlaylistImporter(
     private companion object {
         const val MAX_PAGES = 200
         const val UNTITLED = "YouTube playlist"
-        const val UNKNOWN_ARTIST = "YouTube Music"
         const val YOUTUBE_DISABLED = "YOUTUBE_DISABLED"
         const val BAD_PLAYLIST_LINK = "BAD_PLAYLIST_LINK"
     }
