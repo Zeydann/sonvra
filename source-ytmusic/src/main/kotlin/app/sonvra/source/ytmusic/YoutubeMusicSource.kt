@@ -22,7 +22,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.schabi.newpipe.extractor.Image
-import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
@@ -73,9 +72,7 @@ internal class YoutubeMusicSource(
     private val service = ServiceList.YouTube
 
     init {
-        synchronized(EXTRACTOR_LOCK) {
-            NewPipe.init(YoutubeMusicDownloader(client))
-        }
+        NewPipeRuntime.init(client)
     }
 
     override suspend fun health(): SourceHealth = withContext(Dispatchers.IO) {
@@ -342,7 +339,6 @@ internal class YoutubeMusicSource(
     }
 
     private companion object {
-        val EXTRACTOR_LOCK = Any()
         const val HEALTH_QUERY = "music"
         const val UNKNOWN_ARTIST = "YouTube Music"
     }
