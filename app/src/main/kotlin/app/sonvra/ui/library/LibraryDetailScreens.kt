@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -37,6 +38,7 @@ import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.Track
 import app.sonvra.ui.components.ExpressiveTopBar
+import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.player.TrackArtwork
 
 @Composable
@@ -47,6 +49,7 @@ fun AlbumDetailScreen(
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     val title = album?.let { albumTitle(it) }
         ?: tracks.firstOrNull()?.album?.takeIf { it.isNotBlank() }
@@ -84,14 +87,23 @@ fun AlbumDetailScreen(
                     artist = artist,
                     trackCount = tracks.size,
                     onPlayAll = { onPlayTracks(tracks, 0) },
+                    onDownloadAll = if (tracks.any { downloads.stateOf(it).canDownload }) {
+                        { downloads.onDownloadAll(tracks) }
+                    } else {
+                        null
+                    },
                 )
             }
             itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+                val download = downloads.stateOf(track)
                 LibraryTrackRow(
                     track = track,
                     onClick = { onPlayTracks(tracks, index) },
                     onToggleFavorite = { onToggleFavorite(track) },
                     onAddToPlaylist = onAddToPlaylist,
+                    downloadStatus = download.status,
+                    downloadAction = download.menuAction,
+                    onDownloadAction = { action -> downloads.onAction(track, action) },
                 )
             }
         }
@@ -105,6 +117,7 @@ private fun AlbumHeader(
     artist: String,
     trackCount: Int,
     onPlayAll: () -> Unit,
+    onDownloadAll: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -161,7 +174,30 @@ private fun AlbumHeader(
                 Spacer(Modifier.width(SonvraSpacing.Small))
                 Text(stringResource(R.string.action_play_all))
             }
+            if (onDownloadAll != null) {
+                Spacer(Modifier.height(SonvraSpacing.Small))
+                DownloadAllButton(onDownloadAll)
+            }
         }
+    }
+}
+
+@Composable
+private fun DownloadAllButton(onDownloadAll: () -> Unit) {
+    FilledTonalButton(
+        onClick = onDownloadAll,
+        shape = SonvraShapes.Stadium,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Download,
+            contentDescription = null,
+        )
+        Spacer(Modifier.width(SonvraSpacing.Small))
+        Text(stringResource(R.string.download_all))
     }
 }
 
@@ -173,6 +209,7 @@ fun ArtistDetailScreen(
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     val name = artist?.name?.takeIf { it.isNotBlank() }
         ?: tracks.firstOrNull()?.artist?.takeIf { it.isNotBlank() }
@@ -209,11 +246,15 @@ fun ArtistDetailScreen(
                 )
             }
             itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+                val download = downloads.stateOf(track)
                 LibraryTrackRow(
                     track = track,
                     onClick = { onPlayTracks(tracks, index) },
                     onToggleFavorite = { onToggleFavorite(track) },
                     onAddToPlaylist = onAddToPlaylist,
+                    downloadStatus = download.status,
+                    downloadAction = download.menuAction,
+                    onDownloadAction = { action -> downloads.onAction(track, action) },
                 )
             }
         }

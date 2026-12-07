@@ -41,6 +41,7 @@ import app.sonvra.core.domain.SourceSearchGroup
 import app.sonvra.core.domain.Track
 import app.sonvra.ui.components.ExpressiveHeader
 import app.sonvra.ui.components.PillTabRow
+import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.library.AlbumGridCard
 import app.sonvra.ui.library.ArtistListRow
 import app.sonvra.ui.library.LibraryMessage
@@ -65,6 +66,7 @@ fun SearchScreen(
     onOpenAlbum: (Album) -> Unit,
     onOpenArtist: (Artist) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     var query by rememberSaveable { mutableStateOf(state.query) }
     var tab by rememberSaveable { mutableStateOf(SearchTab.SONGS) }
@@ -160,6 +162,7 @@ fun SearchScreen(
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
                     onAddToPlaylist = onAddToPlaylist,
+                    downloads = downloads,
                 )
 
                 SearchTab.ALBUMS -> SearchAlbumGrid(
@@ -190,6 +193,7 @@ private fun SearchSongList(
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     val remoteTracks = remote.filter { it.tracks.isNotEmpty() }
     if (tracks.isEmpty() && remoteTracks.isEmpty()) {
@@ -213,11 +217,15 @@ private fun SearchSongList(
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+            val download = downloads.stateOf(track)
             LibraryTrackRow(
                 track = track,
                 onClick = { onPlayTracks(tracks, index) },
                 onToggleFavorite = { onToggleFavorite(track) },
                 onAddToPlaylist = onAddToPlaylist,
+                downloadStatus = download.status,
+                downloadAction = download.menuAction,
+                onDownloadAction = { action -> downloads.onAction(track, action) },
                 loading = loadingTrack.matches(track),
             )
         }
@@ -238,6 +246,7 @@ private fun SearchSongList(
                 group.tracks,
                 key = { index, track -> "${group.sourceId}:${track.id}:$index" },
             ) { index, track ->
+                val download = downloads.stateOf(track)
                 LibraryTrackRow(
                     track = track,
                     onClick = { onPlayTracks(group.tracks, index) },
@@ -245,6 +254,9 @@ private fun SearchSongList(
                     showFavorite = false,
                     onAddToPlaylist = onAddToPlaylist,
                     sourceLabel = group.sourceName,
+                    downloadStatus = download.status,
+                    downloadAction = download.menuAction,
+                    onDownloadAction = { action -> downloads.onAction(track, action) },
                     loading = loadingTrack.matches(track),
                 )
             }

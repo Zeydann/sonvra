@@ -60,7 +60,6 @@ data class LibraryUiState(
     val libraryAlbums: List<Album> = emptyList(),
     val libraryArtists: List<Artist> = emptyList(),
     val favorites: List<Track> = emptyList(),
-    val downloads: List<Track> = emptyList(),
     val recent: List<Track> = emptyList(),
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
@@ -119,10 +118,7 @@ class LibraryViewModel @Inject constructor(
         Lists(songs, favorites, albums, artists)
     }
 
-    private val extras: Flow<Pair<List<Track>, List<Track>>> = combine(
-        repository.downloadedTracks(),
-        repository.recentTracks(RECENT_LIMIT),
-    ) { downloads, recent -> downloads to recent }
+    private val recent: Flow<List<Track>> = repository.recentTracks(RECENT_LIMIT)
 
     val views: StateFlow<LibraryViews> = combine(
         settingsRepository.libraryView(LibrarySurface.SONGS),
@@ -148,14 +144,14 @@ class LibraryViewModel @Inject constructor(
 
     private data class Core(
         val lists: Lists,
-        val extras: Pair<List<Track>, List<Track>>,
+        val recent: List<Track>,
         val viewed: Viewed,
         val views: LibraryViews,
     )
 
-    private val core: Flow<Core> = combine(lists, extras, viewedLists, views) {
-            current, extra, viewed, currentViews ->
-        Core(current, extra, viewed, currentViews)
+    private val core: Flow<Core> = combine(lists, recent, viewedLists, views) {
+            current, recentTracks, viewed, currentViews ->
+        Core(current, recentTracks, viewed, currentViews)
     }
 
     val state: StateFlow<LibraryUiState> = combine(
@@ -181,8 +177,7 @@ class LibraryViewModel @Inject constructor(
             libraryAlbums = current.viewed.albums,
             libraryArtists = current.viewed.artists,
             favorites = current.lists.favorites,
-            downloads = current.extras.first,
-            recent = current.extras.second,
+            recent = current.recent,
             albums = current.lists.albums,
             artists = current.lists.artists,
             views = current.views,

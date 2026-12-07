@@ -38,6 +38,7 @@ import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.BrowseKind
 import app.sonvra.core.domain.SourcePlaylist
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.library.LibraryTrackRow
 import app.sonvra.ui.library.trackSubtitle
 
@@ -51,6 +52,7 @@ fun SourceBrowseScreen(
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToQueue: (List<Track>) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val kind = runCatching { BrowseKind.valueOf(viewModel.kindName) }
@@ -117,6 +119,7 @@ fun SourceBrowseScreen(
                 onPlayTracks = onPlayTracks,
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylist = onAddToPlaylist,
+                downloads = downloads,
             )
         }
     }
@@ -130,6 +133,7 @@ private fun BrowseBody(
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToQueue: (List<Track>) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     val page = state.page
     when (kind) {
@@ -168,12 +172,16 @@ private fun BrowseBody(
                 }
             }
             items(page.tracks, key = { "${it.sourceId}:${it.id}" }) { track ->
+                val download = downloads.stateOf(track)
                 LibraryTrackRow(
                     track = track,
                     onClick = { onPlayTracks(page.tracks, page.tracks.indexOf(track)) },
                     onToggleFavorite = {},
                     showFavorite = false,
                     onAddToPlaylist = onAddToPlaylist,
+                    downloadStatus = download.status,
+                    downloadAction = download.menuAction,
+                    onDownloadAction = { action -> downloads.onAction(track, action) },
                 )
             }
         }

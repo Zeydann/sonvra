@@ -92,6 +92,8 @@ import app.sonvra.core.domain.BrowseKind
 import app.sonvra.core.designsystem.theme.effectsSpec
 import app.sonvra.core.designsystem.theme.spatialSpec
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import app.sonvra.ui.downloads.DownloadActions
+import app.sonvra.ui.downloads.DownloadsUiState
 import app.sonvra.ui.player.QueueSheet
 import app.sonvra.ui.search.SearchScreen
 import app.sonvra.ui.settings.SettingsScreen
@@ -119,6 +121,13 @@ fun SonvraApp(
     onClearLyricsCache: () -> Unit,
     onWifiQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
     onMobileQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
+    onDownloadQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
+    onDownloadWifiOnlyChange: (Boolean) -> Unit,
+    onYoutubeDownloadsAllowedChange: (Boolean) -> Unit,
+    onClearDownloads: () -> Unit,
+    onYtDownloadsNoticeSeen: () -> Unit,
+    downloads: DownloadsUiState,
+    downloadActions: DownloadActions,
     lyricsState: LyricsUiState,
     onRequestLyrics: (Track) -> Unit,
     onRetryLyrics: (Track) -> Unit,
@@ -203,6 +212,7 @@ fun SonvraApp(
                     progress = progress,
                     actions = actions,
                     lyricsState = lyricsState,
+                    downloads = downloadActions,
                     backProgress = backProgress,
                     onCollapse = { expanded = false },
                     onOpenQueue = { queueVisible = true },
@@ -236,6 +246,12 @@ fun SonvraApp(
                     onClearLyricsCache = onClearLyricsCache,
                     onWifiQualityChange = onWifiQualityChange,
                     onMobileQualityChange = onMobileQualityChange,
+                    onDownloadQualityChange = onDownloadQualityChange,
+                    onDownloadWifiOnlyChange = onDownloadWifiOnlyChange,
+                    onYoutubeDownloadsAllowedChange = onYoutubeDownloadsAllowedChange,
+                    onClearDownloads = onClearDownloads,
+                    downloads = downloads,
+                    downloadActions = downloadActions,
                     onRequestPermission = requestAudioPermission,
                     onOpenAppSettings = openAppSettings,
                     onExpandPlayer = { expanded = true },
@@ -277,6 +293,12 @@ fun SonvraApp(
     if (!settings.ytNoticeSeen && settings.ytMusicEnabled) {
         YoutubeMusicNoticeDialog(onDismiss = onYtNoticeSeen)
     }
+
+    // Only one warning at a time: the YouTube Music notice owns the screen
+    // until the user dismisses it.
+    if (settings.youtubeDownloadsAllowed && settings.ytNoticeSeen && !settings.ytDownloadsNoticeSeen) {
+        YoutubeDownloadsNoticeDialog(onDismiss = onYtDownloadsNoticeSeen)
+    }
 }
 
 @Composable
@@ -306,6 +328,20 @@ private fun YoutubeMusicNoticeDialog(onDismiss: () -> Unit) {
 
 private const val README_URL = "https://github.com/Zeydann/sonvra#youtube-music-unofficial"
 
+@Composable
+private fun YoutubeDownloadsNoticeDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.yt_downloads_notice_title)) },
+        text = { Text(stringResource(R.string.yt_downloads_notice_body)) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.yt_downloads_notice_dismiss))
+            }
+        },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun MainScaffold(
@@ -328,6 +364,12 @@ private fun MainScaffold(
     onClearLyricsCache: () -> Unit,
     onWifiQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
     onMobileQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
+    onDownloadQualityChange: (app.sonvra.core.domain.QualityLevel) -> Unit,
+    onDownloadWifiOnlyChange: (Boolean) -> Unit,
+    onYoutubeDownloadsAllowedChange: (Boolean) -> Unit,
+    onClearDownloads: () -> Unit,
+    downloads: DownloadsUiState,
+    downloadActions: DownloadActions,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onExpandPlayer: () -> Unit,
@@ -428,6 +470,7 @@ private fun MainScaffold(
                             navController.navigate(ArtistDetailRoute(artist.name))
                         },
                         onAddToPlaylist = onAddToPlaylist,
+                        downloads = downloadActions,
                     )
                 }
                 composable<LibraryRoute> {
@@ -462,6 +505,8 @@ private fun MainScaffold(
                         },
                         onUndoDeletePlaylist = playlistViewModel::undoDelete,
                         onDismissUndoDelete = playlistViewModel::dismissUndo,
+                        downloads = downloads,
+                        downloadActions = downloadActions,
                         currentTrack = playbackState.current,
                     )
                 }
@@ -478,6 +523,7 @@ private fun MainScaffold(
                         onPlayTracks = actions.onPlayTracks,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
                         onAddToPlaylist = onAddToPlaylist,
+                        downloads = downloadActions,
                     )
                 }
                 composable<RemoteAlbumRoute> { entry ->
@@ -494,6 +540,7 @@ private fun MainScaffold(
                         onRetry = { remoteAlbumViewModel.load(route.sourceId, route.albumId) },
                         onPlayTracks = actions.onPlayTracks,
                         onAddToPlaylist = onAddToPlaylist,
+                        downloads = downloadActions,
                     )
                 }
                 composable<ArtistDetailRoute> { entry ->
@@ -509,6 +556,7 @@ private fun MainScaffold(
                         onPlayTracks = actions.onPlayTracks,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
                         onAddToPlaylist = onAddToPlaylist,
+                        downloads = downloadActions,
                     )
                 }
                 composable<PlaylistDetailRoute> { entry ->
@@ -532,6 +580,7 @@ private fun MainScaffold(
                             playlistViewModel.moveEntry(route.playlistId, from, to)
                         },
                         onAddEntryToQueue = { track -> actions.onAddToQueue(listOf(track)) },
+                        downloads = downloadActions,
                     )
                 }
                 composable<SettingsRoute> {
@@ -546,6 +595,11 @@ private fun MainScaffold(
                         onOpenSources = { navController.navigate(SourcesRoute) },
                         onWifiQualityChange = onWifiQualityChange,
                         onMobileQualityChange = onMobileQualityChange,
+                        onDownloadQualityChange = onDownloadQualityChange,
+                        onDownloadWifiOnlyChange = onDownloadWifiOnlyChange,
+                        onYoutubeDownloadsAllowedChange = onYoutubeDownloadsAllowedChange,
+                        onClearDownloads = onClearDownloads,
+                        downloads = downloads.storage,
                     )
                 }
                 composable<SourcesRoute> {
@@ -579,6 +633,7 @@ private fun MainScaffold(
                         onPlayTracks = actions.onPlayTracks,
                         onAddToQueue = actions.onAddToQueue,
                         onAddToPlaylist = onAddToPlaylist,
+                        downloads = downloadActions,
                     )
                 }
             }

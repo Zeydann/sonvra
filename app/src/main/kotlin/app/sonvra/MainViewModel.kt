@@ -80,6 +80,22 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setMobileQuality(level) }
     }
 
+    fun setDownloadQuality(level: QualityLevel) {
+        viewModelScope.launch { settingsRepository.setDownloadQuality(level) }
+    }
+
+    fun setDownloadWifiOnly(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setDownloadWifiOnly(enabled) }
+    }
+
+    fun setYoutubeDownloadsAllowed(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setYoutubeDownloadsAllowed(enabled) }
+    }
+
+    fun markYtDownloadsNoticeSeen() {
+        viewModelScope.launch { settingsRepository.setYtDownloadsNoticeSeen() }
+    }
+
     private companion object {
         const val DEBUG_SOURCE_ID = "debug-tones"
     }

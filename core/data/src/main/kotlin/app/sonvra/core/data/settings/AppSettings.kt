@@ -24,4 +24,6 @@ data class AppSettings(
     val downloadWifiOnly: Boolean = true,
     /** The unofficial YouTube Music download switch, off until asked for. */
     val youtubeDownloadsAllowed: Boolean = false,
+    /** True once the one-time warning for YouTube Music downloads was shown. */
+    val ytDownloadsNoticeSeen: Boolean = false,
 )

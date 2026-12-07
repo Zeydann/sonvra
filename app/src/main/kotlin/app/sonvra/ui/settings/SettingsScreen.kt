@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Palette
@@ -62,11 +63,13 @@ import app.sonvra.core.data.settings.ThemeMode
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.domain.DownloadStorage
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.ui.components.ExpressiveHeader
 import app.sonvra.ui.components.SegmentedCard
 import app.sonvra.ui.components.SegmentedGroup
 import app.sonvra.ui.components.TonalIconBadge
+import app.sonvra.ui.downloads.downloadStorageLabel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -81,31 +84,63 @@ fun SettingsScreen(
     onYtMusicEnabledChange: (Boolean) -> Unit,
     onWifiQualityChange: (QualityLevel) -> Unit,
     onMobileQualityChange: (QualityLevel) -> Unit,
+    onDownloadQualityChange: (QualityLevel) -> Unit,
+    onDownloadWifiOnlyChange: (Boolean) -> Unit,
+    onYoutubeDownloadsAllowedChange: (Boolean) -> Unit,
+    onClearDownloads: () -> Unit,
+    downloads: DownloadStorage,
 ) {
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val cacheClearedMessage = stringResource(R.string.settings_lyrics_cache_cleared)
+    val downloadsClearedMessage = stringResource(R.string.settings_download_cleared)
     var qualityTarget by remember { mutableStateOf<QualityTarget?>(null) }
+    var confirmClearDownloads by remember { mutableStateOf(false) }
+
+    if (confirmClearDownloads) {
+        AlertDialog(
+            onDismissRequest = { confirmClearDownloads = false },
+            title = { Text(stringResource(R.string.settings_download_clear_title)) },
+            text = { Text(stringResource(R.string.settings_download_clear_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClearDownloads = false
+                        onClearDownloads()
+                        scope.launch { snackbarHostState.showSnackbar(downloadsClearedMessage) }
+                    },
+                ) {
+                    Text(stringResource(R.string.settings_download_clear_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearDownloads = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 
     qualityTarget?.let { target ->
         QualityDialog(
             title = stringResource(
-                if (target == QualityTarget.WIFI) {
-                    R.string.settings_quality_wifi
-                } else {
-                    R.string.settings_quality_mobile
+                when (target) {
+                    QualityTarget.WIFI -> R.string.settings_quality_wifi
+                    QualityTarget.MOBILE -> R.string.settings_quality_mobile
+                    QualityTarget.DOWNLOAD -> R.string.settings_download_quality
                 },
             ),
-            selected = if (target == QualityTarget.WIFI) {
-                settings.wifiQuality
-            } else {
-                settings.mobileQuality
+            selected = when (target) {
+                QualityTarget.WIFI -> settings.wifiQuality
+                QualityTarget.MOBILE -> settings.mobileQuality
+                QualityTarget.DOWNLOAD -> settings.downloadQuality
             },
             onSelect = { level ->
                 when (target) {
                     QualityTarget.WIFI -> onWifiQualityChange(level)
                     QualityTarget.MOBILE -> onMobileQualityChange(level)
+                    QualityTarget.DOWNLOAD -> onDownloadQualityChange(level)
                 }
                 qualityTarget = null
             },
@@ -209,6 +244,75 @@ fun SettingsScreen(
                             top = SonvraSpacing.Small,
                         ),
                     )
+                }
+
+                item {
+                    SettingsSection(stringResource(R.string.settings_downloads)) {
+                        ActionSetting(
+                            icon = Icons.Filled.Download,
+                            title = stringResource(R.string.settings_download_quality),
+                            description = settings.downloadQuality.label(),
+                            onClick = { qualityTarget = QualityTarget.DOWNLOAD },
+                        )
+                        SwitchSetting(
+                            icon = Icons.Filled.Wifi,
+                            title = stringResource(R.string.settings_download_wifi_only),
+                            description = stringResource(R.string.settings_download_wifi_only_desc),
+                            checked = settings.downloadWifiOnly,
+                            enabled = true,
+                            onCheckedChange = onDownloadWifiOnlyChange,
+                        )
+                        if (settings.ytMusicEnabled) {
+                            SwitchSetting(
+                                icon = Icons.Filled.Cloud,
+                                title = stringResource(R.string.settings_ytmusic_downloads),
+                                description = stringResource(R.string.settings_ytmusic_downloads_desc),
+                                checked = settings.youtubeDownloadsAllowed,
+                                enabled = true,
+                                onCheckedChange = onYoutubeDownloadsAllowedChange,
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_download_quality_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            start = SonvraSpacing.Small,
+                            end = SonvraSpacing.Small,
+                            top = SonvraSpacing.Small,
+                        ),
+                    )
+                }
+
+                item {
+                    SettingsSection(stringResource(R.string.settings_download_storage)) {
+                        SegmentedCard {
+                            SettingsRow(
+                                title = if (downloads.count == 0) {
+                                    stringResource(R.string.settings_download_empty)
+                                } else {
+                                    downloadStorageLabel(downloads)
+                                },
+                                subtitle = null,
+                                badge = {
+                                    TonalIconBadge(
+                                        icon = Icons.Filled.Storage,
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                },
+                            )
+                        }
+                        if (downloads.count > 0) {
+                            ActionSetting(
+                                icon = Icons.Filled.Delete,
+                                title = stringResource(R.string.settings_download_clear),
+                                description = stringResource(R.string.settings_download_clear_desc),
+                                onClick = { confirmClearDownloads = true },
+                            )
+                        }
+                    }
                 }
 
                 item {
@@ -447,7 +551,7 @@ private fun tonalBadge(icon: ImageVector) {
     )
 }
 
-private enum class QualityTarget { WIFI, MOBILE }
+private enum class QualityTarget { WIFI, MOBILE, DOWNLOAD }
 
 @Composable
 private fun QualityLevel.label(): String = stringResource(
@@ -528,6 +632,11 @@ private fun SettingsScreenPreview() {
             onYtMusicEnabledChange = {},
             onWifiQualityChange = {},
             onMobileQualityChange = {},
+            onDownloadQualityChange = {},
+            onDownloadWifiOnlyChange = {},
+            onYoutubeDownloadsAllowedChange = {},
+            onClearDownloads = {},
+            downloads = DownloadStorage(),
         )
     }
 }

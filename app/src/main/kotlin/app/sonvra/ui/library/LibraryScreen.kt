@@ -47,6 +47,9 @@ import app.sonvra.core.domain.Track
 import app.sonvra.ui.components.ExpressiveHeader
 import app.sonvra.ui.components.PillTabRow
 import app.sonvra.ui.components.TonalCircleAction
+import app.sonvra.ui.downloads.DownloadActions
+import app.sonvra.ui.downloads.DownloadsList
+import app.sonvra.ui.downloads.DownloadsUiState
 
 private enum class LibraryTab(@param:StringRes val labelRes: Int) {
     SONGS(R.string.filter_songs),
@@ -80,6 +83,8 @@ fun LibraryScreen(
     onDeletePlaylist: (Playlist) -> Unit,
     onUndoDeletePlaylist: () -> Unit,
     onDismissUndoDelete: () -> Unit,
+    downloads: DownloadsUiState,
+    downloadActions: DownloadActions,
     currentTrack: Track? = null,
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.SONGS) }
@@ -96,24 +101,11 @@ fun LibraryScreen(
             },
         )
 
-        if (!state.permissionGranted) {
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                LibraryPermissionPrompt(
-                    onRequestPermission = onRequestPermission,
-                    onOpenAppSettings = onOpenAppSettings,
-                )
-            }
-            return@Column
-        }
-
-        if (state.scanning) {
+        if (tab != LibraryTab.DOWNLOADS && state.scanning) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
-        if (state.error != null) {
+        if (tab != LibraryTab.DOWNLOADS && state.error != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -154,6 +146,19 @@ fun LibraryScreen(
                 ),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
+                if (!state.permissionGranted && tab != LibraryTab.DOWNLOADS) {
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LibraryPermissionPrompt(
+                            onRequestPermission = onRequestPermission,
+                            onOpenAppSettings = onOpenAppSettings,
+                        )
+                    }
+                    return@Column
+                }
+
                 when (tab) {
                     LibraryTab.SONGS -> LibraryViewBar(
                         surface = LibrarySurface.SONGS,
@@ -194,6 +199,7 @@ fun LibraryScreen(
                             onPlayTracks = onPlayTracks,
                             onToggleFavorite = onToggleFavorite,
                             onAddToPlaylist = onAddToPlaylist,
+                            downloads = downloadActions,
                             currentTrack = currentTrack,
                         )
 
@@ -214,17 +220,21 @@ fun LibraryScreen(
                             onPlayTracks = onPlayTracks,
                             onToggleFavorite = onToggleFavorite,
                             onAddToPlaylist = onAddToPlaylist,
+                            downloads = downloadActions,
                             currentTrack = currentTrack,
                         )
 
-                        LibraryTab.DOWNLOADS -> SongList(
-                            tracks = state.downloads,
-                            emptyTitle = R.string.library_downloads_empty_title,
-                            emptyBody = R.string.library_downloads_empty_body,
-                            onPlayTracks = onPlayTracks,
-                            onToggleFavorite = onToggleFavorite,
-                            onAddToPlaylist = onAddToPlaylist,
+                        LibraryTab.DOWNLOADS -> DownloadsList(
+                            state = downloads,
                             currentTrack = currentTrack,
+                            onPlayTrack = { track ->
+                                val tracks = downloads.completedTracks
+                                val index = tracks.indexOfFirst {
+                                    it.sourceId == track.sourceId && it.id == track.id
+                                }
+                                if (index >= 0) onPlayTracks(tracks, index)
+                            },
+                            onAction = downloadActions.onAction,
                         )
 
                         LibraryTab.PLAYLISTS -> PlaylistsTabContent(
@@ -252,6 +262,7 @@ private fun SongList(
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onAddToPlaylist: ((Track) -> Unit)? = null,
+    downloads: DownloadActions = DownloadActions(),
     currentTrack: Track? = null,
 ) {
     if (tracks.isEmpty()) {
@@ -274,11 +285,15 @@ private fun SongList(
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+            val download = downloads.stateOf(track)
             LibraryTrackRow(
                 track = track,
                 onClick = { onPlayTracks(tracks, index) },
                 onToggleFavorite = { onToggleFavorite(track) },
                 onAddToPlaylist = onAddToPlaylist,
+                downloadStatus = download.status,
+                downloadAction = download.menuAction,
+                onDownloadAction = { action -> downloads.onAction(track, action) },
                 current = currentTrack.matches(track),
             )
         }
@@ -378,7 +393,6 @@ private fun LibraryScreenPreview() {
                 permissionGranted = true,
                 songs = previewTracks,
                 favorites = previewTracks.take(1),
-                downloads = previewTracks,
                 albums = listOf(
                     Album(
                         id = "1",
@@ -410,6 +424,8 @@ private fun LibraryScreenPreview() {
             onDeletePlaylist = {},
             onUndoDeletePlaylist = {},
             onDismissUndoDelete = {},
+            downloads = DownloadsUiState(),
+            downloadActions = DownloadActions(),
         )
     }
 }
@@ -439,6 +455,8 @@ private fun LibraryPermissionPreview() {
             onDeletePlaylist = {},
             onUndoDeletePlaylist = {},
             onDismissUndoDelete = {},
+            downloads = DownloadsUiState(),
+            downloadActions = DownloadActions(),
         )
     }
 }

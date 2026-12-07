@@ -47,6 +47,7 @@ class SettingsRepository @Inject constructor(
                     ?: QualityLevel.LOSSLESS,
                 downloadWifiOnly = preferences[Keys.downloadWifiOnly] ?: true,
                 youtubeDownloadsAllowed = preferences[Keys.youtubeDownloadsAllowed] ?: false,
+                ytDownloadsNoticeSeen = preferences[Keys.ytDownloadsNoticeSeen] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -102,6 +103,10 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.youtubeDownloadsAllowed] = enabled }
     }
 
+    suspend fun setYtDownloadsNoticeSeen() {
+        dataStore.edit { it[Keys.ytDownloadsNoticeSeen] = true }
+    }
+
     private fun String.toQuality(): QualityLevel =
         QualityLevel.entries.firstOrNull { it.name == this } ?: QualityLevel.HIGH
 
@@ -153,5 +158,6 @@ class SettingsRepository @Inject constructor(
         val downloadQuality = stringPreferencesKey("download_quality")
         val downloadWifiOnly = booleanPreferencesKey("download_wifi_only")
         val youtubeDownloadsAllowed = booleanPreferencesKey("youtube_downloads_allowed")
+        val ytDownloadsNoticeSeen = booleanPreferencesKey("yt_downloads_notice_seen")
     }
 }

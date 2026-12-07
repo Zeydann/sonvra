@@ -49,7 +49,14 @@ import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
+import app.sonvra.core.domain.DownloadStatus
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.downloads.DownloadAction
+import app.sonvra.ui.downloads.downloadActionIcon
+import app.sonvra.ui.downloads.downloadActionLabel
+import app.sonvra.ui.downloads.downloadStatusIcon
+import app.sonvra.ui.downloads.downloadStatusLabel
+import app.sonvra.ui.downloads.showsDownloadIndicator
 import app.sonvra.ui.player.TrackArtwork
 
 @Composable
@@ -86,6 +93,9 @@ fun LibraryTrackRow(
     sourceLabel: String? = null,
     loading: Boolean = false,
     current: Boolean = false,
+    downloadStatus: DownloadStatus? = null,
+    downloadAction: DownloadAction? = null,
+    onDownloadAction: ((DownloadAction) -> Unit)? = null,
 ) {
     val container = if (current) {
         MaterialTheme.colorScheme.primaryContainer
@@ -155,6 +165,22 @@ fun LibraryTrackRow(
             )
             Spacer(Modifier.width(SonvraSpacing.Small))
         }
+        if (showsDownloadIndicator(downloadStatus)) {
+            downloadStatusIcon(downloadStatus)?.let { icon ->
+                Icon(
+                    imageVector = icon,
+                    contentDescription = downloadStatusLabel(downloadStatus),
+                    tint = when (downloadStatus) {
+                        DownloadStatus.FAILED -> MaterialTheme.colorScheme.error
+                        DownloadStatus.COMPLETED -> MaterialTheme.colorScheme.primary
+                        else -> secondary
+                    },
+                    modifier = Modifier
+                        .padding(start = SonvraSpacing.Small)
+                        .size(SonvraSizes.Glyph),
+                )
+            }
+        }
         if (showFavorite) {
             IconButton(onClick = onToggleFavorite) {
                 Icon(
@@ -178,7 +204,7 @@ fun LibraryTrackRow(
                 )
             }
         }
-        if (onAddToPlaylist != null) {
+        if (onAddToPlaylist != null || (downloadAction != null && onDownloadAction != null)) {
             var menuOpen by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
@@ -192,19 +218,36 @@ fun LibraryTrackRow(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.playlist_add_to)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.PlaylistAdd,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            menuOpen = false
-                            onAddToPlaylist(track)
-                        },
-                    )
+                    if (downloadAction != null && onDownloadAction != null) {
+                        DropdownMenuItem(
+                            text = { Text(downloadActionLabel(downloadAction)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = downloadActionIcon(downloadAction),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onDownloadAction(downloadAction)
+                            },
+                        )
+                    }
+                    if (onAddToPlaylist != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.playlist_add_to)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.PlaylistAdd,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onAddToPlaylist(track)
+                            },
+                        )
+                    }
                 }
             }
         }

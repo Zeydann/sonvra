@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -76,6 +77,13 @@ import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.QueueDrag
 import app.sonvra.ui.components.ExpressiveTopBar
 import app.sonvra.ui.components.TonalCircleAction
+import app.sonvra.ui.downloads.DownloadAction
+import app.sonvra.ui.downloads.DownloadActions
+import app.sonvra.ui.downloads.downloadActionIcon
+import app.sonvra.ui.downloads.downloadActionLabel
+import app.sonvra.ui.downloads.downloadStatusIcon
+import app.sonvra.ui.downloads.downloadStatusLabel
+import app.sonvra.ui.downloads.showsDownloadIndicator
 import app.sonvra.ui.player.TrackArtwork
 
 @Composable
@@ -292,6 +300,7 @@ fun PlaylistDetailScreen(
     onRemoveEntry: (Long) -> Unit,
     onMoveEntry: (Int, Int) -> Unit,
     onAddEntryToQueue: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     var renameDialog by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -364,6 +373,11 @@ fun PlaylistDetailScreen(
                     onPlayTracks = onPlayTracks,
                     onShuffle = onShuffle,
                     onAddToQueue = onAddToQueue,
+                    onDownloadAll = if (available.any { downloads.stateOf(it).canDownload }) {
+                        { downloads.onDownloadAll(available) }
+                    } else {
+                        null
+                    },
                 )
             }
             itemsIndexed(
@@ -478,6 +492,17 @@ fun PlaylistDetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    val download = downloads.stateOf(entry.track)
+                    if (showsDownloadIndicator(download.status)) {
+                        downloadStatusIcon(download.status)?.let { icon ->
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = downloadStatusLabel(download.status),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(SonvraSizes.Glyph),
+                            )
+                        }
+                    }
                     PlaylistEntryMenu(
                         entry = entry,
                         canMoveUp = index > 0,
@@ -486,6 +511,10 @@ fun PlaylistDetailScreen(
                         onMoveUp = { onMoveEntry(index, index - 1) },
                         onMoveDown = { onMoveEntry(index, index + 1) },
                         onRemove = { onRemoveEntry(entry.entryId) },
+                        downloadAction = download.menuAction,
+                        onDownloadAction = { action ->
+                            downloads.onAction(entry.track, action)
+                        },
                     )
                 }
             }
@@ -513,6 +542,7 @@ private fun PlaylistHeader(
     onPlayTracks: (List<Track>, Int) -> Unit,
     onShuffle: (List<Track>) -> Unit,
     onAddToQueue: (List<Track>) -> Unit,
+    onDownloadAll: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -572,6 +602,14 @@ private fun PlaylistHeader(
                     onClick = { onAddToQueue(available) },
                     enabled = available.isNotEmpty(),
                 )
+                if (onDownloadAll != null) {
+                    TonalCircleAction(
+                        icon = Icons.Filled.Download,
+                        contentDescription = stringResource(R.string.download_all),
+                        onClick = onDownloadAll,
+                        enabled = available.isNotEmpty(),
+                    )
+                }
             }
         }
     }
@@ -586,6 +624,8 @@ private fun PlaylistEntryMenu(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
+    downloadAction: DownloadAction? = null,
+    onDownloadAction: ((DownloadAction) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -593,9 +633,25 @@ private fun PlaylistEntryMenu(
             Icon(
                 imageVector = Icons.Filled.MoreVert,
                 contentDescription = stringResource(R.string.track_more_actions),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (downloadAction != null && onDownloadAction != null) {
+                DropdownMenuItem(
+                    text = { Text(downloadActionLabel(downloadAction)) },
+                    onClick = {
+                        open = false
+                        onDownloadAction(downloadAction)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = downloadActionIcon(downloadAction),
+                            contentDescription = null,
+                        )
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.playlist_add_to_queue)) },
                 onClick = {

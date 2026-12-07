@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -18,6 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.core.data.settings.ThemeMode
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.ui.SonvraApp
+import app.sonvra.ui.downloads.DownloadActions
+import app.sonvra.ui.downloads.DownloadsViewModel
+import app.sonvra.ui.downloads.TrackDownloadState
 import app.sonvra.ui.library.LibraryViewModel
 import app.sonvra.ui.library.PlaylistViewModel
 import app.sonvra.ui.player.LyricsViewModel
@@ -37,11 +41,28 @@ class MainActivity : ComponentActivity() {
             val libraryViewModel: LibraryViewModel = hiltViewModel()
             val playlistViewModel: PlaylistViewModel = hiltViewModel()
             val lyricsViewModel: LyricsViewModel = hiltViewModel()
+            val downloadsViewModel: DownloadsViewModel = hiltViewModel()
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
             val playbackState by playbackViewModel.state.collectAsStateWithLifecycle()
             val playbackProgress = playbackViewModel.progress
             val debugTracks by mainViewModel.debugTracks.collectAsStateWithLifecycle()
             val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
+            val downloads by downloadsViewModel.state.collectAsStateWithLifecycle()
+
+            // Rebuilt whenever the download rows change so every list gets the
+            // current status without each row subscribing on its own.
+            val downloadActions = remember(downloads) {
+                DownloadActions(
+                    stateOf = { track ->
+                        TrackDownloadState(
+                            status = downloads.statusOf(track),
+                            canDownload = downloads.canDownload(track),
+                        )
+                    },
+                    onAction = downloadsViewModel::onAction,
+                    onDownloadAll = downloadsViewModel::downloadAll,
+                )
+            }
 
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -86,6 +107,13 @@ class MainActivity : ComponentActivity() {
                     },
                     onWifiQualityChange = mainViewModel::setWifiQuality,
                     onMobileQualityChange = mainViewModel::setMobileQuality,
+                    onDownloadQualityChange = mainViewModel::setDownloadQuality,
+                    onDownloadWifiOnlyChange = mainViewModel::setDownloadWifiOnly,
+                    onYoutubeDownloadsAllowedChange = mainViewModel::setYoutubeDownloadsAllowed,
+                    onClearDownloads = downloadsViewModel::clearAll,
+                    onYtDownloadsNoticeSeen = mainViewModel::markYtDownloadsNoticeSeen,
+                    downloads = downloads,
+                    downloadActions = downloadActions,
                     lyricsState = lyricsState,
                     onRequestLyrics = lyricsViewModel::load,
                     onRetryLyrics = { track ->

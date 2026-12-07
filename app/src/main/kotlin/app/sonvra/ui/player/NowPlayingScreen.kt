@@ -95,6 +95,9 @@ import app.sonvra.core.playback.RepeatMode
 import app.sonvra.core.domain.LyricLine
 import app.sonvra.core.domain.Track
 import app.sonvra.ui.components.TonalCircleAction
+import app.sonvra.ui.downloads.DownloadActions
+import app.sonvra.ui.downloads.downloadActionIcon
+import app.sonvra.ui.downloads.downloadActionLabel
 
 private enum class PlayerPanel { Controls, Lyrics, Queue }
 
@@ -112,6 +115,7 @@ fun NowPlayingScreen(
     onRequestLyrics: (Track) -> Unit,
     onRetryLyrics: (Track) -> Unit,
     modifier: Modifier = Modifier,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     val current = state.current
     val playbackProgress by progress.collectAsStateWithLifecycle()
@@ -159,6 +163,7 @@ fun NowPlayingScreen(
                     onCollapse = onCollapse,
                     onOpenStats = onOpenStats,
                     onAddToPlaylist = onAddToPlaylist,
+                    downloads = downloads,
                     onRetryLyrics = { current?.let(onRetryLyrics) },
                 )
             } else {
@@ -175,6 +180,7 @@ fun NowPlayingScreen(
                     onOpenQueue = onOpenQueue,
                     onOpenStats = onOpenStats,
                     onAddToPlaylist = onAddToPlaylist,
+                    downloads = downloads,
                     onRetryLyrics = { current?.let(onRetryLyrics) },
                 )
             }
@@ -197,6 +203,7 @@ private fun PortraitContent(
     onOpenStats: () -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onRetryLyrics: () -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -230,6 +237,7 @@ private fun PortraitContent(
                     onClick = { current?.let(onAddToPlaylist) },
                     enabled = current != null,
                 )
+                DownloadCircleAction(downloads = downloads, track = current)
             }
         }
 
@@ -302,6 +310,16 @@ private fun PortraitContent(
 }
 
 @Composable
+private fun DownloadCircleAction(downloads: DownloadActions, track: Track?) {
+    val action = track?.let { downloads.stateOf(it).primaryAction } ?: return
+    TonalCircleAction(
+        icon = downloadActionIcon(action),
+        contentDescription = downloadActionLabel(action),
+        onClick = { if (track != null) downloads.onAction(track, action) },
+    )
+}
+
+@Composable
 private fun TwoPaneContent(
     state: PlaybackUiState,
     current: Track?,
@@ -317,6 +335,7 @@ private fun TwoPaneContent(
     onOpenStats: () -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onRetryLyrics: () -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     val panel = when {
         showLyrics -> PlayerPanel.Lyrics
@@ -383,6 +402,7 @@ private fun TwoPaneContent(
                                 actions = actions,
                                 onOpenStats = onOpenStats,
                                 onAddToPlaylist = onAddToPlaylist,
+                                downloads = downloads,
                             )
                             PlayerPanel.Lyrics -> LyricsPane(
                                 state = lyricsState,
@@ -417,6 +437,7 @@ private fun ControlsPane(
     actions: PlaybackActions,
     onOpenStats: () -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     Column(
         modifier = Modifier
@@ -436,6 +457,7 @@ private fun ControlsPane(
                     onClick = { current?.let(onAddToPlaylist) },
                     enabled = current != null,
                 )
+                DownloadCircleAction(downloads = downloads, track = current)
             },
         )
         IssueRow(state, actions)

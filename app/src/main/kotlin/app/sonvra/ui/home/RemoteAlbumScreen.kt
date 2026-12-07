@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.library.LibraryTrackRow
 import app.sonvra.ui.player.TrackArtwork
 
@@ -49,6 +50,7 @@ fun RemoteAlbumScreen(
     onRetry: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     Scaffold(
         topBar = {
@@ -87,6 +89,7 @@ fun RemoteAlbumScreen(
                     state = state,
                     onPlayTracks = onPlayTracks,
                     onAddToPlaylist = onAddToPlaylist,
+                    downloads = downloads,
                 )
             }
         }
@@ -98,6 +101,7 @@ private fun RemoteAlbumContent(
     state: RemoteAlbumUiState,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    downloads: DownloadActions = DownloadActions(),
 ) {
     val album = state.album ?: return
     val tracks = state.tracks
@@ -157,12 +161,16 @@ private fun RemoteAlbumContent(
             }
         }
         itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+            val download = downloads.stateOf(track)
             LibraryTrackRow(
                 track = track,
                 onClick = { onPlayTracks(tracks, index) },
                 onToggleFavorite = {},
                 showFavorite = false,
                 onAddToPlaylist = onAddToPlaylist,
+                downloadStatus = download.status,
+                downloadAction = download.menuAction,
+                onDownloadAction = { action -> downloads.onAction(track, action) },
             )
         }
     }

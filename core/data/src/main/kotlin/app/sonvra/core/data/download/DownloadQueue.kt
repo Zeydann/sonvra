@@ -17,6 +17,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /**
  * Everything the UI calls to add, pause, resume, cancel or remove a download.
@@ -47,9 +49,30 @@ class DownloadQueue @Inject constructor(
         )
     }
 
+    /**
+     * Sources that may be downloaded from, recomputed whenever the configured
+     * rows or the relevant settings change. The UI asks this once per track
+     * instead of resolving a source for every row.
+     */
+    fun downloadableSources(): Flow<Set<String>> =
+        combine(registry.configs, settings.settings) { configs, _ ->
+            val allowed = mutableSetOf<String>()
+            for (config in configs) {
+                if (canDownload(config.id)) allowed += config.id
+            }
+            allowed
+        }
+
     /** Inserts the row and makes sure a run is scheduled. */
     suspend fun start(record: DownloadRecord) {
         repository.enqueue(record)
+        schedule()
+    }
+
+    /** Inserts every row, then schedules once for the whole batch. */
+    suspend fun startAll(records: List<DownloadRecord>) {
+        if (records.isEmpty()) return
+        records.forEach { repository.enqueue(it) }
         schedule()
     }
 
