@@ -116,6 +116,29 @@ class DownloadFileStoreTest {
     }
 
     @Test
+    fun deleteFilesAlsoRemovesTheChunksOfAParallelPart() {
+        val record = record()
+        val part = store.partFile(record, "webm").also {
+            it.parentFile?.mkdirs()
+            it.writeBytes(ByteArray(4))
+        }
+        val chunks = listOf(
+            File(part.parentFile, part.name + ".0-1048575.chunk").also { it.writeBytes(ByteArray(4)) },
+            File(part.parentFile, part.name + ".1048576-2097151.chunk").also { it.writeBytes(ByteArray(4)) },
+        )
+        val otherTrack = store.partFile(record(trackId = "other"), "webm")
+        val otherChunk = File(otherTrack.parentFile, otherTrack.name + ".0-9.chunk")
+            .also { it.writeBytes(ByteArray(4)) }
+
+        store.deleteFiles(record.copy(partPath = part.absolutePath))
+
+        assertFalse(part.exists())
+        chunks.forEach { assertFalse(it.exists()) }
+        assertTrue("another track's chunk was deleted", otherChunk.exists())
+        otherChunk.delete()
+    }
+
+    @Test
     fun deleteFilesIgnoresAPathOutsideTheDownloadRoot() {
         val outside = File(context.cacheDir, "keep-me.txt").also {
             it.parentFile?.mkdirs()

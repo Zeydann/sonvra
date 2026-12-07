@@ -8,12 +8,19 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody
@@ -73,6 +80,13 @@ fun interface DownloadTransport {
  * - `401/403/410` asks the caller for a fresh signed URL and restarts on it,
  *   because a new URL is a different stream and bytes must not be spliced;
  * - a cleartext redirect is blocked by the shared client's tag gate.
+ *
+ * Once the total size is known and the remainder is large, the bytes are
+ * fetched as parallel range requests. Per-connection servers (YouTube's
+ * googlevideo caps a single stream at roughly the media bitrate) then scale
+ * with the number of connections instead of taking minutes per track. Chunks
+ * land in sibling files and are appended to the `.part` in order, so a crash
+ * still leaves a contiguous prefix that resumes normally.
  *
  * No progress or URL ever reaches a log. [onProgress] gets (done, total) with
  * total `0` while unknown.
@@ -178,15 +192,39 @@ class ResumableDownloader : DownloadTransport {
             }
         }
 
+        // The queued row sometimes already knows the size. Skip the probe and
+        // go straight to chunks; a range-less server falls back below.
+        if (expected != null && expected > 0L && expected - start >= PARALLEL_THRESHOLD_BYTES) {
+            when (val chunked = chunked(client, request, start, expected, null, part, onProgress)) {
+                is Chunked.Done -> return chunked.attempt
+                is Chunked.Ignored -> Unit
+            }
+        }
+
+        return sequential(client, request, start, onProgress)
+    }
+
+    /**
+     * The single-request path. It also learns the size from the response and,
+     * when the remainder is big, hands the transfer to [chunked] before writing
+     * anything; if chunks are refused the same open body is written instead.
+     */
+    private suspend fun sequential(
+        client: OkHttpClient,
+        request: DownloadRequest,
+        start: Long,
+        onProgress: suspend (Long, Long) -> Unit,
+    ): Attempt {
+        val part = request.partFile
+        val expected = request.expectedBytes
         val builder = Request.Builder()
             .url(request.url)
             .tag(SourceTag::class.java, SourceTag(request.sourceId))
         request.headers.forEach { (name, value) -> builder.header(name, value) }
         if (start > 0L) builder.header("Range", "bytes=$start-")
 
-        val call = client.newCall(builder.build())
         val response = try {
-            call.execute()
+            client.newCall(builder.build()).execute()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: IOException) {
@@ -248,7 +286,13 @@ class ResumableDownloader : DownloadTransport {
                 total = if (length >= 0L) length else expected ?: -1L
                 append = false
             }
-            start = base
+
+            if (total > 0L && total - base >= PARALLEL_THRESHOLD_BYTES) {
+                when (val chunked = chunked(client, request, base, total, mime, part, onProgress)) {
+                    is Chunked.Done -> return chunked.attempt
+                    is Chunked.Ignored -> Unit // keep reading this body sequentially
+                }
+            }
 
             val written = try {
                 writeBody(body, part, append, base, total, onProgress)
@@ -286,6 +330,253 @@ class ResumableDownloader : DownloadTransport {
                 )
             }
             return Attempt.Done(finalize(part, received, mime))
+        }
+    }
+
+    private sealed interface Chunked {
+        data class Done(val attempt: Attempt) : Chunked
+
+        /** The server answered a range request with the whole file. */
+        data object Ignored : Chunked
+    }
+
+    private data class ChunkRange(val start: Long, val end: Long) {
+        val length: Long get() = end - start + 1L
+    }
+
+    /**
+     * Fetch [total] - [start] bytes with up to [WORKERS] parallel range
+     * requests, each into its own temp file. Files are appended to the `.part`
+     * in order afterwards, so the part is a valid prefix when anything fails.
+     */
+    private suspend fun chunked(
+        client: OkHttpClient,
+        request: DownloadRequest,
+        start: Long,
+        total: Long,
+        mime: String?,
+        part: File,
+        onProgress: suspend (Long, Long) -> Unit,
+    ): Chunked {
+        val partLength = part.lengthOrZero()
+        if (partLength != start) {
+            if (start == 0L) part.delete() else return Chunked.Ignored
+        }
+        // Size the chunks so a normal 3-5 MB track still opens all four
+        // connections: a fixed 2 MiB chunk would leave a 3.6 MB file with only
+        // two, and the whole point is that each connection is capped by the
+        // server. Big files use up to [MAX_CHUNK_BYTES] per request.
+        val chunkBytes = ((total - start + WORKERS - 1) / WORKERS)
+            .coerceIn(MIN_CHUNK_BYTES, MAX_CHUNK_BYTES)
+        val chunks = buildList {
+            var offset = start
+            while (offset < total) {
+                val end = minOf(total, offset + chunkBytes) - 1L
+                add(ChunkRange(offset, end))
+                offset = end + 1L
+            }
+        }
+        if (chunks.size < 2) return Chunked.Ignored
+
+        // The range is part of the name, so a run that was killed can hand its
+        // bytes to the next attempt, and chunks left over from a different
+        // layout (or a different file size) are swept instead of resumed.
+        val tempFiles = chunks.map { chunk -> chunkFile(part, chunk) }
+        sweepChunks(part, tempFiles.mapTo(HashSet()) { it.name })
+        val resumedBytes = chunks.indices.sumOf { index ->
+            tempFiles[index].lengthOrZero().coerceAtMost(chunks[index].length)
+        }
+
+        val done = AtomicLong(start + resumedBytes)
+        val reported = AtomicLong(start + resumedBytes)
+        val lastReportAt = AtomicLong(System.currentTimeMillis())
+        val reportMutex = Mutex()
+
+        suspend fun reportIfDue(force: Boolean = false) {
+            val now = System.currentTimeMillis()
+            val current = done.get()
+            if (!force &&
+                current - reported.get() < REPORT_BYTES &&
+                now - lastReportAt.get() < REPORT_INTERVAL_MS
+            ) {
+                return
+            }
+            reportMutex.withLock {
+                val latest = done.get()
+                val at = System.currentTimeMillis()
+                if (!force &&
+                    latest - reported.get() < REPORT_BYTES &&
+                    at - lastReportAt.get() < REPORT_INTERVAL_MS
+                ) {
+                    return@withLock
+                }
+                reported.set(latest)
+                lastReportAt.set(at)
+                onProgress(latest, total)
+            }
+        }
+
+        try {
+            coroutineScope {
+                onProgress(start + resumedBytes, total)
+                chunks.mapIndexed { index, chunk ->
+                    async(Dispatchers.IO) {
+                        fetchChunk(client, request, chunk, tempFiles[index]) { bytes ->
+                            done.addAndGet(bytes)
+                            reportIfDue()
+                        }
+                    }
+                }.awaitAll()
+
+                FileOutputStream(part, true).use { out ->
+                    chunks.forEachIndexed { index, chunk ->
+                        val temp = tempFiles[index]
+                        if (temp.length() != chunk.length) {
+                            throw IOException("chunk $index ended short")
+                        }
+                        temp.inputStream().use { input -> input.copyTo(out, BUFFER_BYTES) }
+                        temp.delete()
+                    }
+                    out.flush()
+                    out.fd.sync()
+                }
+                if (part.length() != total) throw IOException("merged size mismatch")
+                onProgress(total, total)
+            }
+            return Chunked.Done(Attempt.Done(finalize(part, total, mime)))
+        } catch (ignored: RangesIgnoredException) {
+            // The sequential body has to start at byte zero, so the chunk files
+            // of this attempt are dead weight.
+            tempFiles.forEach { runCatching { it.delete() } }
+            return Chunked.Ignored
+        } catch (expired: ChunkExpiredException) {
+            return Chunked.Done(Attempt.Expired(expired.detail))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (status: HttpStatusException) {
+            return Chunked.Done(
+                Attempt.Done(
+                    DownloadOutcome.Failure(
+                        failure = httpFailure(status.code),
+                        detail = "HTTP ${status.code}",
+                        bytesDone = part.lengthOrZero(),
+                    ),
+                ),
+            )
+        } catch (error: IOException) {
+            return Chunked.Done(
+                Attempt.Done(
+                    DownloadOutcome.Failure(
+                        failure = error.toDownloadFailure(),
+                        detail = error.javaClass.simpleName,
+                        bytesDone = part.lengthOrZero(),
+                    ),
+                ),
+            )
+        }
+    }
+
+    private fun chunkFile(part: File, chunk: ChunkRange): File =
+        File(part.parentFile, "${part.name}.${chunk.start}-${chunk.end}.chunk")
+
+    /** Drops chunks of a layout that no longer matches this file. */
+    private fun sweepChunks(part: File, keep: Set<String>) {
+        val prefix = part.name + "."
+        part.parentFile?.listFiles()?.forEach { file ->
+            val name = file.name
+            if (name.startsWith(prefix) && name.endsWith(".chunk") && name !in keep) {
+                runCatching { file.delete() }
+            }
+        }
+    }
+
+    private suspend fun fetchChunk(
+        client: OkHttpClient,
+        request: DownloadRequest,
+        chunk: ChunkRange,
+        target: File,
+        advance: suspend (Long) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        currentCoroutineContext().ensureActive()
+        // A private connection pool guarantees a separate TCP connection, so a
+        // per-connection throttle cannot multiplex everything onto one socket.
+        val worker = client.newBuilder().connectionPool(ConnectionPool()).build()
+        try {
+            var attempts = 0
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                var written = target.lengthOrZero()
+                if (written > chunk.length) {
+                    target.delete()
+                    written = 0L
+                }
+                if (written == chunk.length) return@withContext
+                val start = chunk.start + written
+                val builder = Request.Builder()
+                    .url(request.url)
+                    .tag(SourceTag::class.java, SourceTag(request.sourceId))
+                    .header("Range", "bytes=$start-${chunk.end}")
+                request.headers.forEach { (name, value) -> builder.header(name, value) }
+                try {
+                    worker.newCall(builder.build()).execute().use { resp ->
+                        when (resp.code) {
+                            HTTP_PARTIAL -> {
+                                val range = ContentRange.parse(resp.header("Content-Range"))
+                                if (range == null || range.start != start) {
+                                    throw RangesIgnoredException()
+                                }
+                                FileOutputStream(target, written > 0L).use { out ->
+                                    val buffer = ByteArray(BUFFER_BYTES)
+                                    var streamed = written
+                                    resp.body.source().use { source ->
+                                        while (streamed < chunk.length) {
+                                            currentCoroutineContext().ensureActive()
+                                            val want =
+                                                minOf(buffer.size.toLong(), chunk.length - streamed).toInt()
+                                            val read = source.read(buffer, 0, want)
+                                            if (read == -1) break
+                                            out.write(buffer, 0, read)
+                                            streamed += read
+                                            advance(read.toLong())
+                                        }
+                                    }
+                                    out.flush()
+                                    out.fd.sync()
+                                }
+                                if (target.lengthOrZero() != chunk.length) {
+                                    throw IOException("chunk ended short")
+                                }
+                                return@withContext
+                            }
+                            HTTP_UNAUTHORIZED, HTTP_FORBIDDEN, HTTP_GONE ->
+                                throw ChunkExpiredException("HTTP ${resp.code}")
+                            // 200 means Range was ignored; 416 means the range
+                            // is no longer valid. Either way fall back to a
+                            // plain stream.
+                            else -> if (resp.code == 200 || resp.code == HTTP_RANGE_NOT_SATISFIABLE) {
+                                throw RangesIgnoredException()
+                            } else {
+                                throw HttpStatusException(resp.code)
+                            }
+                        }
+                    }
+                } catch (ignored: RangesIgnoredException) {
+                    throw ignored
+                } catch (expired: ChunkExpiredException) {
+                    throw expired
+                } catch (status: HttpStatusException) {
+                    // A 5xx is worth one more try from the same offset; a 4xx
+                    // is not, and was already mapped above.
+                    if (status.code !in 500..599 || attempts++ >= MAX_CHUNK_ATTEMPTS) throw status
+                } catch (error: IOException) {
+                    // The connection stalled mid-chunk. Keep the bytes already
+                    // written and ask for the rest, instead of failing a file
+                    // that is 90 % on disk.
+                    if (attempts++ >= MAX_CHUNK_ATTEMPTS) throw error
+                }
+            }
+        } finally {
+            runCatching { worker.connectionPool.evictAll() }
         }
     }
 
@@ -349,6 +640,10 @@ class ResumableDownloader : DownloadTransport {
         data class Expired(val detail: String?) : Attempt
     }
 
+    private class RangesIgnoredException : IOException("range ignored")
+    private class ChunkExpiredException(val detail: String) : Exception(detail)
+    private class HttpStatusException(val code: Int) : IOException("HTTP $code")
+
     private companion object {
         const val BUFFER_BYTES = 64 * 1024
         const val REPORT_BYTES = 256L * 1024L
@@ -361,6 +656,11 @@ class ResumableDownloader : DownloadTransport {
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_FORBIDDEN = 403
         const val HTTP_GONE = 410
+        const val WORKERS = 4
+        const val MIN_CHUNK_BYTES = 1L * 1024L * 1024L
+        const val MAX_CHUNK_BYTES = 10L * 1024L * 1024L
+        const val MAX_CHUNK_ATTEMPTS = 2
+        const val PARALLEL_THRESHOLD_BYTES = 2L * 1024L * 1024L
     }
 }
 

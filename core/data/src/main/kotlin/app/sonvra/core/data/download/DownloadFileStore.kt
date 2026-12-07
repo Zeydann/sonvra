@@ -54,15 +54,29 @@ class DownloadFileStore @Inject constructor(
     }
 
     /**
-     * Deletes the finalized audio, the `.part` and the copied artwork. A path
-     * outside the download root is ignored, so a corrupted row cannot point the
-     * cleaner at an unrelated file.
+     * Deletes the finalized audio, the `.part`, its chunk files and the copied
+     * artwork. A path outside the download root is ignored, so a corrupted row
+     * cannot point the cleaner at an unrelated file.
      */
     fun deleteFiles(record: DownloadRecord) {
         listOfNotNull(record.filePath, record.partPath, record.artworkPath).forEach { path ->
             if (path.isBlank()) return@forEach
             val file = File(path)
-            if (isInsideRoot(file)) file.delete()
+            if (!isInsideRoot(file)) return@forEach
+            file.delete()
+            if (path == record.partPath) deleteChunks(file)
+        }
+    }
+
+    /** A parallel download keeps one temp file per range next to the part. */
+    private fun deleteChunks(part: File) {
+        val prefix = part.name + "."
+        part.parentFile?.listFiles()?.forEach { sibling ->
+            if (sibling.name.startsWith(prefix) && sibling.name.endsWith(".chunk") &&
+                isInsideRoot(sibling)
+            ) {
+                sibling.delete()
+            }
         }
     }
 

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- Debug-only harness for `adb shell content call` against the
+             app.sonvra.debug.probe authority. It has to be exported for adb to
+             reach it, and it only makes outbound requests to a fixed URL. -->
+        <provider
+            android:name=".debug.ThroughputProbeProvider"
+            android:authorities="app.sonvra.debug.probe"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+    </application>
+
+</manifest>
