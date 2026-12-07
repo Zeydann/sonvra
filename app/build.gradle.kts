@@ -1,9 +1,36 @@
-﻿plugins {
+﻿import java.util.Properties
+
+plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+}
+
+/**
+ * Mirrors the resolution in :account-google so the exported redirect activity
+ * gets the same scheme the OAuth request was built with. Kept out of version
+ * control; see local.properties.example.
+ */
+fun googleRedirectScheme(): String {
+    val local = rootProject.file("local.properties")
+    val fromFile = if (local.exists()) {
+        Properties()
+            .apply { local.inputStream().use { load(it) } }
+            .getProperty("sonvra.google.clientId")
+    } else {
+        null
+    }
+    val clientId = ((findProperty("sonvra.google.clientId") as String?)
+        ?: fromFile
+        ?: System.getenv("SONVRA_GOOGLE_CLIENT_ID")
+        ?: "").trim()
+    return if (clientId.endsWith(".apps.googleusercontent.com")) {
+        "com.googleusercontent.apps." + clientId.removeSuffix(".apps.googleusercontent.com")
+    } else {
+        "app.sonvra.googleoauth"
+    }
 }
 
 android {
@@ -20,6 +47,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        manifestPlaceholders["googleOAuthRedirectScheme"] = googleRedirectScheme()
     }
 
     buildFeatures {
@@ -53,6 +82,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":account-google"))
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))
@@ -69,6 +99,7 @@ dependencies {
     implementation(libs.androidx.splashscreen)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.hilt.work)
 

@@ -41,6 +41,29 @@
             </intent-filter>
         </activity>
 
+        <!-- OAuth redirect. A custom scheme can only be delivered to an
+             exported component; the repository rejects any callback whose
+             scheme, path, state or nonce does not match the live request.
+             AppLinkUrlError wants a host, which a custom-scheme redirect has
+             by definition no use for. -->
+        <activity
+            android:name="app.sonvra.account.google.GoogleRedirectActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter tools:ignore="AppLinkUrlError">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:path="/oauth2redirect"
+                    android:scheme="${googleOAuthRedirectScheme}" />
+            </intent-filter>
+        </activity>
+
         <!-- Exported so system media controls and Android Auto can bind. Media3
              enforces controller permissions on the session itself. -->
         <service

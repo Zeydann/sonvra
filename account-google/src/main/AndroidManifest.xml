@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      AppAuth ships an activity and a receiver that pick up a redirect by scheme
+      alone. Sonvra does not use either: its own redirect activity checks the
+      scheme, path, state and nonce before a code is exchanged. Removing the
+      library components keeps one redirect entry point in the app instead of
+      two, and drops the appAuthRedirectScheme placeholder requirement.
+    -->
+    <application>
+        <activity
+            android:name="net.openid.appauth.AuthorizationManagementActivity"
+            tools:node="remove" />
+        <activity
+            android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            tools:node="remove" />
+    </application>
+
+</manifest>

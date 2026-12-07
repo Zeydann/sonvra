@@ -21,6 +21,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Sonvra"
 
+include(":account-google")
 include(":app")
 include(":core:data")
 include(":core:designsystem")
