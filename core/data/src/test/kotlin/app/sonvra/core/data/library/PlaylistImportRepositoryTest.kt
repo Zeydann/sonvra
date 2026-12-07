@@ -3,16 +3,27 @@ package app.sonvra.core.data.library
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.sonvra.core.domain.ImportMatchStatus
+import app.sonvra.core.domain.ImportReviewItem
+import app.sonvra.core.domain.ImportSource
 import app.sonvra.core.domain.ImportedPlaylist
+import app.sonvra.core.domain.PlaylistImportProgress
+import app.sonvra.core.domain.PlaylistImportReview
+import app.sonvra.core.domain.PlaylistImportWriter
 import app.sonvra.core.domain.PlaylistRemoteInfo
 import app.sonvra.core.domain.ResyncMode
+import app.sonvra.core.domain.SourceError
+import app.sonvra.core.domain.SourceResult
 import app.sonvra.core.domain.Track
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.cancellation.CancellationException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -181,5 +192,48 @@ class PlaylistImportRepositoryTest {
         assertEquals(999L, result.localPlaylistId)
         assertEquals(0, result.added)
         assertEquals(2, result.skipped)
+    }
+
+    private fun review(vararg ids: String) = PlaylistImportReview(
+        source = ImportSource.YOUTUBE_ACCOUNT,
+        remotePlaylistId = "PL1",
+        title = "Mix",
+        items = ids.mapIndexed { index, id ->
+            ImportReviewItem(
+                position = index,
+                videoId = id,
+                title = "Song $id",
+                artist = "Artist",
+                status = ImportMatchStatus.MATCHED,
+                track = track(id),
+            )
+        },
+    )
+
+    @Test
+    fun cancellingBeforeTheWriteLeavesNoPlaylist() = runTest {
+        val writer = PlaylistImportWriter(repository)
+        val job = launch {
+            writer.importNew("Mix", review("a", "b")) { progress ->
+                if (progress is PlaylistImportProgress.Writing && progress.done == 0) {
+                    throw CancellationException("user cancelled")
+                }
+            }
+        }
+        job.join()
+
+        assertTrue(job.isCancelled)
+        assertTrue(repository.playlists().first().isEmpty())
+    }
+
+    @Test
+    fun anEmptyReviewFailsWithoutWriting() = runTest {
+        val writer = PlaylistImportWriter(repository)
+
+        val result = writer.importNew("Mix", review())
+
+        assertTrue(result is SourceResult.Failed)
+        assertTrue((result as SourceResult.Failed).error is SourceError.InvalidInput)
+        assertTrue(repository.playlists().first().isEmpty())
     }
 }
