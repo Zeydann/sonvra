@@ -152,21 +152,61 @@ internal class YoutubeMusicSource(
             return@withContext SourceResult.Failed(SourceError.InvalidInput("artwork host"))
         }
         sourceCall {
-            val request = Request.Builder()
-                .url(YoutubeMusicMapper.resizedArtworkUrl(coverArtId, sizePx))
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw HttpResponseException(
-                    org.schabi.newpipe.extractor.downloader.Response(
-                        response.code,
-                        response.message,
-                        response.headers.toMultimap(),
-                        "",
-                        request.url.toString(),
-                    ),
-                )
-                response.body.bytes()
+            var failure: Exception? = null
+            val candidates = YoutubeMusicMapper.thumbnailCandidates(coverArtId, sizePx)
+                .map { YoutubeMusicMapper.resizedArtworkUrl(it, sizePx) }
+                .distinct()
+            for (candidate in candidates) {
+                val request = Request.Builder().url(candidate).build()
+                val response = try {
+                    client.newCall(request).execute()
+                } catch (error: java.io.IOException) {
+                    // Offline or DNS trouble: another rendition will not help.
+                    throw error
+                }
+                response.use {
+                    if (!it.isSuccessful) {
+                        failure = HttpResponseException(
+                            org.schabi.newpipe.extractor.downloader.Response(
+                                it.code,
+                                it.message,
+                                it.headers.toMultimap(),
+                                "",
+                                request.url.toString(),
+                            ),
+                        )
+                        return@use
+                    }
+                    val bytes = it.body.bytes()
+                    // A placeholder rendition is worse than the smaller real one.
+                    val width = JpegDimensions.width(bytes)
+                    val isVideoThumb = candidate.contains("ytimg.com") && candidate.contains("/vi")
+                    if (isVideoThumb && !candidate.contains("hqdefault") &&
+                        width != null && width < 320
+                    ) {
+                        failure = HttpResponseException(
+                            org.schabi.newpipe.extractor.downloader.Response(
+                                it.code,
+                                "placeholder rendition",
+                                it.headers.toMultimap(),
+                                "",
+                                request.url.toString(),
+                            ),
+                        )
+                        return@use
+                    }
+                    return@sourceCall bytes
+                }
             }
+            throw failure ?: HttpResponseException(
+                org.schabi.newpipe.extractor.downloader.Response(
+                    404,
+                    "no artwork rendition",
+                    emptyMap<String, MutableList<String>>(),
+                    "",
+                    coverArtId,
+                ),
+            )
         }
     }
 

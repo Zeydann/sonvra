@@ -69,6 +69,39 @@ class YoutubeMusicMapperTest {
     }
 
     @Test
+    fun thumbnailCandidatesUpgradeTheRenditionAndKeepTheSignature() {
+        val hq = "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg?sqp=abc&rs=def"
+        assertEquals(
+            listOf(
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/maxresdefault.jpg?sqp=abc&rs=def",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/sddefault.jpg?sqp=abc&rs=def",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg?sqp=abc&rs=def",
+            ),
+            YoutubeMusicMapper.thumbnailCandidates(hq, 944),
+        )
+        assertEquals(
+            listOf(
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/sddefault.jpg?sqp=abc&rs=def",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg?sqp=abc&rs=def",
+            ),
+            YoutubeMusicMapper.thumbnailCandidates(hq, 300),
+        )
+        // A shelf tile already fits in the default rendition, so nothing changes.
+        assertEquals(
+            listOf(hq),
+            YoutubeMusicMapper.thumbnailCandidates(hq, 172),
+        )
+    }
+
+    @Test
+    fun thumbnailCandidatesLeaveOtherUrlsAlone() {
+        val avatar = "https://yt3.googleusercontent.com/x=x=w120-h120-l90-rj"
+        assertEquals(listOf(avatar), YoutubeMusicMapper.thumbnailCandidates(avatar, 944))
+        assertEquals(listOf(avatar), YoutubeMusicMapper.thumbnailCandidates(avatar, null))
+        assertEquals(listOf(avatar), YoutubeMusicMapper.thumbnailCandidates(avatar, 0))
+    }
+
+    @Test
     fun playlistIdIsReadFromAlbumAndMixUrls() {
         assertEquals(
             "OLAK5uy_l3yCl4IOFKJ4vpj2jl6_gL3gZQOJPVP3w",

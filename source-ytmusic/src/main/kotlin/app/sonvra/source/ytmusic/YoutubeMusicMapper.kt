@@ -61,6 +61,30 @@ internal object YoutubeMusicMapper {
         return raw.replace(SIZE_SUFFIX, "=w$target-h$target-l90-rj")
     }
 
+    /**
+     * `i.ytimg.com/vi/<id>/hqdefault.jpg` is only 480×360, and its dark bars
+     * leave a 268 px square once trimmed. That is not enough for a tablet-sized
+     * hero, so ask for a bigger rendition of the same video first and fall back
+     * when YouTube never generated it (404 for older uploads).
+     *
+     * The query string carries the CDN signature and is kept as-is; only the
+     * file name changes, so the host allowlist still applies.
+     */
+    fun thumbnailCandidates(raw: String, sizePx: Int?): List<String> {
+        if (sizePx == null || sizePx <= 0) return listOf(raw)
+        val match = VIDEO_THUMBNAIL.find(raw) ?: return listOf(raw)
+        val prefix = match.groupValues[1]
+        val extension = match.groupValues[3]
+        val suffix = match.groupValues[4]
+        val bySize = when {
+            // Effective square after trimming the bars: hq 268, sd 360, maxres 720.
+            sizePx <= 268 -> listOf("hqdefault")
+            sizePx <= 360 -> listOf("sddefault", "hqdefault")
+            else -> listOf("maxresdefault", "sddefault", "hqdefault")
+        }
+        return (bySize.map { "$prefix$it.$extension$suffix" } + raw).distinct()
+    }
+
     /** Playlist id from a `…/playlist?list=` URL, used by album cards. */
     fun playlistIdFromUrl(raw: String?): String? {
         val uri = runCatching { URI(raw ?: return null) }.getOrNull() ?: return null
@@ -68,6 +92,10 @@ internal object YoutubeMusicMapper {
     }
 
     private val SIZE_SUFFIX = Regex("=w\\d+-h\\d+(-[A-Za-z0-9-]+)*$")
+    private val VIDEO_THUMBNAIL = Regex(
+        "^(https://[^/]+/vi(?:_webp)?/[A-Za-z0-9_-]+/)([a-z0-9]+)\\.(jpg|webp)(\\?\\S*)?$",
+        RegexOption.IGNORE_CASE,
+    )
     private val PLAYLIST_ID = Regex("[A-Za-z0-9_-]{6,80}")
 
     private val ALLOWED_ARTWORK_HOSTS = listOf(

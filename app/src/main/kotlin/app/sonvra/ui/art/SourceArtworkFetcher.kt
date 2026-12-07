@@ -31,6 +31,7 @@ class SourceArtworkFetcher(
         val size = options.size.width.pxOrElse { 0 }.takeIf { it > 0 }
         val result = repository.coverArt(reference.sourceId, reference.artworkId, size)
         val bytes = (result as? SourceResult.Success)?.value ?: return null
+        ArtworkSizeLog.fetched(reference.artworkId, size, bytes.size)
         return SourceFetchResult(
             source = ImageSource(Buffer().write(bytes), options.fileSystem),
             mimeType = null,
