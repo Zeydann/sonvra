@@ -23,7 +23,14 @@ interface TrackPlayDao {
     )
     fun observeStats(sourceId: String, sourceTrackId: String): kotlinx.coroutines.flow.Flow<TrackPlayEntity?>
 
-    @Query("SELECT * FROM track_play_stats ORDER BY lastPlayedAtMs DESC LIMIT :limit")
+    /**
+     * `rowid` breaks ties: two plays can land in the same millisecond, and the
+     * upsert replaces the row, so the later play is the newer one.
+     */
+    @Query(
+        "SELECT * FROM track_play_stats " +
+            "ORDER BY lastPlayedAtMs DESC, rowid DESC LIMIT :limit",
+    )
     suspend fun recentPlays(limit: Int): List<TrackPlayEntity>
 
     /**
@@ -44,7 +51,7 @@ interface TrackPlayDao {
             "LEFT JOIN library_tracks t " +
             "ON s.sourceId = 'local' AND s.sourceTrackId = t.id " +
             "WHERE s.lastPlayedAtMs > 0 AND (t.id IS NOT NULL OR s.title != '') " +
-            "ORDER BY s.lastPlayedAtMs DESC LIMIT :limit",
+            "ORDER BY s.lastPlayedAtMs DESC, s.rowid DESC LIMIT :limit",
     )
     fun observeRecentPlays(limit: Int): kotlinx.coroutines.flow.Flow<List<RecentPlayRow>>
 }
