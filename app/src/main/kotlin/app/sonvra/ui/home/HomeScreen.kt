@@ -978,3 +978,74 @@ private fun HomeSkeletonPreview() {
         }
     }
 }
+
+@Composable
+private fun HomeAuthenticatedPreviewContent(dark: Boolean) {
+    SonvraTheme(darkTheme = dark, dynamicColor = false, amoled = false) {
+        HomeScreen(
+            feed = HomeFeed(
+                sections = listOf(
+                    HomeSection(
+                        id = "hero",
+                        type = HomeSectionType.HERO,
+                        tracks = previewTracks.map { HomeTrack(it) },
+                    ),
+                    HomeSection(
+                        id = "auth:0",
+                        type = HomeSectionType.AUTHENTICATED_HOME,
+                        title = "Quick picks",
+                        tracks = previewTracks.map { HomeTrack(it) },
+                        isRemote = true,
+                        isAuthenticated = true,
+                    ),
+                    HomeSection(
+                        id = "discovery:0",
+                        type = HomeSectionType.PUBLIC_DISCOVERY,
+                        title = "Trending songs",
+                        tracks = previewTracks.map { HomeTrack(it) },
+                        isRemote = true,
+                        isAuthenticated = false,
+                    ),
+                    HomeSection(
+                        id = "auth:error",
+                        type = HomeSectionType.AUTHENTICATED_HOME,
+                        title = "Listen again",
+                        isRemote = true,
+                        isAuthenticated = true,
+                        error = true,
+                    ),
+                ),
+            ),
+            isRefreshing = false,
+            refreshFailed = false,
+            library = LibraryUiState(permissionGranted = true, songs = previewTracks),
+            debugTracks = emptyList(),
+            onRequestPermission = {},
+            onOpenAppSettings = {},
+            onRefresh = {},
+            onPlayTracks = { _, _ -> },
+            onAddToPlaylist = {},
+            onOpenAlbum = {},
+            onOpenMoodQuery = {},
+            onShowAll = {},
+        )
+    }
+}
+
+@Preview(name = "Authenticated Home light", showBackground = true, heightDp = 960)
+@Composable
+private fun HomeAuthenticatedLightPreview() {
+    HomeAuthenticatedPreviewContent(dark = false)
+}
+
+@Preview(name = "Authenticated Home dark", showBackground = true, heightDp = 960)
+@Composable
+private fun HomeAuthenticatedDarkPreview() {
+    HomeAuthenticatedPreviewContent(dark = true)
+}
+
+@Preview(name = "Authenticated Home 200%", showBackground = true, heightDp = 960, fontScale = 2f)
+@Composable
+private fun HomeAuthenticatedLargeFontPreview() {
+    HomeAuthenticatedPreviewContent(dark = false)
+}
