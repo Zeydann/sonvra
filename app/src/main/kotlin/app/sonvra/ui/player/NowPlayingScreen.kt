@@ -34,20 +34,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -105,6 +104,8 @@ import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.core.playback.RepeatMode
 import app.sonvra.core.domain.LyricLine
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.components.ExpressiveActionSheet
+import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.components.TonalCircleAction
 import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.downloads.downloadActionIcon
@@ -259,7 +260,7 @@ private fun PortraitContent(
                         onClick = onOpenQueue,
                     )
                     TonalCircleAction(
-                        icon = Icons.Filled.PlaylistAdd,
+                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
                         contentDescription = stringResource(R.string.playlist_add_to),
                         onClick = { current?.let(onAddToPlaylist) },
                         enabled = current != null,
@@ -416,38 +417,42 @@ private fun CompactLyricsPlayer(
             }
             Spacer(Modifier.width(SonvraSpacing.ExtraSmall))
             DownloadCircleAction(downloads = downloads, track = current)
-            Box {
-                TonalCircleAction(
-                    icon = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.track_more_actions),
-                    onClick = { overflowOpen = true },
+            TonalCircleAction(
+                icon = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.track_more_actions),
+                onClick = { overflowOpen = true },
+            )
+            if (overflowOpen) {
+                ExpressiveActionSheet(
+                    onDismiss = { overflowOpen = false },
+                    title = current?.title,
+                    subtitle = current?.artist,
+                    actions = buildList {
+                        if (current != null) {
+                            add(
+                                ExpressiveMenuAction(
+                                    label = stringResource(R.string.playlist_add_to),
+                                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                    onClick = { onAddToPlaylist(current) },
+                                ),
+                            )
+                        }
+                        add(
+                            ExpressiveMenuAction(
+                                label = stringResource(R.string.stats_title),
+                                icon = Icons.Filled.Info,
+                                onClick = onOpenStats,
+                            ),
+                        )
+                        add(
+                            ExpressiveMenuAction(
+                                label = stringResource(R.string.queue_title),
+                                icon = Icons.AutoMirrored.Filled.List,
+                                onClick = onOpenQueue,
+                            ),
+                        )
+                    },
                 )
-                DropdownMenu(
-                    expanded = overflowOpen,
-                    onDismissRequest = { overflowOpen = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.playlist_add_to)) },
-                        onClick = {
-                            overflowOpen = false
-                            current?.let(onAddToPlaylist)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.stats_title)) },
-                        onClick = {
-                            overflowOpen = false
-                            onOpenStats()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.queue_title)) },
-                        onClick = {
-                            overflowOpen = false
-                            onOpenQueue()
-                        },
-                    )
-                }
             }
         }
 
@@ -686,7 +691,7 @@ private fun ControlsPane(
             skeleton = state.loading && current == null,
             trailing = {
                 TonalCircleAction(
-                    icon = Icons.Filled.PlaylistAdd,
+                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
                     contentDescription = stringResource(R.string.playlist_add_to),
                     onClick = { current?.let(onAddToPlaylist) },
                     enabled = current != null,

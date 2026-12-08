@@ -1,5 +1,10 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package app.sonvra.ui.library
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -21,17 +26,19 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -54,9 +61,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -73,6 +84,9 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.effectsSpec
+import app.sonvra.core.designsystem.theme.groupedItemShape
+import app.sonvra.core.designsystem.theme.spatialSpec
 import app.sonvra.core.domain.DeletedPlaylist
 import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.PlaylistTrack
@@ -81,6 +95,8 @@ import app.sonvra.core.domain.ResyncMode
 import app.sonvra.core.domain.Track
 import app.sonvra.core.domain.YouTubeWebSessionState
 import app.sonvra.core.playback.QueueDrag
+import app.sonvra.ui.components.ExpressiveActionSheet
+import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.components.ExpressiveTopBar
 import app.sonvra.ui.components.TonalCircleAction
 import app.sonvra.ui.downloads.DownloadAction
@@ -209,9 +225,14 @@ fun PlaylistsTabContent(
                             }
                         }
                     } else {
-                        items(playlists, key = { it.id }) { playlist ->
+                        itemsIndexed(
+                            items = playlists,
+                            key = { _, playlist -> playlist.id },
+                            contentType = { _, _ -> "playlist" },
+                        ) { index, playlist ->
                             PlaylistRow(
                                 playlist = playlist,
+                                shape = groupedItemShape(index, playlists.size),
                                 onClick = { onOpenPlaylist(playlist) },
                                 onRename = { renameTarget = playlist },
                                 onDelete = { onDelete(playlist) },
@@ -280,12 +301,14 @@ fun PlaylistsTabContent(
                                         }
                                     }
                                     else -> {
-                                        items(
-                                            ytMusicState.playlists,
-                                            key = { "ytm-${it.id}" },
-                                        ) { summary ->
+                                        itemsIndexed(
+                                            items = ytMusicState.playlists,
+                                            key = { _, summary -> "ytm-${summary.id}" },
+                                            contentType = { _, _ -> "ytm_playlist" },
+                                        ) { index, summary ->
                                             YouTubeMusicPlaylistRow(
                                                 summary = summary,
+                                                shape = groupedItemShape(index, ytMusicState.playlists.size),
                                                 onImport = { onImportYtMusicPlaylist(summary) },
                                             )
                                         }
@@ -344,12 +367,13 @@ private fun PlaylistRow(
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    shape: Shape = SonvraShapes.Card,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(SonvraShapes.Card)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
             .padding(
@@ -377,32 +401,32 @@ private fun PlaylistRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.track_more_actions),
-                )
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_rename)) },
-                    onClick = {
-                        menuOpen = false
-                        onRename()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_delete)) },
-                    onClick = {
-                        menuOpen = false
-                        onDelete()
-                    },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
-                    },
-                )
-            }
+        IconButton(onClick = { menuOpen = true }) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.track_more_actions),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (menuOpen) {
+            ExpressiveActionSheet(
+                onDismiss = { menuOpen = false },
+                title = playlist.name,
+                subtitle = playlistCountDuration(playlist),
+                actions = listOf(
+                    ExpressiveMenuAction(
+                        label = stringResource(R.string.playlist_rename),
+                        icon = Icons.Filled.Edit,
+                        onClick = onRename,
+                    ),
+                    ExpressiveMenuAction(
+                        label = stringResource(R.string.playlist_delete),
+                        icon = Icons.Filled.Delete,
+                        destructive = true,
+                        onClick = onDelete,
+                    ),
+                ),
+            )
         }
     }
 }
@@ -456,6 +480,7 @@ private fun YouTubeMusicSectionHeader(
 private fun YouTubeMusicPlaylistRow(
     summary: RemotePlaylistSummary,
     onImport: () -> Unit,
+    shape: Shape = SonvraShapes.Card,
     skeleton: Boolean = false,
 ) {
     val importCd = stringResource(R.string.library_ytmusic_import_cd, summary.title)
@@ -463,7 +488,7 @@ private fun YouTubeMusicPlaylistRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = SonvraSizes.Large)
-            .clip(SonvraShapes.Card)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(enabled = !skeleton, onClick = onImport)
             .padding(
@@ -588,12 +613,28 @@ fun PlaylistDetailScreen(
     var resyncDialog by remember { mutableStateOf(false) }
     val playlist = state.playlist
     val available = state.tracks.filter { it.isAvailable }.map { it.track }
-    val rowHeight = 64.dp
-    val rowHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
+    val rowHeight = 68.dp
+    val rowPitchPx = with(LocalDensity.current) { (rowHeight + SonvraSpacing.Hairline).toPx() }
+    val haptic = LocalHapticFeedback.current
     val moveUpLabel = stringResource(R.string.playlist_move_up)
     val moveDownLabel = stringResource(R.string.playlist_move_down)
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
+
+    val hoverIndex = draggingIndex?.let { from ->
+        QueueDrag.targetIndex(
+            from = from,
+            dragDyPx = dragOffset,
+            rowHeightPx = rowPitchPx.toInt().coerceAtLeast(1),
+            size = state.tracks.size,
+        )
+    }
+
+    LaunchedEffect(hoverIndex) {
+        if (draggingIndex != null && hoverIndex != null && hoverIndex != draggingIndex) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     if (resyncDialog) {
         AlertDialog(
@@ -633,43 +674,46 @@ fun PlaylistDetailScreen(
             title = playlist?.name ?: stringResource(R.string.library_playlists),
             onBack = onBack,
             actions = {
-                Box {
-                    TonalCircleAction(
-                        icon = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.track_more_actions),
-                        onClick = { menuOpen = true },
-                    )
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        if (playlist?.remote != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.playlist_update_remote)) },
-                                onClick = {
-                                    menuOpen = false
-                                    resyncDialog = true
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.playlist_rename)) },
-                            onClick = {
-                                menuOpen = false
-                                renameDialog = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.playlist_delete)) },
-                            onClick = {
-                                menuOpen = false
-                                onDelete()
-                            },
-                            leadingIcon = {
-                                Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
-                            },
-                        )
-                    }
-                }
+                TonalCircleAction(
+                    icon = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.track_more_actions),
+                    onClick = { menuOpen = true },
+                )
             },
         )
+        if (menuOpen) {
+            ExpressiveActionSheet(
+                onDismiss = { menuOpen = false },
+                title = playlist?.name ?: stringResource(R.string.library_playlists),
+                subtitle = playlist?.let { playlistCountDuration(it) },
+                actions = buildList {
+                    if (playlist?.remote != null) {
+                        add(
+                            ExpressiveMenuAction(
+                                label = stringResource(R.string.playlist_update_remote),
+                                icon = Icons.Filled.Refresh,
+                                onClick = { resyncDialog = true },
+                            ),
+                        )
+                    }
+                    add(
+                        ExpressiveMenuAction(
+                            label = stringResource(R.string.playlist_rename),
+                            icon = Icons.Filled.Edit,
+                            onClick = { renameDialog = true },
+                        ),
+                    )
+                    add(
+                        ExpressiveMenuAction(
+                            label = stringResource(R.string.playlist_delete),
+                            icon = Icons.Filled.Delete,
+                            destructive = true,
+                            onClick = onDelete,
+                        ),
+                    )
+                },
+            )
+        }
 
         if (state.resync != ResyncState.Idle) {
             ResyncBanner(state = state.resync, onDismiss = onDismissResync)
@@ -688,13 +732,13 @@ fun PlaylistDetailScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = SonvraSpacing.Small,
-                end = SonvraSpacing.Small,
-                bottom = SonvraSpacing.Medium,
+                start = SonvraSpacing.Medium,
+                end = SonvraSpacing.Medium,
+                bottom = SonvraSpacing.Large,
             ),
             verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
         ) {
-            item {
+            item(key = "header", contentType = "header") {
                 PlaylistHeader(
                     playlist = playlist,
                     available = available,
@@ -711,19 +755,67 @@ fun PlaylistDetailScreen(
             itemsIndexed(
                 items = state.tracks,
                 key = { _, entry -> entry.entryId },
+                contentType = { _, _ -> "playlist_track" },
             ) { index, entry ->
                 val isDragging = draggingIndex == index
+                val itemShape = if (isDragging) {
+                    SonvraShapes.Card
+                } else {
+                    groupedItemShape(index, state.tracks.size)
+                }
+                val containerColor by animateColorAsState(
+                    targetValue = if (isDragging) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                    animationSpec = effectsSpec(),
+                    label = "playlistRowContainer",
+                )
+                val liftScale by animateFloatAsState(
+                    targetValue = if (isDragging) 1.035f else 1f,
+                    animationSpec = spatialSpec(),
+                    label = "playlistRowScale",
+                )
+                val liftElevation by animateDpAsState(
+                    targetValue = if (isDragging) 10.dp else 0.dp,
+                    animationSpec = spatialSpec(),
+                    label = "playlistRowElevation",
+                )
+                val neighborShift by animateFloatAsState(
+                    targetValue = QueueDrag.neighborShiftSteps(index, draggingIndex, hoverIndex) * rowPitchPx,
+                    animationSpec = spatialSpec(),
+                    label = "playlistNeighborShift",
+                )
+                val titleColor = if (isDragging) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+                val secondaryColor = if (isDragging) {
+                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
                 Row(
                     modifier = Modifier
+                        .animateItem(placementSpec = spatialSpec())
                         .fillMaxWidth()
                         .heightIn(min = rowHeight)
-                        .zIndex(if (isDragging) 1f else 0f)
+                        .zIndex(if (isDragging) 2f else 0f)
                         .graphicsLayer {
-                            translationY = if (isDragging) dragOffset else 0f
+                            translationY = if (isDragging) dragOffset else neighborShift
+                            scaleX = liftScale
+                            scaleY = liftScale
                         }
+                        .shadow(elevation = liftElevation, shape = itemShape)
+                        .clip(itemShape)
+                        .background(containerColor)
                         .pointerInput(index, state.tracks.size) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     draggingIndex = index
                                     dragOffset = 0f
                                 },
@@ -737,7 +829,7 @@ fun PlaylistDetailScreen(
                                         val to = QueueDrag.targetIndex(
                                             from = from,
                                             dragDyPx = dragOffset,
-                                            rowHeightPx = rowHeightPx.toInt(),
+                                            rowHeightPx = rowPitchPx.toInt().coerceAtLeast(1),
                                             size = state.tracks.size,
                                         )
                                         if (to != from) onMoveEntry(from, to)
@@ -775,25 +867,25 @@ fun PlaylistDetailScreen(
                                 }
                             }
                         }
-                        .padding(horizontal = SonvraSpacing.Medium),
+                        .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.DragHandle,
                         contentDescription = stringResource(R.string.playlist_reorder),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = secondaryColor,
                         modifier = Modifier.size(SonvraSizes.Glyph),
                     )
-                    Spacer(Modifier.width(SonvraSpacing.Medium))
+                    Spacer(Modifier.width(12.dp))
                     TrackArtwork(
                         artworkUri = entry.track.artworkUri,
                         modifier = Modifier
-                            .size(SonvraSizes.Small)
+                            .size(44.dp)
                             .alpha(if (entry.isAvailable) 1f else 0.45f),
                         shape = SonvraShapes.Small,
                         contentDescription = "${entry.track.title} by ${entry.track.artist}",
                     )
-                    Spacer(Modifier.width(SonvraSpacing.Medium))
+                    Spacer(Modifier.width(12.dp))
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -801,7 +893,8 @@ fun PlaylistDetailScreen(
                     ) {
                         Text(
                             text = entry.track.title,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = titleColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -815,7 +908,7 @@ fun PlaylistDetailScreen(
                                 )
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -826,7 +919,7 @@ fun PlaylistDetailScreen(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = downloadStatusLabel(download.status),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = if (isDragging) titleColor else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(SonvraSizes.Glyph),
                             )
                         }
@@ -835,6 +928,7 @@ fun PlaylistDetailScreen(
                         entry = entry,
                         canMoveUp = index > 0,
                         canMoveDown = index < state.tracks.lastIndex,
+                        iconTint = secondaryColor,
                         onAddToQueue = { onAddEntryToQueue(entry.track) },
                         onMoveUp = { onMoveEntry(index, index - 1) },
                         onMoveDown = { onMoveEntry(index, index + 1) },
@@ -905,18 +999,17 @@ private fun PlaylistHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
             ) {
-                FilledTonalButton(
+                Button(
                     onClick = { onPlayTracks(available, 0) },
                     enabled = available.isNotEmpty(),
-                    shape = SonvraShapes.GroupOuter,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(SonvraSpacing.Small))
-                    Text(stringResource(R.string.playlist_play_all))
+                    Text(
+                        text = stringResource(R.string.playlist_play_all),
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                    )
                 }
                 TonalCircleAction(
                     icon = Icons.Filled.Shuffle,
@@ -952,74 +1045,67 @@ private fun PlaylistEntryMenu(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
+    iconTint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
     downloadAction: DownloadAction? = null,
     onDownloadAction: ((DownloadAction) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.track_more_actions),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (downloadAction != null && onDownloadAction != null) {
-                DropdownMenuItem(
-                    text = { Text(downloadActionLabel(downloadAction)) },
-                    onClick = {
-                        open = false
-                        onDownloadAction(downloadAction)
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = downloadActionIcon(downloadAction),
-                            contentDescription = null,
-                        )
-                    },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.playlist_add_to_queue)) },
-                onClick = {
-                    open = false
-                    onAddToQueue()
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = null,
+    IconButton(onClick = { open = true }) {
+        Icon(
+            imageVector = Icons.Filled.MoreVert,
+            contentDescription = stringResource(R.string.track_more_actions),
+            tint = iconTint,
+        )
+    }
+    if (open) {
+        ExpressiveActionSheet(
+            onDismiss = { open = false },
+            title = entry.track.title,
+            subtitle = trackSubtitle(entry.track),
+            actions = buildList {
+                if (downloadAction != null && onDownloadAction != null) {
+                    add(
+                        ExpressiveMenuAction(
+                            label = downloadActionLabel(downloadAction),
+                            icon = downloadActionIcon(downloadAction),
+                            destructive = downloadAction == DownloadAction.DELETE,
+                            onClick = { onDownloadAction(downloadAction) },
+                        ),
                     )
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.playlist_move_up)) },
-                enabled = canMoveUp,
-                onClick = {
-                    open = false
-                    onMoveUp()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.playlist_move_down)) },
-                enabled = canMoveDown,
-                onClick = {
-                    open = false
-                    onMoveDown()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.playlist_remove_track)) },
-                onClick = {
-                    open = false
-                    onRemove()
-                },
-                leadingIcon = {
-                    Icon(imageVector = Icons.Filled.Delete, contentDescription = null)
-                },
-            )
-        }
+                }
+                add(
+                    ExpressiveMenuAction(
+                        label = stringResource(R.string.playlist_add_to_queue),
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        onClick = onAddToQueue,
+                    ),
+                )
+                add(
+                    ExpressiveMenuAction(
+                        label = stringResource(R.string.playlist_move_up),
+                        icon = Icons.Filled.ArrowUpward,
+                        enabled = canMoveUp,
+                        onClick = onMoveUp,
+                    ),
+                )
+                add(
+                    ExpressiveMenuAction(
+                        label = stringResource(R.string.playlist_move_down),
+                        icon = Icons.Filled.ArrowDownward,
+                        enabled = canMoveDown,
+                        onClick = onMoveDown,
+                    ),
+                )
+                add(
+                    ExpressiveMenuAction(
+                        label = stringResource(R.string.playlist_remove_track),
+                        icon = Icons.Filled.Delete,
+                        destructive = true,
+                        onClick = onRemove,
+                    ),
+                )
+            },
+        )
     }
 }
 

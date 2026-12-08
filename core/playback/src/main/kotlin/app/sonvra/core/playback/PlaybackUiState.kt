@@ -87,6 +87,21 @@ object QueueDrag {
         mutable.add(to, item)
         return mutable.toList()
     }
+
+    /**
+     * Slot offset (`-1`, `0`, or `+1` rows) a non-dragged item at [index]
+     * should spring toward while the item at [draggingFrom] hovers over
+     * [hoverTarget], opening a live landing gap under the user's finger.
+     */
+    fun neighborShiftSteps(index: Int, draggingFrom: Int?, hoverTarget: Int?): Int {
+        if (draggingFrom == null || hoverTarget == null || draggingFrom == hoverTarget) return 0
+        if (index == draggingFrom) return 0
+        return when {
+            draggingFrom < hoverTarget && index in (draggingFrom + 1)..hoverTarget -> -1
+            draggingFrom > hoverTarget && index in hoverTarget until draggingFrom -> 1
+            else -> 0
+        }
+    }
 }
 
 /**

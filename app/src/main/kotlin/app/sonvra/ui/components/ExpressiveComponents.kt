@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -30,19 +31,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -60,6 +65,7 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.effectsSpec
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.designsystem.theme.spatialSpec
 
 /**
@@ -425,4 +431,139 @@ fun expressiveAccentShape(index: Int): Shape = when (index.mod(8)) {
     5 -> MaterialShapes.Gem.toShape()
     6 -> MaterialShapes.Arch.toShape()
     else -> MaterialShapes.Puffy.toShape()
+}
+
+/** One entry rendered inside [ExpressiveActionSheet]. */
+data class ExpressiveMenuAction(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    val destructive: Boolean = false,
+)
+
+/**
+ * Material 3 Expressive replacement for boxy overflow dropdown menus: a
+ * sculpted modal bottom sheet with grouped tonal action cards, tonal icon
+ * badges, and clear error-container styling for destructive actions.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExpressiveActionSheet(
+    onDismiss: () -> Unit,
+    actions: List<ExpressiveMenuAction>,
+    title: String? = null,
+    subtitle: String? = null,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(
+                    start = SonvraSpacing.Medium,
+                    end = SonvraSpacing.Medium,
+                    bottom = SonvraSpacing.Large,
+                ),
+        ) {
+            if (!title.isNullOrBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = SonvraSpacing.Small,
+                            end = SonvraSpacing.Small,
+                            bottom = SonvraSpacing.Medium,
+                        ),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline)) {
+                actions.forEachIndexed { index, action ->
+                    val containerColor = if (action.destructive) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                    val contentColor = if (action.destructive) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    val badgeContainer = if (action.destructive) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    }
+                    val badgeContent = if (action.destructive) {
+                        MaterialTheme.colorScheme.onError
+                    } else {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = SonvraSizes.Large)
+                            .clip(groupedItemShape(index, actions.size))
+                            .background(containerColor)
+                            .alpha(if (action.enabled) 1f else 0.38f)
+                            .clickable(enabled = action.enabled) {
+                                onDismiss()
+                                action.onClick()
+                            }
+                            .padding(
+                                horizontal = SonvraSpacing.Medium,
+                                vertical = SonvraSpacing.Small,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(badgeContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = action.icon,
+                                contentDescription = null,
+                                tint = badgeContent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(SonvraSpacing.Medium))
+                        Text(
+                            text = action.label,
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

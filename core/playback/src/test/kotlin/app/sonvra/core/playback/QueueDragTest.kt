@@ -48,6 +48,22 @@ class QueueDragTest {
     }
 
     @Test
+    fun `neighborShiftSteps opens a live landing slot while dragging`() {
+        // Dragging row 1 down to row 3 shifts rows 2 and 3 up (-1).
+        assertEquals(0, QueueDrag.neighborShiftSteps(0, draggingFrom = 1, hoverTarget = 3))
+        assertEquals(0, QueueDrag.neighborShiftSteps(1, draggingFrom = 1, hoverTarget = 3))
+        assertEquals(-1, QueueDrag.neighborShiftSteps(2, draggingFrom = 1, hoverTarget = 3))
+        assertEquals(-1, QueueDrag.neighborShiftSteps(3, draggingFrom = 1, hoverTarget = 3))
+        assertEquals(0, QueueDrag.neighborShiftSteps(4, draggingFrom = 1, hoverTarget = 3))
+
+        // Dragging row 3 up to row 1 shifts rows 1 and 2 down (+1).
+        assertEquals(0, QueueDrag.neighborShiftSteps(0, draggingFrom = 3, hoverTarget = 1))
+        assertEquals(1, QueueDrag.neighborShiftSteps(1, draggingFrom = 3, hoverTarget = 1))
+        assertEquals(1, QueueDrag.neighborShiftSteps(2, draggingFrom = 3, hoverTarget = 1))
+        assertEquals(0, QueueDrag.neighborShiftSteps(3, draggingFrom = 3, hoverTarget = 1))
+    }
+
+    @Test
     fun `repeat mode cycles off all one`() {
         assertEquals(RepeatMode.ALL, RepeatMode.OFF.next())
         assertEquals(RepeatMode.ONE, RepeatMode.ALL.next())

@@ -16,15 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
 import app.sonvra.core.designsystem.component.skeleton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +51,8 @@ import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.DownloadStatus
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.components.ExpressiveActionSheet
+import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.downloads.DownloadAction
 import app.sonvra.ui.downloads.downloadActionIcon
 import app.sonvra.ui.downloads.downloadActionLabel
@@ -214,51 +214,41 @@ fun LibraryTrackRow(
         }
         if (!skeleton && (onAddToPlaylist != null || (downloadAction != null && onDownloadAction != null))) {
             var menuOpen by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.track_more_actions),
-                        tint = secondary,
-                    )
-                }
-                if (menuOpen) {
-                    DropdownMenu(
-                        expanded = true,
-                        onDismissRequest = { menuOpen = false },
-                    ) {
-                        if (downloadAction != null && onDownloadAction != null) {
-                            DropdownMenuItem(
-                                text = { Text(downloadActionLabel(downloadAction)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = downloadActionIcon(downloadAction),
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    onDownloadAction(downloadAction)
-                                },
-                            )
-                        }
-                        if (onAddToPlaylist != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.playlist_add_to)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Filled.PlaylistAdd,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    onAddToPlaylist(track)
-                                },
-                            )
-                        }
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.track_more_actions),
+                    tint = secondary,
+                )
+            }
+            if (menuOpen) {
+                val actions = buildList {
+                    if (downloadAction != null && onDownloadAction != null) {
+                        add(
+                            ExpressiveMenuAction(
+                                label = downloadActionLabel(downloadAction),
+                                icon = downloadActionIcon(downloadAction),
+                                destructive = downloadAction == DownloadAction.DELETE,
+                                onClick = { onDownloadAction(downloadAction) },
+                            ),
+                        )
+                    }
+                    if (onAddToPlaylist != null) {
+                        add(
+                            ExpressiveMenuAction(
+                                label = stringResource(R.string.playlist_add_to),
+                                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                onClick = { onAddToPlaylist(track) },
+                            ),
+                        )
                     }
                 }
+                ExpressiveActionSheet(
+                    onDismiss = { menuOpen = false },
+                    title = trackTitle(track),
+                    subtitle = trackSubtitle(track),
+                    actions = actions,
+                )
             }
         }
     }

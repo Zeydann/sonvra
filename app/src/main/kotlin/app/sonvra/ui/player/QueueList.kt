@@ -2,6 +2,9 @@
 
 package app.sonvra.ui.player
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -23,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -44,14 +51,16 @@ import androidx.compose.ui.zIndex
 import app.sonvra.R
 import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
+import app.sonvra.core.designsystem.theme.effectsSpec
 import app.sonvra.core.designsystem.theme.groupedItemShape
+import app.sonvra.core.designsystem.theme.spatialSpec
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.core.playback.QueueDrag
 
 /**
  * Reusable Material 3 Expressive grouped queue list: sculpted outer/inner card
- * corners, tonal primary highlight for the active track, reorder drag, and
- * calm remove controls. Shared by the portrait sheet and landscape right pane.
+ * corners, tonal primary highlight for the active track, live spring-animated
+ * drag-to-reorder with neighbor displacement and haptics, and calm remove buttons.
  */
 @Composable
 fun QueueList(
@@ -60,11 +69,27 @@ fun QueueList(
     modifier: Modifier = Modifier,
 ) {
     val rowHeight = 68.dp
-    val rowHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
+    val rowPitchPx = with(LocalDensity.current) { (rowHeight + SonvraSpacing.Hairline).toPx() }
+    val haptic = LocalHapticFeedback.current
     val moveUpLabel = stringResource(R.string.queue_move_up)
     val moveDownLabel = stringResource(R.string.queue_move_down)
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
+
+    val hoverIndex = draggingIndex?.let { from ->
+        QueueDrag.targetIndex(
+            from = from,
+            dragDyPx = dragOffset,
+            rowHeightPx = rowPitchPx.toInt().coerceAtLeast(1),
+            size = state.queue.size,
+        )
+    }
+
+    LaunchedEffect(hoverIndex) {
+        if (draggingIndex != null && hoverIndex != null && hoverIndex != draggingIndex) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -84,11 +109,31 @@ fun QueueList(
         ) { index, track ->
             val isCurrent = index == state.currentIndex
             val isDragging = draggingIndex == index
-            val containerColor = when {
+            val targetContainer = when {
                 isDragging -> MaterialTheme.colorScheme.secondaryContainer
                 isCurrent -> MaterialTheme.colorScheme.primaryContainer
                 else -> MaterialTheme.colorScheme.surfaceContainerHigh
             }
+            val containerColor by animateColorAsState(
+                targetValue = targetContainer,
+                animationSpec = effectsSpec(),
+                label = "queueRowContainer",
+            )
+            val liftScale by animateFloatAsState(
+                targetValue = if (isDragging) 1.03f else 1f,
+                animationSpec = spatialSpec(),
+                label = "queueRowScale",
+            )
+            val liftElevation by animateDpAsState(
+                targetValue = if (isDragging) 10.dp else 0.dp,
+                animationSpec = spatialSpec(),
+                label = "queueRowElevation",
+            )
+            val neighborShift by animateFloatAsState(
+                targetValue = QueueDrag.neighborShiftSteps(index, draggingIndex, hoverIndex) * rowPitchPx,
+                animationSpec = spatialSpec(),
+                label = "queueNeighborShift",
+            )
             val titleColor = when {
                 isDragging -> MaterialTheme.colorScheme.onSecondaryContainer
                 isCurrent -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -107,20 +152,22 @@ fun QueueList(
 
             Row(
                 modifier = Modifier
+                    .animateItem(placementSpec = spatialSpec())
                     .fillMaxWidth()
                     .heightIn(min = rowHeight)
-                    .zIndex(if (isDragging) 1f else 0f)
+                    .zIndex(if (isDragging) 2f else 0f)
                     .graphicsLayer {
-                        translationY = if (isDragging) dragOffset else 0f
-                        val scale = if (isDragging) 1.02f else 1f
-                        scaleX = scale
-                        scaleY = scale
+                        translationY = if (isDragging) dragOffset else neighborShift
+                        scaleX = liftScale
+                        scaleY = liftScale
                     }
+                    .shadow(elevation = liftElevation, shape = itemShape)
                     .clip(itemShape)
                     .background(containerColor)
                     .pointerInput(index, state.queue.size) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 draggingIndex = index
                                 dragOffset = 0f
                             },
@@ -134,7 +181,7 @@ fun QueueList(
                                     val to = QueueDrag.targetIndex(
                                         from = from,
                                         dragDyPx = dragOffset,
-                                        rowHeightPx = rowHeightPx.toInt(),
+                                        rowHeightPx = rowPitchPx.toInt().coerceAtLeast(1),
                                         size = state.queue.size,
                                     )
                                     if (to != from) actions.onMoveQueueItem(from, to)

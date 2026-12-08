@@ -25,15 +25,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -81,7 +79,9 @@ import app.sonvra.core.domain.HomeSection
 import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.HomeTrack
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.components.ExpressiveActionSheet
 import app.sonvra.ui.components.ExpressiveHeader
+import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.components.ExpressiveMoodTile
 import app.sonvra.ui.components.TonalCircleAction
 import app.sonvra.ui.library.LibraryPermissionPrompt
@@ -588,31 +588,29 @@ private fun RecentCell(
 @Composable
 private fun TrackOverflow(track: Track, onAddToPlaylist: (Track) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(
-            onClick = { open = true },
-            modifier = Modifier.size(SonvraSizes.TouchTarget),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.track_more_actions),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (open) {
-            DropdownMenu(expanded = true, onDismissRequest = { open = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_add_to)) },
-                    leadingIcon = {
-                        Icon(Icons.Filled.PlaylistAdd, contentDescription = null)
-                    },
-                    onClick = {
-                        open = false
-                        onAddToPlaylist(track)
-                    },
-                )
-            }
-        }
+    IconButton(
+        onClick = { open = true },
+        modifier = Modifier.size(SonvraSizes.TouchTarget),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.MoreVert,
+            contentDescription = stringResource(R.string.track_more_actions),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (open) {
+        ExpressiveActionSheet(
+            onDismiss = { open = false },
+            title = track.title,
+            subtitle = track.artist,
+            actions = listOf(
+                ExpressiveMenuAction(
+                    label = stringResource(R.string.playlist_add_to),
+                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    onClick = { onAddToPlaylist(track) },
+                ),
+            ),
+        )
     }
 }
 

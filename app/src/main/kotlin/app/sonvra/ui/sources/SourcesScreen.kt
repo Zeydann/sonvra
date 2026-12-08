@@ -28,8 +28,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -62,6 +60,8 @@ import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.SourceConfig
 import app.sonvra.core.domain.SourceHealth
 import app.sonvra.core.domain.SourceType
+import app.sonvra.ui.components.ExpressiveActionSheet
+import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.components.ExpressiveTopBar
 import app.sonvra.ui.components.TonalCircleAction
 import app.sonvra.ui.components.TonalIconBadge
@@ -332,69 +332,59 @@ private fun SourceRow(
             }
         }
         Switch(checked = source.enabled, onCheckedChange = onToggle)
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.sources_menu),
-                )
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                if (source.type != SourceType.YOUTUBE_MUSIC) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.sources_browse)) },
-                        onClick = {
-                            menuOpen = false
-                            onBrowse()
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Filled.Search, contentDescription = null)
-                        },
+        IconButton(onClick = { menuOpen = true }) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.sources_menu),
+            )
+        }
+        if (menuOpen) {
+            ExpressiveActionSheet(
+                onDismiss = { menuOpen = false },
+                title = source.displayName,
+                actions = buildList {
+                    if (source.type != SourceType.YOUTUBE_MUSIC) {
+                        add(
+                            ExpressiveMenuAction(
+                                label = stringResource(R.string.sources_browse),
+                                icon = Icons.Filled.Search,
+                                onClick = onBrowse,
+                            ),
+                        )
+                    }
+                    add(
+                        ExpressiveMenuAction(
+                            label = stringResource(R.string.sources_test),
+                            icon = Icons.Filled.Refresh,
+                            onClick = onTest,
+                        ),
                     )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sources_test)) },
-                    onClick = {
-                        menuOpen = false
-                        onTest()
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Filled.Refresh, contentDescription = null)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sources_move_up)) },
-                    enabled = canMoveUp,
-                    onClick = {
-                        menuOpen = false
-                        onMoveUp()
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Filled.ArrowUpward, contentDescription = null)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sources_move_down)) },
-                    enabled = canMoveDown,
-                    onClick = {
-                        menuOpen = false
-                        onMoveDown()
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Filled.ArrowDownward, contentDescription = null)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sources_delete)) },
-                    onClick = {
-                        menuOpen = false
-                        onDelete()
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Filled.Delete, contentDescription = null)
-                    },
-                )
-            }
+                    add(
+                        ExpressiveMenuAction(
+                            label = stringResource(R.string.sources_move_up),
+                            icon = Icons.Filled.ArrowUpward,
+                            enabled = canMoveUp,
+                            onClick = onMoveUp,
+                        ),
+                    )
+                    add(
+                        ExpressiveMenuAction(
+                            label = stringResource(R.string.sources_move_down),
+                            icon = Icons.Filled.ArrowDownward,
+                            enabled = canMoveDown,
+                            onClick = onMoveDown,
+                        ),
+                    )
+                    add(
+                        ExpressiveMenuAction(
+                            label = stringResource(R.string.sources_delete),
+                            icon = Icons.Filled.Delete,
+                            destructive = true,
+                            onClick = onDelete,
+                        ),
+                    )
+                },
+            )
         }
     }
 }

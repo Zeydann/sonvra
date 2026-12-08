@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,6 +44,8 @@ import app.sonvra.core.domain.DownloadFailure
 import app.sonvra.core.domain.DownloadRecord
 import app.sonvra.core.domain.DownloadStatus
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.components.ExpressiveActionSheet
+import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.library.LibraryMessage
 import app.sonvra.ui.library.LibraryTrackRow
 import app.sonvra.ui.library.trackSubtitle
@@ -178,44 +178,38 @@ private fun DownloadRow(
                 )
             }
         }
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.track_more_actions),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                if (!isTerminal(record.status)) {
-                    DropdownMenuItem(
-                        text = { Text(downloadActionLabel(DownloadAction.CANCEL)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = downloadActionIcon(DownloadAction.CANCEL),
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            menuOpen = false
-                            onAction(DownloadAction.CANCEL)
-                        },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(downloadActionLabel(DownloadAction.DELETE)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = downloadActionIcon(DownloadAction.DELETE),
-                            contentDescription = null,
+        IconButton(onClick = { menuOpen = true }) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.track_more_actions),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (menuOpen) {
+            ExpressiveActionSheet(
+                onDismiss = { menuOpen = false },
+                title = track.title,
+                subtitle = trackSubtitle(track),
+                actions = buildList {
+                    if (!isTerminal(record.status)) {
+                        add(
+                            ExpressiveMenuAction(
+                                label = downloadActionLabel(DownloadAction.CANCEL),
+                                icon = downloadActionIcon(DownloadAction.CANCEL),
+                                onClick = { onAction(DownloadAction.CANCEL) },
+                            ),
                         )
-                    },
-                    onClick = {
-                        menuOpen = false
-                        onAction(DownloadAction.DELETE)
-                    },
-                )
-            }
+                    }
+                    add(
+                        ExpressiveMenuAction(
+                            label = downloadActionLabel(DownloadAction.DELETE),
+                            icon = downloadActionIcon(DownloadAction.DELETE),
+                            destructive = true,
+                            onClick = { onAction(DownloadAction.DELETE) },
+                        ),
+                    )
+                },
+            )
         }
     }
 }
