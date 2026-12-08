@@ -220,10 +220,10 @@ if ($Command -eq 'build') {
         Fail 'apksigner verification failed.'
     }
 
-    $dnLine = ($sigOutput | Where-Object { $_ -match 'Signer #1 certificate DN:' } | Select-Object -First 1)
-    $shaLine = ($sigOutput | Where-Object { $_ -match 'Signer #1 certificate SHA-256 digest:' } | Select-Object -First 1)
+    $dnLine = ($sigOutput | Where-Object { $_ -match 'certificate DN:' } | Select-Object -First 1)
+    $shaLine = ($sigOutput | Where-Object { $_ -match 'certificate SHA-256 digest:' } | Select-Object -First 1)
     if (-not $shaLine) {
-        Fail 'Could not read Signer #1 certificate SHA-256 digest from apksigner output.'
+        Fail 'Could not read certificate SHA-256 digest from apksigner output.'
     }
     if ($dnLine -and ($dnLine -match 'CN=Android Debug')) {
         Fail "APK is signed with the Android Debug certificate ($dnLine)."
