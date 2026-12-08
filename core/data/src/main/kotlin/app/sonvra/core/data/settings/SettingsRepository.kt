@@ -48,6 +48,7 @@ class SettingsRepository @Inject constructor(
                 downloadWifiOnly = preferences[Keys.downloadWifiOnly] ?: true,
                 youtubeDownloadsAllowed = preferences[Keys.youtubeDownloadsAllowed] ?: false,
                 ytDownloadsNoticeSeen = preferences[Keys.ytDownloadsNoticeSeen] ?: false,
+                youtubeWebNoticeSeen = preferences[Keys.youtubeWebNoticeSeen] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -78,6 +79,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setYtNoticeSeen() {
         dataStore.edit { it[Keys.ytNoticeSeen] = true }
+    }
+
+    suspend fun setYoutubeWebNoticeSeen() {
+        dataStore.edit { it[Keys.youtubeWebNoticeSeen] = true }
     }
 
     /** Snapshot for non-UI checks such as the source kill switch. */
@@ -159,5 +164,6 @@ class SettingsRepository @Inject constructor(
         val downloadWifiOnly = booleanPreferencesKey("download_wifi_only")
         val youtubeDownloadsAllowed = booleanPreferencesKey("youtube_downloads_allowed")
         val ytDownloadsNoticeSeen = booleanPreferencesKey("yt_downloads_notice_seen")
+        val youtubeWebNoticeSeen = booleanPreferencesKey("youtube_web_notice_seen")
     }
 }

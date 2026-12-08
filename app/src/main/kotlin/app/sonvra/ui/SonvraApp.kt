@@ -106,6 +106,7 @@ import app.sonvra.ui.player.QueueSheet
 import app.sonvra.ui.search.SearchScreen
 import app.sonvra.ui.settings.SettingsScreen
 import app.sonvra.ui.settings.YouTubeAccountViewModel
+import app.sonvra.ui.settings.YouTubeLoginActivity
 import kotlinx.coroutines.CancellationException
 
 @OptIn(
@@ -633,6 +634,10 @@ private fun MainScaffold(
                 composable<SettingsRoute> {
                     val youtubeAccountViewModel: YouTubeAccountViewModel = hiltViewModel()
                     val accountState by youtubeAccountViewModel.state.collectAsStateWithLifecycle()
+                    val webSignedIn by youtubeAccountViewModel.webSignedIn.collectAsStateWithLifecycle()
+                    val webLogin = rememberLauncherForActivityResult(
+                        ActivityResultContracts.StartActivityForResult(),
+                    ) { youtubeAccountViewModel.refresh() }
                     SettingsScreen(
                         settings = settings,
                         onThemeModeChange = onThemeModeChange,
@@ -656,6 +661,13 @@ private fun MainScaffold(
                         onDisconnectYouTube = youtubeAccountViewModel::signOut,
                         onRefreshYouTube = youtubeAccountViewModel::refresh,
                         onOpenYouTubeImport = { navController.navigate(YouTubeImportRoute) },
+                        webSignedIn = webSignedIn,
+                        onConnectWebYouTube = {
+                            webLogin.launch(
+                                Intent(context, YouTubeLoginActivity::class.java),
+                            )
+                        },
+                        onDisconnectWebYouTube = youtubeAccountViewModel::signOutWeb,
                     )
                 }
                 composable<YouTubeImportRoute> {

@@ -26,4 +26,6 @@ data class AppSettings(
     val youtubeDownloadsAllowed: Boolean = false,
     /** True once the one-time warning for YouTube Music downloads was shown. */
     val ytDownloadsNoticeSeen: Boolean = false,
+    /** True once the one-time warning for the unofficial YouTube login was shown. */
+    val youtubeWebNoticeSeen: Boolean = false,
 )

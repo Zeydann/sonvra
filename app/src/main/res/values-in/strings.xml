@@ -400,6 +400,18 @@
     <string name="youtube_account_quota_body">Batas harian aplikasi ini sudah habis. Coba lagi besok; mengimpor tautan publik tetap bisa.</string>
     <string name="youtube_account_channel_fallback">Kanal YouTube</string>
 
+    <string name="youtube_web_sign_in_title">Masuk ke YouTube Music (tidak resmi)</string>
+    <string name="youtube_web_sign_in_desc">Membuka halaman login milik Google. Sonvra hanya menyimpan sesi baca di perangkat ini.</string>
+    <string name="youtube_web_signed_in_title">Sudah masuk ke YouTube Music</string>
+    <string name="youtube_web_signed_in_desc">Sesi baca tidak resmi. Ketuk untuk keluar dan menghapusnya.</string>
+    <string name="youtube_web_login_title">Masuk ke YouTube Music</string>
+    <string name="youtube_web_consent_title">Sebelum masuk</string>
+    <string name="youtube_web_consent_body">Sonvra membuka halaman login milik Google dan hanya menyimpan cookie sesi di perangkat ini. Cara ini tidak resmi dan melanggar ketentuan YouTube, jadi pakai akun Google kedua bila bisa. Sonvra tidak pernah melihat kata sandi Anda. Di versi ini Sonvra hanya membaca pustaka Anda: tidak pernah menyukai, menambah, atau mengubah apa pun. Tidak ada yang dikirim ke mana pun kecuali YouTube, dan Anda bisa keluar kapan saja di sini.</string>
+    <string name="youtube_web_consent_accept">Lanjutkan</string>
+    <string name="youtube_web_disconnect_title">Keluar dari YouTube Music?</string>
+    <string name="youtube_web_disconnect_body">Sonvra menghapus sesi dan semua cookie yang disimpan. Playlist yang sudah diimpor tetap ada di perangkat ini.</string>
+    <string name="youtube_web_disconnect_action">Keluar</string>
+
     <string name="youtube_import_title">Impor dari YouTube</string>
     <string name="youtube_import_tab_account">Playlist saya</string>
     <string name="youtube_import_tab_link">Tempel tautan</string>

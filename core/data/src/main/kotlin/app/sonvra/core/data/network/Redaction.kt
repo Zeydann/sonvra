@@ -23,6 +23,18 @@ object Redaction {
         "code_verifier",
         "code_challenge",
         "token",
+        // Browser session cookies used by the unofficial YouTube login.
+        "cookie",
+        "set-cookie",
+        "sapisid",
+        "apisid",
+        "sid",
+        "hsid",
+        "ssid",
+        "sapisidhash",
+        "authorization",
+        "visitor_data",
+        "visitordata",
     )
 
     fun url(raw: String?): String {
@@ -49,12 +61,20 @@ object Redaction {
      */
     fun header(name: String, value: String?): String {
         if (value.isNullOrBlank()) return "$name: <none>"
+        if (name.equals("Cookie", ignoreCase = true) ||
+            name.equals("Set-Cookie", ignoreCase = true)
+        ) {
+            return "$name: <redacted>"
+        }
         val isAuth = name.equals("Authorization", ignoreCase = true) ||
             name.equals("Proxy-Authorization", ignoreCase = true)
         if (!isAuth) return "$name: $value"
         val scheme = value.substringBefore(' ').trim()
         return "$name: ${scheme.ifBlank { "<redacted>" }} <redacted>"
     }
+
+    /** A cookie jar or cookie header: never logged, only its presence. */
+    fun cookies(raw: String?): String = if (raw.isNullOrBlank()) "<none>" else "<redacted>"
 
     /**
      * A query or form parameter for logs. Secret-named parameters collapse to

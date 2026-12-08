@@ -96,6 +96,9 @@ fun SettingsScreen(
     onDisconnectYouTube: () -> Unit,
     onRefreshYouTube: () -> Unit,
     onOpenYouTubeImport: () -> Unit,
+    webSignedIn: Boolean,
+    onConnectWebYouTube: () -> Unit,
+    onDisconnectWebYouTube: () -> Unit,
 ) {
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val snackbarHostState = remember { SnackbarHostState() }
@@ -105,6 +108,30 @@ fun SettingsScreen(
     var qualityTarget by remember { mutableStateOf<QualityTarget?>(null) }
     var confirmClearDownloads by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
+    var confirmWebDisconnect by remember { mutableStateOf(false) }
+
+    if (confirmWebDisconnect) {
+        AlertDialog(
+            onDismissRequest = { confirmWebDisconnect = false },
+            title = { Text(stringResource(R.string.youtube_web_disconnect_title)) },
+            text = { Text(stringResource(R.string.youtube_web_disconnect_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmWebDisconnect = false
+                        onDisconnectWebYouTube()
+                    },
+                ) {
+                    Text(stringResource(R.string.youtube_web_disconnect_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmWebDisconnect = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 
     if (confirmDisconnect) {
         AlertDialog(
@@ -372,6 +399,30 @@ fun SettingsScreen(
                             onConnect = onConnectYouTube,
                             onDisconnect = { confirmDisconnect = true },
                             onRefresh = onRefreshYouTube,
+                        )
+                        ActionSetting(
+                            icon = Icons.Filled.Cloud,
+                            title = stringResource(
+                                if (webSignedIn) {
+                                    R.string.youtube_web_signed_in_title
+                                } else {
+                                    R.string.youtube_web_sign_in_title
+                                },
+                            ),
+                            description = stringResource(
+                                if (webSignedIn) {
+                                    R.string.youtube_web_signed_in_desc
+                                } else {
+                                    R.string.youtube_web_sign_in_desc
+                                },
+                            ),
+                            onClick = {
+                                if (webSignedIn) {
+                                    confirmWebDisconnect = true
+                                } else {
+                                    onConnectWebYouTube()
+                                }
+                            },
                         )
                         ActionSetting(
                             icon = Icons.Filled.Download,
@@ -784,6 +835,9 @@ private fun SettingsScreenPreviewContent(accountState: YouTubeAccountState, dark
             onDisconnectYouTube = {},
             onRefreshYouTube = {},
             onOpenYouTubeImport = {},
+            webSignedIn = false,
+            onConnectWebYouTube = {},
+            onDisconnectWebYouTube = {},
         )
     }
 }

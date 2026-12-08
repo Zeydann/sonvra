@@ -406,6 +406,18 @@
     <string name="youtube_account_quota_body">The daily limit for this app is used up. Try again tomorrow; importing a public link by pasting still works.</string>
     <string name="youtube_account_channel_fallback">YouTube channel</string>
 
+    <string name="youtube_web_sign_in_title">Sign in to YouTube Music (unofficial)</string>
+    <string name="youtube_web_sign_in_desc">Opens Google’s own sign-in page. Sonvra keeps only a read-only session on this device.</string>
+    <string name="youtube_web_signed_in_title">Signed in to YouTube Music</string>
+    <string name="youtube_web_signed_in_desc">Unofficial read-only session. Tap to sign out and wipe it.</string>
+    <string name="youtube_web_login_title">Sign in to YouTube Music</string>
+    <string name="youtube_web_consent_title">Before you sign in</string>
+    <string name="youtube_web_consent_body">Sonvra opens Google’s own sign-in page and keeps only the session cookies on this device. This is unofficial and against YouTube’s terms, so use a secondary Google account if you can. Sonvra never sees your password. In this version it only reads your library: it never likes, adds or edits anything. Nothing is sent anywhere except YouTube, and you can sign out here at any time.</string>
+    <string name="youtube_web_consent_accept">Continue</string>
+    <string name="youtube_web_disconnect_title">Sign out of YouTube Music?</string>
+    <string name="youtube_web_disconnect_body">Sonvra wipes the session and every cookie it kept. Imported playlists stay on this device.</string>
+    <string name="youtube_web_disconnect_action">Sign out</string>
+
     <string name="youtube_import_title">Import from YouTube</string>
     <string name="youtube_import_tab_account">My playlists</string>
     <string name="youtube_import_tab_link">Paste a link</string>

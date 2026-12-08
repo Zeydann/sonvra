@@ -41,6 +41,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Google's sign-in page in a WebView. Internal only: no other app can
+             open it, and the activity drops every navigation outside the
+             sign-in hosts instead of handing it to an intent. -->
+        <activity
+            android:name=".ui.settings.YouTubeLoginActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- OAuth redirect. A custom scheme can only be delivered to an
              exported component; the repository rejects any callback whose
              scheme, path, state or nonce does not match the live request.

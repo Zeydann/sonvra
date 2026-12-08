@@ -96,6 +96,25 @@ class RedactionTest {
     }
 
     @Test
+    fun cookiesAreOnlyReportedAsPresent() {
+        val jar = "SID=abc; HSID=def; SSID=ghi; SAPISID=jkl; __Secure-3PAPISID=mno"
+        assertEquals("<redacted>", Redaction.cookies(jar))
+        assertFalse(Redaction.cookies(jar).contains("SID=abc"))
+        assertEquals("Cookie: <redacted>", Redaction.header("Cookie", jar))
+        assertEquals("Set-Cookie: <redacted>", Redaction.header("Set-Cookie", "SID=abc; Path=/"))
+    }
+
+    @Test
+    fun cookieAndVisitorNamesCollapseToAMarker() {
+        listOf("sapisid", "SAPISID", "sid", "HSID", "ssid", "apisid", "sapisidhash",
+            "visitorData", "authorization").forEach { name ->
+            val line = Redaction.parameter(name, "secret-value")
+            assertEquals("$name=<redacted>", line)
+            assertFalse(line.contains("secret-value"))
+        }
+    }
+
+    @Test
     fun urlNeverCarriesACodeOrToken() {
         val raw = "com.googleusercontent.apps.client:/oauth2redirect?code=4/0AbC&state=xyz"
         val line = Redaction.url(raw)
