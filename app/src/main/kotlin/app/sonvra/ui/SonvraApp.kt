@@ -19,12 +19,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -102,6 +104,8 @@ import app.sonvra.ui.NavTransitions.enter
 import app.sonvra.ui.NavTransitions.exit
 import app.sonvra.ui.NavTransitions.popEnter
 import app.sonvra.ui.NavTransitions.popExit
+import app.sonvra.ui.NavTransitions.predictivePopEnter
+import app.sonvra.ui.NavTransitions.predictivePopExit
 import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -434,8 +438,11 @@ private fun MainScaffold(
                 exitTransition = { exit(navAnimations) },
                 popEnterTransition = { popEnter(navAnimations) },
                 popExitTransition = { popExit(navAnimations) },
+                predictivePopEnterTransition = { edge -> predictivePopEnter(edge, navAnimations) },
+                predictivePopExitTransition = { edge -> predictivePopExit(edge, navAnimations) },
             ) {
                 composable<HomeRoute> {
+                    NavPage {
                     val homeViewModel: HomeViewModel = hiltViewModel()
                     val homeFeed by homeViewModel.feed.collectAsStateWithLifecycle()
                     val homeRefreshing by homeViewModel.isRefreshing.collectAsStateWithLifecycle()
@@ -466,8 +473,10 @@ private fun MainScaffold(
                             navController.navigate(SearchRoute) { launchSingleTop = true }
                         },
                     )
+                    }
                 }
                 composable<SearchRoute> {
+                    NavPage {
                     SearchScreen(
                         state = searchState,
                         loadingTrack = playbackState.loadingTrack,
@@ -484,8 +493,10 @@ private fun MainScaffold(
                         onAddToPlaylist = onAddToPlaylist,
                         downloads = downloadActions,
                     )
+                    }
                 }
                 composable<LibraryRoute> {
+                    NavPage {
                     val ytMusicPlaylists by playlistViewModel.ytMusicPlaylists
                         .collectAsStateWithLifecycle()
                     val webLoginFromLibrary = rememberLauncherForActivityResult(
@@ -547,8 +558,10 @@ private fun MainScaffold(
                             )
                         },
                     )
+                    }
                 }
                 composable<AlbumDetailRoute> { entry ->
+                    NavPage {
                     val route = entry.toRoute<AlbumDetailRoute>()
                     val album = libraryState.albums.firstOrNull { it.id == route.albumId }
                     val tracks by remember(route.albumId) {
@@ -563,8 +576,10 @@ private fun MainScaffold(
                         onAddToPlaylist = onAddToPlaylist,
                         downloads = downloadActions,
                     )
+                    }
                 }
                 composable<RemoteAlbumRoute> { entry ->
+                    NavPage {
                     val route = entry.toRoute<RemoteAlbumRoute>()
                     val remoteAlbumViewModel: RemoteAlbumViewModel = hiltViewModel()
                     val remoteAlbumState by remoteAlbumViewModel.state
@@ -580,8 +595,10 @@ private fun MainScaffold(
                         onAddToPlaylist = onAddToPlaylist,
                         downloads = downloadActions,
                     )
+                    }
                 }
                 composable<ArtistDetailRoute> { entry ->
+                    NavPage {
                     val route = entry.toRoute<ArtistDetailRoute>()
                     val artist = libraryState.artists.firstOrNull { it.name == route.artistName }
                     val tracks by remember(route.artistName) {
@@ -596,8 +613,10 @@ private fun MainScaffold(
                         onAddToPlaylist = onAddToPlaylist,
                         downloads = downloadActions,
                     )
+                    }
                 }
                 composable<PlaylistDetailRoute> { entry ->
+                    NavPage {
                     val route = entry.toRoute<PlaylistDetailRoute>()
                     val detail by remember(route.playlistId) {
                         playlistViewModel.detail(route.playlistId)
@@ -631,8 +650,10 @@ private fun MainScaffold(
                         onDismissResync = playlistViewModel::dismissResync,
                         downloads = downloadActions,
                     )
+                    }
                 }
                 composable<SettingsRoute> {
+                    NavPage {
                     val youtubeAccountViewModel: YouTubeAccountViewModel = hiltViewModel()
                     val accountState by youtubeAccountViewModel.state.collectAsStateWithLifecycle()
                     val webSessionState by youtubeAccountViewModel.webSessionState
@@ -673,8 +694,10 @@ private fun MainScaffold(
                         onDisconnectWebYouTube = youtubeAccountViewModel::signOutWeb,
                         onRefreshWebYouTube = youtubeAccountViewModel::refresh,
                     )
+                    }
                 }
                 composable<YouTubeImportRoute> { entry ->
+                    NavPage {
                     val route = entry.toRoute<YouTubeImportRoute>()
                     val importViewModel: YouTubeImportViewModel = hiltViewModel()
                     val importState by importViewModel.state.collectAsStateWithLifecycle()
@@ -719,8 +742,10 @@ private fun MainScaffold(
                             }
                         },
                     )
+                    }
                 }
                 composable<SourcesRoute> {
+                    NavPage {
                     val sourcesViewModel: SourcesViewModel = hiltViewModel()
                     SourcesScreen(
                         viewModel = sourcesViewModel,
@@ -735,8 +760,10 @@ private fun MainScaffold(
                             )
                         },
                     )
+                    }
                 }
                 composable<SourceBrowseRoute> { entry ->
+                    NavPage {
                     val route = entry.toRoute<SourceBrowseRoute>()
                     val browseViewModel: BrowseViewModel = hiltViewModel()
                     SourceBrowseScreen(
@@ -753,6 +780,7 @@ private fun MainScaffold(
                         onAddToPlaylist = onAddToPlaylist,
                         downloads = downloadActions,
                     )
+                    }
                 }
             }
             if (playerVisible) {
@@ -771,5 +799,21 @@ private fun MainScaffold(
                     .padding(start = 16.dp, end = 16.dp, bottom = if (playerVisible) 88.dp else 16.dp),
             )
         }
+    }
+}
+
+/**
+ * Gives every NavHost destination an opaque M3E surface background so the
+ * screen underneath never bleeds through during horizontal or predictive-back
+ * transitions.
+ */
+@Composable
+private fun NavPage(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        content()
     }
 }

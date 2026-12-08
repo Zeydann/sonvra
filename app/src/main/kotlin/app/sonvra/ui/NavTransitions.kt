@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,18 +17,23 @@ import kotlin.reflect.KClass
 
 /**
  * Consistent Material 3 navigation transitions:
- * - Top-level tab switches (Home, Search, Library, Settings — including back
- *   gestures returning from a tab to Home) use a crisp crossfade with no slide.
- * - Hierarchical drill-down (albums, artists, playlists, sources, import) uses
- *   symmetric Shared Axis X tweens that scrub cleanly with predictive back.
+ * - Top-level tab switches (Home, Search, Library, Settings) via the bottom
+ *   bar / rail use a crisp crossfade with no slide.
+ * - Hierarchical forward / back navigation uses opaque horizontal parallax
+ *   slides (zero transparent bleed-through).
+ * - Predictive back gestures (`predictivePopEnter` / `predictivePopExit`)
+ *   explicitly override Navigation Compose 2.10's default scale-down card box
+ *   with a clean, 100% opaque finger-tracked page slide matching the swipe edge.
  */
 internal object NavTransitions {
 
-    private const val TAB_ENTER_MS = 180
-    private const val TAB_EXIT_MS = 140
-    private const val DETAIL_SLIDE_MS = 260
-    private const val DETAIL_FADE_IN_MS = 210
-    private const val DETAIL_FADE_OUT_MS = 160
+    private const val TAB_ENTER_MS = 160
+    private const val TAB_EXIT_MS = 120
+    private const val PAGE_SLIDE_MS = 260
+    private const val PREDICTIVE_SLIDE_MS = 260
+
+    /** Matches `BackEvent.EDGE_RIGHT` (swipe starting on the right edge, moving left). */
+    internal const val SWIPE_EDGE_RIGHT = 1
 
     private val topLevelRoutes: Set<KClass<*>> = setOf(
         HomeRoute::class,
@@ -46,6 +52,14 @@ internal object NavTransitions {
 
     fun isTopLevelRoute(routeClass: KClass<*>): Boolean = routeClass in topLevelRoutes
 
+    /**
+     * Direction multiplier for predictive back slides:
+     * - Left edge swipe (`0`, dragging right): outgoing moves `+width` (right).
+     * - Right edge swipe (`1`, dragging left): outgoing moves `-width` (left).
+     */
+    internal fun predictiveExitDirection(swipeEdge: Int): Int =
+        if (swipeEdge == SWIPE_EDGE_RIGHT) -1 else 1
+
     fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(
         animationsEnabled: Boolean,
     ): EnterTransition {
@@ -55,10 +69,8 @@ internal object NavTransitions {
                 animationSpec = tween(TAB_ENTER_MS, easing = FastOutSlowInEasing),
             )
             Kind.HIERARCHICAL -> slideInHorizontally(
-                animationSpec = tween(DETAIL_SLIDE_MS, easing = FastOutSlowInEasing),
-                initialOffsetX = { width -> width / 5 },
-            ) + fadeIn(
-                animationSpec = tween(DETAIL_FADE_IN_MS, easing = FastOutSlowInEasing),
+                animationSpec = tween(PAGE_SLIDE_MS, easing = FastOutSlowInEasing),
+                initialOffsetX = { width -> width },
             )
         }
     }
@@ -72,10 +84,8 @@ internal object NavTransitions {
                 animationSpec = tween(TAB_EXIT_MS, easing = FastOutSlowInEasing),
             )
             Kind.HIERARCHICAL -> slideOutHorizontally(
-                animationSpec = tween(DETAIL_SLIDE_MS, easing = FastOutSlowInEasing),
-                targetOffsetX = { width -> -width / 6 },
-            ) + fadeOut(
-                animationSpec = tween(DETAIL_FADE_OUT_MS, easing = FastOutSlowInEasing),
+                animationSpec = tween(PAGE_SLIDE_MS, easing = FastOutSlowInEasing),
+                targetOffsetX = { width -> -width / 4 },
             )
         }
     }
@@ -89,10 +99,8 @@ internal object NavTransitions {
                 animationSpec = tween(TAB_ENTER_MS, easing = FastOutSlowInEasing),
             )
             Kind.HIERARCHICAL -> slideInHorizontally(
-                animationSpec = tween(DETAIL_SLIDE_MS, easing = FastOutSlowInEasing),
-                initialOffsetX = { width -> -width / 6 },
-            ) + fadeIn(
-                animationSpec = tween(DETAIL_FADE_IN_MS, easing = FastOutSlowInEasing),
+                animationSpec = tween(PAGE_SLIDE_MS, easing = FastOutSlowInEasing),
+                initialOffsetX = { width -> -width / 4 },
             )
         }
     }
@@ -106,11 +114,42 @@ internal object NavTransitions {
                 animationSpec = tween(TAB_EXIT_MS, easing = FastOutSlowInEasing),
             )
             Kind.HIERARCHICAL -> slideOutHorizontally(
-                animationSpec = tween(DETAIL_SLIDE_MS, easing = FastOutSlowInEasing),
-                targetOffsetX = { width -> width / 5 },
-            ) + fadeOut(
-                animationSpec = tween(DETAIL_FADE_OUT_MS, easing = FastOutSlowInEasing),
+                animationSpec = tween(PAGE_SLIDE_MS, easing = FastOutSlowInEasing),
+                targetOffsetX = { width -> width },
             )
         }
+    }
+
+    /**
+     * Finger-tracked predictive back enter: incoming opaque page glides in
+     * gently from behind without crossfade double-exposure or shrinking boxes.
+     */
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.predictivePopEnter(
+        swipeEdge: Int,
+        animationsEnabled: Boolean,
+    ): EnterTransition {
+        if (!animationsEnabled) return EnterTransition.None
+        val direction = predictiveExitDirection(swipeEdge)
+        return slideInHorizontally(
+            animationSpec = tween(PREDICTIVE_SLIDE_MS, easing = LinearEasing),
+            initialOffsetX = { width -> -direction * (width / 4) },
+        )
+    }
+
+    /**
+     * Finger-tracked predictive back exit: outgoing opaque page slides cleanly
+     * in the direction of the gesture, keeping 100% opacity so underlying
+     * content never bleeds through.
+     */
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.predictivePopExit(
+        swipeEdge: Int,
+        animationsEnabled: Boolean,
+    ): ExitTransition {
+        if (!animationsEnabled) return ExitTransition.None
+        val direction = predictiveExitDirection(swipeEdge)
+        return slideOutHorizontally(
+            animationSpec = tween(PREDICTIVE_SLIDE_MS, easing = LinearEasing),
+            targetOffsetX = { width -> direction * width },
+        )
     }
 }

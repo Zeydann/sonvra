@@ -1,5 +1,6 @@
 package app.sonvra.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,5 +24,12 @@ class NavTransitionsTest {
         assertFalse(NavTransitions.isTopLevelRoute(SourcesRoute::class))
         assertFalse(NavTransitions.isTopLevelRoute(SourceBrowseRoute::class))
         assertFalse(NavTransitions.isTopLevelRoute(YouTubeImportRoute::class))
+    }
+
+    @Test
+    fun predictiveExitDirectionFollowsSwipeEdge() {
+        // Left-edge swipe drags rightward (+1); right-edge swipe drags leftward (-1).
+        assertEquals(1, NavTransitions.predictiveExitDirection(0))
+        assertEquals(-1, NavTransitions.predictiveExitDirection(NavTransitions.SWIPE_EDGE_RIGHT))
     }
 }
