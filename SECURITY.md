@@ -129,6 +129,13 @@ maintained release branches yet.
   write goes through the playlist repository. Account import uses the flows
   above. Neither path registers a link intent filter, so the app cannot be
   opened by an arbitrary URL.
+- **In-app update notice.** Checks `https://api.github.com/repos/Zeydann/sonvra/releases/latest`
+  at most once every 24 hours over HTTPS through the shared OkHttp client with
+  no token, a generic `Sonvra/<version>` User-Agent, and `If-None-Match` ETag
+  caching. No auto-install or `REQUEST_INSTALL_PACKAGES` permission is used;
+  Download opens the browser only for URLs starting with
+  `https://github.com/Zeydann/sonvra/releases/`. Turn off "Check for updates" in
+  Settings to stop all update requests.
 
 ## Out of scope
 
