@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -74,6 +75,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -139,14 +141,16 @@ fun NowPlayingScreen(
         if (showLyrics && track != null) onRequestLyrics(track)
     }
 
+    val clampedBack = backProgress.coerceIn(0f, 1f)
     Surface(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer {
-                val progress = backProgress.coerceIn(0f, 1f)
-                scaleX = 1f - 0.06f * progress
-                scaleY = 1f - 0.06f * progress
+                scaleX = 1f - 0.08f * clampedBack
+                scaleY = 1f - 0.08f * clampedBack
+                translationY = 40.dp.toPx() * clampedBack
             },
+        shape = if (clampedBack > 0f) RoundedCornerShape((28f * clampedBack).dp) else RectangleShape,
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {

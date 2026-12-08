@@ -58,12 +58,6 @@ fun MiniPlayer(
 ) {
     val current = state.current ?: state.loadingTrack ?: return
     val loadingDescription = stringResource(R.string.player_loading_track, current.title)
-    val playbackProgress by progress.collectAsStateWithLifecycle()
-    val fraction = if (playbackProgress.durationMs > 0L) {
-        (playbackProgress.positionMs.toFloat() / playbackProgress.durationMs).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
 
     Surface(
         onClick = onExpand,
@@ -163,22 +157,40 @@ fun MiniPlayer(
                     onClick = actions.onNext,
                 )
             }
-            if (state.loading) {
-                LinearWavyProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(SonvraSpacing.Small),
-                )
-            } else {
-                LinearWavyProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(SonvraSpacing.Small),
-                )
-            }
+            MiniPlayerProgressBar(
+                progress = progress,
+                loading = state.loading,
+            )
         }
     }
+}
+
+/** Isolates 100ms progress ticks so the MiniPlayer row never recomposes while playing. */
+@Composable
+private fun MiniPlayerProgressBar(
+    progress: StateFlow<PlaybackProgress>,
+    loading: Boolean,
+) {
+    if (loading) {
+        LinearWavyProgressIndicator(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SonvraSpacing.Small),
+        )
+        return
+    }
+    val playbackProgress by progress.collectAsStateWithLifecycle()
+    val fraction = if (playbackProgress.durationMs > 0L) {
+        (playbackProgress.positionMs.toFloat() / playbackProgress.durationMs).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    LinearWavyProgressIndicator(
+        progress = { fraction },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SonvraSpacing.Small),
+    )
 }
 
 @Composable

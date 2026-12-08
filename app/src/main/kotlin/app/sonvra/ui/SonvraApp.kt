@@ -10,26 +10,26 @@ import android.provider.Settings
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,8 +90,6 @@ import app.sonvra.ui.sources.SourcesScreen
 import app.sonvra.ui.sources.SourcesViewModel
 import app.sonvra.core.domain.BrowseKind
 import app.sonvra.core.domain.ImportSource
-import app.sonvra.core.designsystem.theme.effectsSpec
-import app.sonvra.core.designsystem.theme.spatialSpec
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.downloads.DownloadsUiState
@@ -106,10 +104,7 @@ import app.sonvra.ui.NavTransitions.popEnter
 import app.sonvra.ui.NavTransitions.popExit
 import kotlinx.coroutines.CancellationException
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalSharedTransitionApi::class,
-)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SonvraApp(
     settings: AppSettings,
@@ -202,73 +197,78 @@ fun SonvraApp(
         backProgress = 0f
     }
 
-    SharedTransitionLayout {
-        val spatial = spatialSpec<Float>()
-        val effects = effectsSpec<Float>()
-        AnimatedContent(
-            targetState = expanded,
-            transitionSpec = {
-                (fadeIn(effects) + scaleIn(initialScale = 0.97f, animationSpec = spatial))
-                    .togetherWith(fadeOut(effects))
+    val playerAnimations = remember { ValueAnimator.areAnimatorsEnabled() }
+    Box(modifier = Modifier.fillMaxSize()) {
+        MainScaffold(
+            settings = settings,
+            playbackState = playbackState,
+            progress = progress,
+            debugTracks = debugTracks,
+            actions = actions,
+            libraryViewModel = libraryViewModel,
+            playlistViewModel = playlistViewModel,
+            libraryState = libraryState,
+            searchState = searchState,
+            playlists = playlists,
+            recentlyDeleted = recentlyDeleted,
+            onThemeModeChange = onThemeModeChange,
+            onDynamicColorChange = onDynamicColorChange,
+            onAmoledChange = onAmoledChange,
+            onFetchLyricsOnlineChange = onFetchLyricsOnlineChange,
+            onYtMusicEnabledChange = onYtMusicEnabledChange,
+            onClearLyricsCache = onClearLyricsCache,
+            onWifiQualityChange = onWifiQualityChange,
+            onMobileQualityChange = onMobileQualityChange,
+            onDownloadQualityChange = onDownloadQualityChange,
+            onDownloadWifiOnlyChange = onDownloadWifiOnlyChange,
+            onYoutubeDownloadsAllowedChange = onYoutubeDownloadsAllowedChange,
+            onClearDownloads = onClearDownloads,
+            downloads = downloads,
+            downloadActions = downloadActions,
+            onRequestPermission = requestAudioPermission,
+            onOpenAppSettings = openAppSettings,
+            onExpandPlayer = { expanded = true },
+            onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
+        )
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (!playerAnimations) {
+                EnterTransition.None
+            } else {
+                slideInVertically(
+                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                    initialOffsetY = { height -> height / 3 },
+                ) + fadeIn(
+                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                )
+            },
+            exit = if (!playerAnimations) {
+                ExitTransition.None
+            } else {
+                slideOutVertically(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    targetOffsetY = { height -> height / 3 },
+                ) + fadeOut(
+                    animationSpec = tween(160, easing = FastOutSlowInEasing),
+                )
             },
             label = "now-playing",
-        ) { showPlayer ->
-            if (showPlayer) {
-                NowPlayingScreen(
-                    state = playbackState,
-                    progress = progress,
-                    actions = actions,
-                    lyricsState = lyricsState,
-                    downloads = downloadActions,
-                    backProgress = backProgress,
-                    onCollapse = { expanded = false },
-                    onOpenQueue = { queueVisible = true },
-                    onOpenStats = { statsVisible = true },
-                    onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
-                    onRequestLyrics = onRequestLyrics,
-                    onRetryLyrics = onRetryLyrics,
-                    modifier = Modifier.sharedBounds(
-                        sharedContentState = rememberSharedContentState(key = "player-surface"),
-                        animatedVisibilityScope = this,
-                    ),
-                )
-            } else {
-                MainScaffold(
-                    settings = settings,
-                    playbackState = playbackState,
-                    progress = progress,
-                    debugTracks = debugTracks,
-                    actions = actions,
-                    libraryViewModel = libraryViewModel,
-                    playlistViewModel = playlistViewModel,
-                    libraryState = libraryState,
-                    searchState = searchState,
-                    playlists = playlists,
-                    recentlyDeleted = recentlyDeleted,
-                    onThemeModeChange = onThemeModeChange,
-                    onDynamicColorChange = onDynamicColorChange,
-                    onAmoledChange = onAmoledChange,
-                    onFetchLyricsOnlineChange = onFetchLyricsOnlineChange,
-                    onYtMusicEnabledChange = onYtMusicEnabledChange,
-                    onClearLyricsCache = onClearLyricsCache,
-                    onWifiQualityChange = onWifiQualityChange,
-                    onMobileQualityChange = onMobileQualityChange,
-                    onDownloadQualityChange = onDownloadQualityChange,
-                    onDownloadWifiOnlyChange = onDownloadWifiOnlyChange,
-                    onYoutubeDownloadsAllowedChange = onYoutubeDownloadsAllowedChange,
-                    onClearDownloads = onClearDownloads,
-                    downloads = downloads,
-                    downloadActions = downloadActions,
-                    onRequestPermission = requestAudioPermission,
-                    onOpenAppSettings = openAppSettings,
-                    onExpandPlayer = { expanded = true },
-                    onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
-                    modifier = Modifier.sharedBounds(
-                        sharedContentState = rememberSharedContentState(key = "player-surface"),
-                        animatedVisibilityScope = this,
-                    ),
-                )
-            }
+        ) {
+            NowPlayingScreen(
+                state = playbackState,
+                progress = progress,
+                actions = actions,
+                lyricsState = lyricsState,
+                downloads = downloadActions,
+                backProgress = backProgress,
+                onCollapse = { expanded = false },
+                onOpenQueue = { queueVisible = true },
+                onOpenStats = { statsVisible = true },
+                onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
+                onRequestLyrics = onRequestLyrics,
+                onRetryLyrics = onRetryLyrics,
+            )
         }
     }
 
@@ -349,7 +349,7 @@ private fun YoutubeDownloadsNoticeDialog(onDismiss: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainScaffold(
     settings: AppSettings,
@@ -381,7 +381,6 @@ private fun MainScaffold(
     onOpenAppSettings: () -> Unit,
     onExpandPlayer: () -> Unit,
     onAddToPlaylist: (Track) -> Unit,
-    modifier: Modifier,
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -762,7 +761,6 @@ private fun MainScaffold(
                     progress = progress,
                     actions = actions,
                     onExpand = onExpandPlayer,
-                    modifier = modifier,
                 )
             }
             }
