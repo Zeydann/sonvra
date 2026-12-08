@@ -14,6 +14,7 @@ import androidx.media3.session.SessionToken
 import app.sonvra.core.domain.LOCAL_SOURCE_ID
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.PlayHistoryRepository
+import app.sonvra.core.domain.QueueRadioProvider
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
 import app.sonvra.core.domain.SourceArtwork
@@ -25,12 +26,16 @@ import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +44,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -50,6 +57,7 @@ class PlaybackManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val musicRepository: MusicRepository,
     private val playHistoryRepository: PlayHistoryRepository,
+    private val queueRadio: Optional<QueueRadioProvider> = Optional.empty(),
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -66,6 +74,7 @@ class PlaybackManager @Inject constructor(
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var progressJob: Job? = null
     private var queueFillJob: Job? = null
+    private var radioJob: Job? = null
     private var playGeneration = 0
     private var autoRetriedKey: String? = null
     private var lastPlayRequest: Pair<List<Track>, Int>? = null
@@ -113,6 +122,7 @@ class PlaybackManager @Inject constructor(
             pendingPlay = item.toTrack().copy(sourceId = sourceId)
             pendingRecorded = false
             pendingPositionMs = 0L
+            maybeTopUpRadioQueue()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -178,6 +188,7 @@ class PlaybackManager @Inject constructor(
         val start = startIndex.coerceIn(0, tracks.lastIndex)
         val generation = ++playGeneration
         queueFillJob?.cancel()
+        radioJob?.cancel()
         autoRetriedKey = null
         lastPlayRequest = tracks to start
         val controller = awaitController() ?: return
@@ -226,6 +237,88 @@ class PlaybackManager @Inject constructor(
 
         queueFillJob = scope.launch {
             fillQueue(tracks, start, controller, generation)
+            extendQueueWithRadio(tracks[start], controller, generation)
+        }
+    }
+
+    /**
+     * Appends YouTube Music account-personalized Up Next suggestions to the
+     * queue whenever a YouTube Music track is playing and the queue has room
+     * for more upcoming songs.
+     */
+    private suspend fun extendQueueWithRadio(
+        seedTrack: Track,
+        controller: MediaController,
+        generation: Int,
+    ) {
+        val radio = queueRadio.orElse(null) ?: return
+        if (generation != playGeneration) return
+        if (musicRepository.sourceType(seedTrack.sourceId) != SourceType.YOUTUBE_MUSIC) return
+
+        val currentIndex = controller.currentMediaItemIndex.coerceAtLeast(0)
+        val remaining = (controller.mediaItemCount - 1 - currentIndex).coerceAtLeast(0)
+        if (remaining >= TARGET_UPCOMING_QUEUE) return
+
+        val existingIds = (0 until controller.mediaItemCount)
+            .map { controller.getMediaItemAt(it).mediaId }
+            .toSet()
+
+        val result = withTimeoutOrNull(RADIO_FETCH_TIMEOUT_MS) {
+            radio.upNext(
+                seedTrack = seedTrack,
+                excludeIds = existingIds,
+                limit = RADIO_BATCH_SIZE,
+            )
+        }
+        val candidates = (result as? SourceResult.Success)?.value.orEmpty()
+        if (candidates.isEmpty() || generation != playGeneration) return
+
+        // Resolve suggested streams in small parallel batches so the Queue
+        // populates quickly without overloading the extractor.
+        val limiter = Semaphore(RADIO_RESOLVE_CONCURRENCY)
+        val resolved = coroutineScope {
+            candidates.map { track ->
+                async {
+                    limiter.withPermit {
+                        if (generation != playGeneration) return@withPermit null
+                        val stream = (musicRepository.resolve(track) as? SourceResult.Success)?.value
+                            ?: return@withPermit null
+                        track to stream
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (resolved.isEmpty() || generation != playGeneration) return
+
+        val liveIds = (0 until controller.mediaItemCount)
+            .map { controller.getMediaItemAt(it).mediaId }
+            .toMutableSet()
+        val toAdd = mutableListOf<MediaItem>()
+        resolved.forEach { (track, handle) ->
+            if (liveIds.add(track.id)) {
+                handles[track.key()] = handle
+                toAdd += track.toMediaItem(handle)
+            }
+        }
+        if (toAdd.isNotEmpty() && generation == playGeneration) {
+            controller.addMediaItems(toAdd)
+        }
+    }
+
+    private fun maybeTopUpRadioQueue() {
+        val controller = controllerFlow.value ?: return
+        if (queueFillJob?.isActive == true || radioJob?.isActive == true) return
+        val currentIndex = controller.currentMediaItemIndex.coerceAtLeast(0)
+        val remaining = (controller.mediaItemCount - 1 - currentIndex).coerceAtLeast(0)
+        if (remaining > RADIO_LOW_WATERMARK) return
+        val lastItem = if (controller.mediaItemCount > 0) {
+            controller.getMediaItemAt(controller.mediaItemCount - 1).toTrack()
+        } else {
+            return
+        }
+        val generation = playGeneration
+        radioJob = scope.launch {
+            extendQueueWithRadio(lastItem, controller, generation)
         }
     }
 
@@ -386,6 +479,7 @@ class PlaybackManager @Inject constructor(
         if (musicRepository.sourceType(current.sourceId) != SourceType.YOUTUBE_MUSIC) return
         ++playGeneration
         queueFillJob?.cancel()
+        radioJob?.cancel()
         lastPlayRequest = null
         handles.clear()
         controllerFlow.value?.let { controller ->
@@ -647,6 +741,11 @@ class PlaybackManager @Inject constructor(
 
     private companion object {
         const val PROGRESS_INTERVAL_MS = 100L
+        const val TARGET_UPCOMING_QUEUE = 25
+        const val RADIO_LOW_WATERMARK = 4
+        const val RADIO_BATCH_SIZE = 15
+        const val RADIO_RESOLVE_CONCURRENCY = 3
+        const val RADIO_FETCH_TIMEOUT_MS = 8_000L
         const val EXTRA_DURATION_MS = "sonvra.durationMs"
         const val EXTRA_SOURCE_ID = "sonvra.sourceId"
         const val EXTRA_ARTWORK_URI = "sonvra.artworkUri"

@@ -45,3 +45,16 @@ interface YouTubeWebSessionController {
     /** Transitions to [YouTubeWebSessionState.NeedsReauth] when a request is rejected. */
     suspend fun markExpired()
 }
+
+/**
+ * Provides algorithm-matched "Up Next" / radio track suggestions for a
+ * YouTube Music seed track (personalized to the signed-in account when a
+ * session is active, public related radio otherwise).
+ */
+interface QueueRadioProvider {
+    suspend fun upNext(
+        seedTrack: Track,
+        excludeIds: Set<String>,
+        limit: Int = 20,
+    ): SourceResult<List<Track>>
+}

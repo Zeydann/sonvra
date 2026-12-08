@@ -179,4 +179,46 @@ class InnerTubeClientTest {
             server.close()
         }
     }
+
+    @Test
+    fun authenticatedNextSendsRadioPlaylistIdAndSapisidHash() = runTest {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse.Builder()
+                .code(200)
+                .addHeader("Set-Cookie", "__Secure-3PSIDTS=rotated-next; Path=/; Secure")
+                .body("""{"responseContext":{"mainAppWebResponseContext":{"loggedOut":false}}}""")
+                .build(),
+        )
+        server.start()
+        try {
+            val client = InnerTubeClient(
+                client = OkHttpClient(),
+                baseUrl = server.url("/").toString(),
+                enforceProductionHost = false,
+                localeProvider = { Locale.US },
+                clockSeconds = { 1_700_000_000L },
+            )
+            var captured: List<String> = emptyList()
+            val result = client.nextAuthenticated(
+                cookieHeader = syntheticJar,
+                videoId = "seed_vid_1",
+                onSetCookies = { captured = it },
+            )
+            assertTrue(result is SourceResult.Success)
+            val req = server.takeRequest()
+            assertEquals("/youtubei/v1/next?prettyPrint=false", req.target)
+            assertEquals(
+                "SAPISIDHASH 1700000000_11055f89efabedf355d8a9cb9845ef0187ec5fdc",
+                req.headers["Authorization"],
+            )
+            val body = req.body?.utf8().orEmpty()
+            assertTrue(body.contains("\"videoId\":\"seed_vid_1\""))
+            assertTrue(body.contains("\"playlistId\":\"RDAMVMseed_vid_1\""))
+            assertTrue(body.contains("\"isAudioOnly\":true"))
+            assertEquals(1, captured.size)
+        } finally {
+            server.close()
+        }
+    }
 }

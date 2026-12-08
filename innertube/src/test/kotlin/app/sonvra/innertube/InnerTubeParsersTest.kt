@@ -535,4 +535,108 @@ class InnerTubeParsersTest {
         assertEquals("VLRDCLAK5uy_synth_mix", page.shelves.single().albums.single().id)
         assertEquals("Playlist", page.shelves.single().albums.single().releaseType)
     }
+
+    @Test
+    fun parsesNextQueueFromPlaylistPanelAndWrapperRenderers() {
+        val fixture = """
+            {
+              "contents": {
+                "singleColumnMusicWatchNextResultsRenderer": {
+                  "tabbedRenderer": {
+                    "watchNextTabbedResultsRenderer": {
+                      "tabs": [{
+                        "tabRenderer": {
+                          "content": {
+                            "musicQueueRenderer": {
+                              "content": {
+                                "playlistPanelRenderer": {
+                                  "contents": [
+                                    {
+                                      "playlistPanelVideoRenderer": {
+                                        "videoId": "vid_upnext_1",
+                                        "title": { "runs": [{ "text": "Electric Dusk" }] },
+                                        "longBylineText": {
+                                          "runs": [
+                                            {
+                                              "text": "Pulse Wave",
+                                              "navigationEndpoint": {
+                                                "browseEndpoint": {
+                                                  "browseEndpointContextSupportedConfigs": {
+                                                    "browseEndpointContextMusicConfig": {
+                                                      "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            { "text": " • " },
+                                            {
+                                              "text": "Neon Roads",
+                                              "navigationEndpoint": {
+                                                "browseEndpoint": {
+                                                  "browseEndpointContextSupportedConfigs": {
+                                                    "browseEndpointContextMusicConfig": {
+                                                      "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "lengthText": { "runs": [{ "text": "3:20" }] },
+                                        "thumbnail": {
+                                          "thumbnails": [
+                                            { "url": "https://lh3.googleusercontent.com/upnext1=w544-h544", "width": 544, "height": 544 }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "playlistPanelVideoWrapperRenderer": {
+                                        "primaryRenderer": {
+                                          "playlistPanelVideoRenderer": {
+                                            "videoId": "vid_upnext_2",
+                                            "title": { "runs": [{ "text": "Starlight Echo" }] },
+                                            "shortBylineText": { "runs": [{ "text": "Aurora Band" }] },
+                                            "lengthText": { "runs": [{ "text": "4:10" }] }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "automixPreviewVideoRenderer": { "id": "ignored" }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }]
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val tracks = InnerTubeParsers.parseNextQueue(
+            root = json.parseToJsonElement(fixture).jsonObject,
+            sourceId = "ytmusic",
+        )
+        assertEquals(2, tracks.size)
+        assertEquals("vid_upnext_1", tracks[0].id)
+        assertEquals("Electric Dusk", tracks[0].title)
+        assertEquals("Pulse Wave", tracks[0].artist)
+        assertEquals("Neon Roads", tracks[0].album)
+        assertEquals(200_000L, tracks[0].durationMs)
+        assertEquals(
+            SourceArtwork.uri("ytmusic", "https://lh3.googleusercontent.com/upnext1=w544-h544"),
+            tracks[0].artworkUri,
+        )
+        assertEquals("vid_upnext_2", tracks[1].id)
+        assertEquals("Aurora Band", tracks[1].artist)
+        assertEquals(250_000L, tracks[1].durationMs)
+    }
 }

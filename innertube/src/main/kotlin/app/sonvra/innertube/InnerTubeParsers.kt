@@ -447,6 +447,89 @@ object InnerTubeParsers {
         return AccountMenuResult.LoggedOut
     }
 
+    /**
+     * Parses `/youtubei/v1/next` Up Next / Radio panel items into playable
+     * tracks in YouTube Music's recommended order.
+     */
+    fun parseNextQueue(
+        root: JsonObject,
+        sourceId: String,
+    ): List<Track> {
+        val tabs = root.obj("contents")
+            ?.obj("singleColumnMusicWatchNextResultsRenderer")
+            ?.obj("tabbedRenderer")
+            ?.obj("watchNextTabbedResultsRenderer")
+            ?.arr("tabs")
+            ?: return emptyList()
+
+        val tracks = mutableListOf<Track>()
+        val seen = mutableSetOf<String>()
+
+        tabs.forEach { tab ->
+            val items = tab.asObject()
+                ?.obj("tabRenderer")
+                ?.obj("content")
+                ?.obj("musicQueueRenderer")
+                ?.obj("content")
+                ?.obj("playlistPanelRenderer")
+                ?.arr("contents")
+                ?: return@forEach
+
+            items.forEach { element ->
+                val obj = element.asObject() ?: return@forEach
+                val renderer = obj["playlistPanelVideoRenderer"]?.asObject()
+                    ?: obj["playlistPanelVideoWrapperRenderer"]?.asObject()
+                        ?.obj("primaryRenderer")
+                        ?.obj("playlistPanelVideoRenderer")
+                    ?: return@forEach
+
+                val track = parseTrackFromPanelRenderer(renderer, sourceId)
+                if (track != null && seen.add(track.id)) {
+                    tracks += track
+                }
+            }
+        }
+        return tracks
+    }
+
+    private fun parseTrackFromPanelRenderer(
+        renderer: JsonObject,
+        sourceId: String,
+    ): Track? {
+        val videoId = renderer.str("videoId")?.takeIf { it.isNotBlank() }
+            ?: renderer.obj("navigationEndpoint")?.obj("watchEndpoint")?.str("videoId")
+                ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val title = renderer.obj("title")?.runsText()?.trim().orEmpty()
+        if (title.isBlank()) return null
+
+        val bylineRuns = renderer.obj("longBylineText")?.arr("runs")
+            ?: renderer.obj("shortBylineText")?.arr("runs")
+            ?: emptyList()
+        val (artist, album, durationFromByline) = parseMetadataRuns(bylineRuns)
+        val durationMs = renderer.obj("lengthText")?.runsText()?.let(::parseDurationMs)
+            ?.takeIf { it > 0L }
+            ?: durationFromByline
+
+        val artworkUrl = renderer.obj("thumbnail")
+            ?.arr("thumbnails")
+            ?.mapNotNull { it.asObject() }
+            ?.maxByOrNull { (it["width"]?.jsonPrimitive?.intOrNull ?: 0) * (it["height"]?.jsonPrimitive?.intOrNull ?: 0) }
+            ?.str("url")
+            ?.takeIf { it.isNotBlank() && InnerTubeConfig.artworkHostAllowed(it) }
+            ?.let { SourceArtwork.uri(sourceId, it) }
+
+        return Track(
+            id = videoId,
+            title = title,
+            artist = artist.ifBlank { UNKNOWN_ARTIST },
+            album = album,
+            durationMs = durationMs,
+            artworkUri = artworkUrl,
+            sourceId = sourceId,
+        )
+    }
+
     data class ParsedHomePage(
         val shelves: List<HomeSection> = emptyList(),
         val continuation: String? = null,

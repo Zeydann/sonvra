@@ -19,6 +19,7 @@ import app.sonvra.core.domain.MusicSource
 import app.sonvra.core.domain.OfflineFiles
 import app.sonvra.core.domain.PlayHistoryRepository
 import app.sonvra.core.domain.PlaylistRepository
+import app.sonvra.core.domain.QueueRadioProvider
 import app.sonvra.core.domain.YouTubeWebSessionController
 import dagger.Binds
 import dagger.BindsOptionalOf
@@ -128,4 +129,7 @@ abstract class LibraryModule {
 
     @BindsOptionalOf
     abstract fun bindOptionalYouTubeWebSessionController(): YouTubeWebSessionController
+
+    @BindsOptionalOf
+    abstract fun bindOptionalQueueRadioProvider(): QueueRadioProvider
 }

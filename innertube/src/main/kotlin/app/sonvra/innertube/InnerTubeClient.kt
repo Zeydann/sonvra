@@ -122,6 +122,54 @@ class InnerTubeClient internal constructor(
         )
     }
 
+    /**
+     * Public watch-next call used for unauthenticated Up Next radio and track
+     * lyrics tab discovery. Never attaches Cookie or Authorization headers.
+     */
+    suspend fun nextPublic(
+        videoId: String,
+        playlistId: String? = null,
+    ): SourceResult<JsonObject> {
+        val body = buildNextPayload(videoId, playlistId)
+        return post(
+            path = "/youtubei/v1/next?prettyPrint=false",
+            payload = body,
+            extraHeaders = emptyMap(),
+            authenticated = false,
+        )
+    }
+
+    /**
+     * Authenticated read-only watch-next call. Returns YouTube Music's
+     * account-personalized Up Next / radio queue (`RDAMVM<videoId>`) and
+     * Lyrics browse tab id (`MPLYt_...`).
+     */
+    suspend fun nextAuthenticated(
+        cookieHeader: String,
+        videoId: String,
+        playlistId: String? = null,
+        onSetCookies: (suspend (List<String>) -> Unit)? = null,
+    ): SourceResult<JsonObject> {
+        val headers = authHeaders(cookieHeader)
+            ?: return SourceResult.Failed(SourceError.Unauthorized("Missing session cookies"))
+        val body = buildNextPayload(videoId, playlistId)
+        return post(
+            path = "/youtubei/v1/next?prettyPrint=false",
+            payload = body,
+            extraHeaders = headers,
+            authenticated = true,
+            onSetCookies = onSetCookies,
+        )
+    }
+
+    private fun buildNextPayload(videoId: String, playlistId: String?): JsonObject = buildJsonObject {
+        put("context", InnerTubeConfig.clientContext(localeProvider()))
+        put("videoId", videoId)
+        put("playlistId", playlistId?.takeIf { it.isNotBlank() } ?: "RDAMVM$videoId")
+        put("isAudioOnly", true)
+        put("enablePersistentPlaylistPanel", true)
+    }
+
     private fun authHeaders(cookieHeader: String): Map<String, String>? {
         if (!YouTubeWebAuth.hasSession(cookieHeader)) return null
         val authorization = YouTubeWebAuth.authorizationHeader(
