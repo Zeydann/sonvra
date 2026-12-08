@@ -19,10 +19,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.sonvra.ui.art.ArtworkDisplayUrl
+import app.sonvra.ui.art.ArtworkResolution
 import app.sonvra.ui.art.LetterboxTrimTransformation
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.request.transformations
 import coil3.size.Precision
@@ -30,8 +35,8 @@ import coil3.size.Precision
 /**
  * Album art is optional, so the placeholder is always painted underneath the
  * image. Uses lightweight [AsyncImage] (no per-card subcomposition) and
- * inexact precision so thumbnails decode close to their slot size without
- * allocating crossfade scratch surfaces during 90 Hz flings.
+ * tier-isolated memory cache keys so small list thumbnails stay low-RAM during
+ * 90 Hz flings while hero artwork in Now Playing always loads in crisp HD.
  */
 @Composable
 fun TrackArtwork(
@@ -41,18 +46,42 @@ fun TrackArtwork(
     shape: Shape? = null,
     contentScale: ContentScale = ContentScale.Crop,
     contentDescription: String? = null,
+    resolution: ArtworkResolution = ArtworkResolution.Thumbnail,
 ) {
     val context = LocalContext.current
-    val request = remember(artworkUri, context) {
+    val request = remember(artworkUri, resolution, context) {
         artworkUri?.let { uri ->
+            val resolvedUri = ArtworkDisplayUrl.forResolution(uri, resolution)
+            val cacheKey = ArtworkDisplayUrl.cacheKey(uri, resolution)
+            val placeholderKey = when (resolution) {
+                ArtworkResolution.Thumbnail -> null
+                ArtworkResolution.Card -> ArtworkDisplayUrl.cacheKey(uri, ArtworkResolution.Thumbnail)
+                ArtworkResolution.Hero -> {
+                    val cache = SingletonImageLoader.get(context).memoryCache
+                    val cardKey = ArtworkDisplayUrl.cacheKey(uri, ArtworkResolution.Card)
+                    if (cache?.get(MemoryCache.Key(cardKey)) != null) {
+                        cardKey
+                    } else {
+                        ArtworkDisplayUrl.cacheKey(uri, ArtworkResolution.Thumbnail)
+                    }
+                }
+            }
             ImageRequest.Builder(context)
-                .data(Uri.parse(uri))
+                .data(Uri.parse(resolvedUri))
+                .memoryCacheKey(cacheKey)
                 .precision(Precision.INEXACT)
                 .crossfade(false)
                 .apply {
+                    resolution.targetPx?.let { target -> size(target, target) }
+                    if (placeholderKey != null) {
+                        placeholderMemoryCacheKey(placeholderKey)
+                    }
+                    if (resolution == ArtworkResolution.Hero) {
+                        allowRgb565(false)
+                    }
                     // Google-hosted covers are already square. Only YouTube's
                     // video thumbnails carry padded bars worth trimming.
-                    if (uri.contains("ytimg.com", ignoreCase = true)) {
+                    if (resolvedUri.contains("ytimg.com", ignoreCase = true)) {
                         allowHardware(false)
                         transformations(LetterboxTrimTransformation())
                     }

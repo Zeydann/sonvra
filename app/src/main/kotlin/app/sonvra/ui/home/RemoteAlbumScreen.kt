@@ -40,6 +40,7 @@ import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.art.ArtworkResolution
 import app.sonvra.ui.components.ExpressiveTopBar
 import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.library.LibraryTrackRow
@@ -120,6 +121,7 @@ private fun RemoteAlbumContent(
                     modifier = Modifier.size(236.dp),
                     shape = SonvraShapes.Artwork,
                     contentDescription = "${album.title} by ${album.artist}",
+                    resolution = ArtworkResolution.Hero,
                 )
                 Spacer(Modifier.height(SonvraSpacing.Large))
                 Text(

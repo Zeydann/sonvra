@@ -38,6 +38,7 @@ import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.art.ArtworkResolution
 import app.sonvra.ui.components.ExpressiveTopBar
 import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.player.TrackArtwork
@@ -139,6 +140,7 @@ private fun AlbumHeader(
             modifier = Modifier.size(SonvraSizes.DetailArtwork),
             shape = SonvraShapes.Artwork,
             contentDescription = "${title} by ${artist}",
+            resolution = ArtworkResolution.Hero,
         )
         Spacer(Modifier.width(SonvraSpacing.Medium))
         Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall)) {
@@ -293,6 +295,7 @@ private fun ArtistHeader(
             modifier = Modifier.size(SonvraSizes.DetailArtwork),
             shape = SonvraShapes.Pill,
             contentDescription = name,
+            resolution = ArtworkResolution.Hero,
         )
         Spacer(Modifier.width(SonvraSpacing.Medium))
         Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall)) {

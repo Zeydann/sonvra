@@ -189,18 +189,6 @@ fun SonvraApp(
         }
     }
 
-    PredictiveBackHandler(enabled = expanded) { progress ->
-        var completed = false
-        try {
-            progress.collect { backProgress = it.progress }
-            completed = true
-        } catch (_: CancellationException) {
-            // gesture cancelled, keep the player open
-        }
-        if (completed) expanded = false
-        backProgress = 0f
-    }
-
     val playerAnimations = remember { ValueAnimator.areAnimatorsEnabled() }
     Box(modifier = Modifier.fillMaxSize()) {
         MainScaffold(
@@ -259,6 +247,20 @@ fun SonvraApp(
             },
             label = "now-playing",
         ) {
+            // Registered inside the overlay after MainScaffold/NavHost so expanding the
+            // player always places its back handler on top of the dispatcher stack:
+            // one back gesture collapses the player while preserving the active route.
+            PredictiveBackHandler(enabled = expanded) { progress ->
+                var completed = false
+                try {
+                    progress.collect { backProgress = it.progress }
+                    completed = true
+                } catch (_: CancellationException) {
+                    // gesture cancelled, keep the player open
+                }
+                if (completed) expanded = false
+                backProgress = 0f
+            }
             NowPlayingScreen(
                 state = playbackState,
                 progress = progress,

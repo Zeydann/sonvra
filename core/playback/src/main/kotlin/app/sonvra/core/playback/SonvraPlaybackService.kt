@@ -160,7 +160,8 @@ class SonvraPlaybackService : MediaSessionService() {
                 artist = metadata.artist?.toString().orEmpty(),
                 album = metadata.albumTitle?.toString(),
                 durationMs = metadata.extras?.getLong(EXTRA_DURATION_MS) ?: 0L,
-                artworkUri = metadata.artworkUri?.toString(),
+                artworkUri = metadata.extras?.getString(EXTRA_ARTWORK_URI)
+                    ?: metadata.artworkUri?.toString(),
                 sourceId = metadata.extras?.getString(EXTRA_SOURCE_ID).orEmpty(),
             )
         }
@@ -218,10 +219,11 @@ class SonvraPlaybackService : MediaSessionService() {
                         .setTitle(entry.title)
                         .setArtist(entry.artist)
                         .setAlbumTitle(entry.album)
-                        .setArtworkUri(entry.artworkUri?.let(android.net.Uri::parse))
+                        .setArtworkUri(notificationArtworkUri(entry.artworkUri))
                         .setExtras(android.os.Bundle().apply {
                             putLong(EXTRA_DURATION_MS, entry.durationMs)
                             putString(EXTRA_SOURCE_ID, entry.sourceId)
+                            putString(EXTRA_ARTWORK_URI, entry.artworkUri)
                         })
                         .build(),
                 )
@@ -245,9 +247,23 @@ class SonvraPlaybackService : MediaSessionService() {
         }
     }
 
+    private fun notificationArtworkUri(raw: String?): android.net.Uri? {
+        if (raw.isNullOrBlank()) return null
+        val uri = runCatching { android.net.Uri.parse(raw) }.getOrNull() ?: return null
+        if (uri.scheme == "https" || uri.scheme == "http" ||
+            uri.scheme == "content" || uri.scheme == "file"
+        ) {
+            return uri
+        }
+        val reference = app.sonvra.core.domain.SourceArtwork.parse(raw) ?: return null
+        val resolved = runCatching { android.net.Uri.parse(reference.artworkId) }.getOrNull()
+        return resolved?.takeIf { it.scheme == "https" }
+    }
+
     private companion object {
         const val SAVE_INTERVAL_MS = 5_000L
         const val EXTRA_DURATION_MS = "sonvra.durationMs"
         const val EXTRA_SOURCE_ID = "sonvra.sourceId"
+        const val EXTRA_ARTWORK_URI = "sonvra.artworkUri"
     }
 }

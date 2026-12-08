@@ -62,6 +62,15 @@ class YoutubeMusicMapperTest {
             "https://yt3.googleusercontent.com/x=x=w544-h544-l90-rj",
             YoutubeMusicMapper.resizedArtworkUrl(low, 544),
         )
+        assertEquals(
+            "https://yt3.googleusercontent.com/x=x=w1200-h1200-l90-rj",
+            YoutubeMusicMapper.resizedArtworkUrl(low, 1_200),
+        )
+        val ggpht = "https://yt3.ggpht.com/avatar=s176-c-k-c0x00ffffff-no-rj"
+        assertEquals(
+            "https://yt3.ggpht.com/avatar=w1200-h1200-l90-rj",
+            YoutubeMusicMapper.resizedArtworkUrl(ggpht, 1_200),
+        )
         // Non-Google or already-disallowed hosts are never rewritten.
         val foreign = "https://evil.example/a=w120-h120-l90-rj"
         assertEquals(foreign, YoutubeMusicMapper.resizedArtworkUrl(foreign, 544))
@@ -69,20 +78,34 @@ class YoutubeMusicMapperTest {
     }
 
     @Test
-    fun thumbnailCandidatesUpgradeTheRenditionAndKeepTheSignature() {
+    fun thumbnailCandidatesUpgradeToCleanHdRenditionsWithOriginalFallback() {
         val hq = "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg?sqp=abc&rs=def"
         assertEquals(
             listOf(
-                "https://i.ytimg.com/vi/RmYCOm4ehKs/maxresdefault.jpg?sqp=abc&rs=def",
-                "https://i.ytimg.com/vi/RmYCOm4ehKs/sddefault.jpg?sqp=abc&rs=def",
-                "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg?sqp=abc&rs=def",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/maxresdefault.jpg",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/hq720.jpg",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/sddefault.jpg",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg",
+                hq,
             ),
             YoutubeMusicMapper.thumbnailCandidates(hq, 944),
         )
+        val webp = "https://i.ytimg.com/vi_webp/RmYCOm4ehKs/hqdefault.webp?sqp=abc&rs=def"
         assertEquals(
             listOf(
-                "https://i.ytimg.com/vi/RmYCOm4ehKs/sddefault.jpg?sqp=abc&rs=def",
-                "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg?sqp=abc&rs=def",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/maxresdefault.jpg",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/hq720.jpg",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/sddefault.jpg",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg",
+                webp,
+            ),
+            YoutubeMusicMapper.thumbnailCandidates(webp, 1_200),
+        )
+        assertEquals(
+            listOf(
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/sddefault.jpg",
+                "https://i.ytimg.com/vi/RmYCOm4ehKs/hqdefault.jpg",
+                hq,
             ),
             YoutubeMusicMapper.thumbnailCandidates(hq, 300),
         )

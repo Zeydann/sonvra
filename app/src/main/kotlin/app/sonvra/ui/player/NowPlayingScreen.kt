@@ -104,6 +104,7 @@ import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.core.playback.RepeatMode
 import app.sonvra.core.domain.LyricLine
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.art.ArtworkResolution
 import app.sonvra.ui.components.ExpressiveActionSheet
 import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.components.TonalCircleAction
@@ -861,6 +862,7 @@ private fun ArtworkBlock(
             cornerRadius = corner,
             shape = artShape,
             contentDescription = "$title by $artist",
+            resolution = ArtworkResolution.Hero,
         )
     }
 }

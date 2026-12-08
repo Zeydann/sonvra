@@ -49,40 +49,43 @@ internal object YoutubeMusicMapper {
     }
 
     /**
-     * YouTube thumbnails ship at a fixed low resolution (`=w120-h120-…`). The
-     * same image can be requested larger by rewriting that suffix; no new host
-     * or extra request is introduced, only a bigger rendition of the same file.
+     * YouTube thumbnails ship at a fixed low resolution (`=w120-h120-…` or
+     * `=s120-…`). The same image can be requested larger by rewriting that
+     * suffix; no new host or extra request is introduced, only a bigger
+     * rendition of the same file.
      */
     fun resizedArtworkUrl(raw: String, sizePx: Int?): String {
         if (sizePx == null || sizePx <= 0 || !artworkHostAllowed(raw)) return raw
         val host = runCatching { URI(raw).host?.lowercase() }.getOrNull() ?: return raw
-        if (!host.endsWith("googleusercontent.com")) return raw
-        val target = sizePx.coerceIn(60, 1_024)
+        val isGooglePhoto = host == "googleusercontent.com" ||
+            host.endsWith(".googleusercontent.com") ||
+            host == "ggpht.com" ||
+            host.endsWith(".ggpht.com")
+        if (!isGooglePhoto) return raw
+        val target = sizePx.coerceIn(60, MAX_ARTWORK_PX)
         return raw.replace(SIZE_SUFFIX, "=w$target-h$target-l90-rj")
     }
 
     /**
-     * `i.ytimg.com/vi/<id>/hqdefault.jpg` is only 480×360, and its dark bars
-     * leave a 268 px square once trimmed. That is not enough for a tablet-sized
-     * hero, so ask for a bigger rendition of the same video first and fall back
-     * when YouTube never generated it (404 for older uploads).
-     *
-     * The query string carries the CDN signature and is kept as-is; only the
-     * file name changes, so the host allowlist still applies.
+     * `i.ytimg.com/vi/<id>/hqdefault.jpg?sqp=...&rs=...` is often server-downscaled
+     * by the `sqp` parameter (as small as 168×94), and its `rs` signature only
+     * validates that exact filename. Request clean public JPEG renditions on
+     * `/vi/<id>/` first (`maxresdefault` 1280×720 -> `hq720` -> `sddefault` ->
+     * `hqdefault`) and fall back to the original URL last.
      */
     fun thumbnailCandidates(raw: String, sizePx: Int?): List<String> {
         if (sizePx == null || sizePx <= 0) return listOf(raw)
         val match = VIDEO_THUMBNAIL.find(raw) ?: return listOf(raw)
-        val prefix = match.groupValues[1]
-        val extension = match.groupValues[3]
-        val suffix = match.groupValues[4]
+        val hostBase = match.groupValues[1]
+        val videoId = match.groupValues[2]
+        val cleanBase = "${hostBase}vi/$videoId/"
         val bySize = when {
-            // Effective square after trimming the bars: hq 268, sd 360, maxres 720.
-            sizePx <= 268 -> listOf("hqdefault")
+            // Small shelf/list tiles already fit inside the signed thumbnail.
+            sizePx <= 268 -> return listOf(raw)
             sizePx <= 360 -> listOf("sddefault", "hqdefault")
-            else -> listOf("maxresdefault", "sddefault", "hqdefault")
+            else -> listOf("maxresdefault", "hq720", "sddefault", "hqdefault")
         }
-        return (bySize.map { "$prefix$it.$extension$suffix" } + raw).distinct()
+        return (bySize.map { "$cleanBase$it.jpg" } + raw).distinct()
     }
 
     /** Playlist id from a `…/playlist?list=` URL, used by album cards. */
@@ -91,12 +94,14 @@ internal object YoutubeMusicMapper {
         return queryParam(uri.rawQuery, "list")?.takeIf { PLAYLIST_ID.matches(it) }
     }
 
-    private val SIZE_SUFFIX = Regex("=w\\d+-h\\d+(-[A-Za-z0-9-]+)*$")
+    private val SIZE_SUFFIX = Regex("=(?:w\\d+-h\\d+|s\\d+)(?:-[A-Za-z0-9_]+)*$")
     private val VIDEO_THUMBNAIL = Regex(
-        "^(https://[^/]+/vi(?:_webp)?/[A-Za-z0-9_-]+/)([a-z0-9]+)\\.(jpg|webp)(\\?\\S*)?$",
+        "^(https://[^/]+/)vi(?:_webp)?/([A-Za-z0-9_-]+)/([a-z0-9]+)\\.(jpg|webp)(\\?\\S*)?$",
         RegexOption.IGNORE_CASE,
     )
     private val PLAYLIST_ID = Regex("[A-Za-z0-9_-]{6,80}")
+
+    private const val MAX_ARTWORK_PX = 1_200
 
     private val ALLOWED_ARTWORK_HOSTS = listOf(
         "ytimg.com",

@@ -709,11 +709,23 @@ class PlaybackManager @Inject constructor(
         if (uri.scheme == "https" || uri.scheme == "http" ||
             uri.scheme == "content" || uri.scheme == "file"
         ) {
-            return uri
+            return android.net.Uri.parse(upgradeNotificationGoogleArt(raw))
         }
         val reference = SourceArtwork.parse(raw) ?: return null
-        val resolved = runCatching { android.net.Uri.parse(reference.artworkId) }.getOrNull()
+        val upgraded = upgradeNotificationGoogleArt(reference.artworkId)
+        val resolved = runCatching { android.net.Uri.parse(upgraded) }.getOrNull()
         return resolved?.takeIf { it.scheme == "https" }
+    }
+
+    private fun upgradeNotificationGoogleArt(raw: String): String {
+        if (!raw.startsWith("https://", ignoreCase = true)) return raw
+        val host = runCatching { java.net.URI(raw).host?.lowercase() }.getOrNull() ?: return raw
+        val isGooglePhoto = host == "googleusercontent.com" ||
+            host.endsWith(".googleusercontent.com") ||
+            host == "ggpht.com" ||
+            host.endsWith(".ggpht.com")
+        if (!isGooglePhoto) return raw
+        return raw.replace(GOOGLE_ART_SIZE_SUFFIX, "=w600-h600-l90-rj")
     }
 
     private fun MediaItem.toTrack(): Track {
@@ -749,5 +761,6 @@ class PlaybackManager @Inject constructor(
         const val EXTRA_DURATION_MS = "sonvra.durationMs"
         const val EXTRA_SOURCE_ID = "sonvra.sourceId"
         const val EXTRA_ARTWORK_URI = "sonvra.artworkUri"
+        private val GOOGLE_ART_SIZE_SUFFIX = Regex("=(?:w\\d+-h\\d+|s\\d+)(?:-[A-Za-z0-9_]+)*$")
     }
 }

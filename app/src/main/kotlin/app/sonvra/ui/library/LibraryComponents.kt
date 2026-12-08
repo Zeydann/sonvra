@@ -51,6 +51,7 @@ import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.DownloadStatus
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.art.ArtworkResolution
 import app.sonvra.ui.components.ExpressiveActionSheet
 import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.downloads.DownloadAction
@@ -333,6 +334,7 @@ fun AlbumGridCard(
                 .aspectRatio(1f),
             shape = SonvraShapes.Small,
             contentDescription = "${albumTitle(album)} by ${albumArtist(album)}",
+            resolution = ArtworkResolution.Card,
         )
         Spacer(Modifier.height(SonvraSpacing.Small))
         Text(

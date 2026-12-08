@@ -79,6 +79,7 @@ import app.sonvra.core.domain.HomeSection
 import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.HomeTrack
 import app.sonvra.core.domain.Track
+import app.sonvra.ui.art.ArtworkResolution
 import app.sonvra.ui.components.ExpressiveActionSheet
 import app.sonvra.ui.components.ExpressiveHeader
 import app.sonvra.ui.components.ExpressiveMenuAction
@@ -459,6 +460,7 @@ private fun HeroCard(
             shape = RectangleShape,
             contentScale = ContentScale.Crop,
             contentDescription = "${track.title} by ${track.artist}",
+            resolution = ArtworkResolution.Hero,
         )
         Box(
             modifier = Modifier
@@ -652,6 +654,7 @@ private fun TrackCard(track: Track, onClick: () -> Unit, skeleton: Boolean = fal
                 .skeleton(skeleton, SonvraShapes.Small),
             shape = HomeArtworkShape,
             contentDescription = "${track.title} by ${track.artist}",
+            resolution = ArtworkResolution.Card,
         )
         Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
@@ -706,6 +709,7 @@ private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit, skeleton: Boolean =
                 .skeleton(skeleton, SonvraShapes.Small),
             shape = HomeArtworkShape,
             contentDescription = "${album.title} by ${album.artist}",
+            resolution = ArtworkResolution.Card,
         )
         Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
