@@ -193,6 +193,46 @@ private fun HomeSectionView(
             HeroCarousel(section.tracks, onPlayTracks)
         }
 
+        HomeSectionType.AUTHENTICATED_HOME -> {
+            val heading = section.title?.takeIf { it.isNotBlank() }
+                ?: stringResource(R.string.home_for_you_title)
+            when {
+                section.albums.isNotEmpty() -> {
+                    SectionHeader(title = heading)
+                    AlbumRow(section.albums, onOpenAlbum)
+                }
+                section.tracks.isNotEmpty() -> {
+                    SectionHeader(title = heading)
+                    TrackCardRow(section.tracks, onPlayTracks)
+                }
+                else -> ShelfState(
+                    title = heading,
+                    section = section,
+                    onRetry = onRetry,
+                )
+            }
+        }
+
+        HomeSectionType.PUBLIC_DISCOVERY -> {
+            val heading = section.title?.takeIf { it.isNotBlank() }
+                ?: stringResource(R.string.home_discovery_title)
+            when {
+                section.albums.isNotEmpty() -> {
+                    SectionHeader(title = heading)
+                    AlbumRow(section.albums, onOpenAlbum)
+                }
+                section.tracks.isNotEmpty() -> {
+                    SectionHeader(title = heading)
+                    TrackCardRow(section.tracks, onPlayTracks)
+                }
+                else -> ShelfState(
+                    title = heading,
+                    section = section,
+                    onRetry = onRetry,
+                )
+            }
+        }
+
         HomeSectionType.RECENTS -> if (section.tracks.isNotEmpty()) {
             SectionHeader(title = stringResource(R.string.home_recents_title))
             RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist)

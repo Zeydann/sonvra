@@ -344,6 +344,8 @@
     <string name="sources_error_malformed">Server mengirim respons yang tidak dapat dibaca Sonvra.</string>
 
     <string name="home_recents_title">Baru diputar</string>
+    <string name="home_for_you_title">Untuk Anda</string>
+    <string name="home_discovery_title">Jelajahi</string>
     <string name="home_albums_title">Album &amp; singel</string>
     <string name="home_from_artist">Dari %1$s</string>
     <string name="home_from_your_artists">Dari artis teratas Anda</string>

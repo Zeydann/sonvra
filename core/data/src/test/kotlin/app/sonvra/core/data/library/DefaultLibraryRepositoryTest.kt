@@ -8,6 +8,7 @@ import app.sonvra.core.domain.LibraryScanResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -291,7 +292,13 @@ class DefaultLibraryRepositoryTest {
 
         override fun observeAll(): Flow<List<HomeCacheEntity>> = rows
 
+        override fun observeByAuthenticated(authenticated: Boolean): Flow<List<HomeCacheEntity>> =
+            rows.map { list -> list.filter { it.authenticated == authenticated } }
+
         override suspend fun all(): List<HomeCacheEntity> = rows.value
+
+        override suspend fun allByAuthenticated(authenticated: Boolean): List<HomeCacheEntity> =
+            rows.value.filter { it.authenticated == authenticated }
 
         override suspend fun upsertAll(rows: List<HomeCacheEntity>) {
             val merged = this.rows.value.associateBy { it.id }.toMutableMap()
@@ -303,11 +310,22 @@ class DefaultLibraryRepositoryTest {
             rows.value = emptyList()
         }
 
+        override suspend fun deleteByAuthenticated(authenticated: Boolean) {
+            rows.value = rows.value.filterNot { it.authenticated == authenticated }
+        }
+
         override suspend fun deleteByType(type: String) {
             rows.value = rows.value.filterNot { it.type == type }
         }
 
+        override suspend fun deleteByTypeAndAuthenticated(type: String, authenticated: Boolean) {
+            rows.value = rows.value.filterNot { it.type == type && it.authenticated == authenticated }
+        }
+
         override suspend fun newestAtMs(): Long? = rows.value.maxOfOrNull { it.fetchedAtMs }
+
+        override suspend fun newestAtMs(authenticated: Boolean): Long? =
+            rows.value.filter { it.authenticated == authenticated }.maxOfOrNull { it.fetchedAtMs }
     }
 
     private class FakeScanner(

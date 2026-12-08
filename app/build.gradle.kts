@@ -87,6 +87,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))
     implementation(project(":core:playback"))
+    implementation(project(":innertube"))
     implementation(project(":lyrics-lrclib"))
     implementation(project(":source-subsonic"))
     implementation(project(":source-ytmusic"))

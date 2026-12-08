@@ -246,4 +246,17 @@ object SonvraMigrations {
             )
         }
     }
+
+    /**
+     * v9 tags cached Home shelves with whether they belong to an authenticated
+     * session so signed-in shelves are strictly isolated from signed-out state
+     * and wiped cleanly on sign-out.
+     */
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `home_cache` ADD COLUMN `authenticated` INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+    }
 }

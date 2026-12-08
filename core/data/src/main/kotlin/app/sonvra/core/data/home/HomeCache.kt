@@ -26,6 +26,7 @@ data class HomeCacheEntity(
     val payloadJson: String,
     val fetchedAtMs: Long,
     val position: Int,
+    val authenticated: Boolean = false,
 )
 
 @Dao
@@ -34,8 +35,14 @@ interface HomeCacheDao {
     @Query("SELECT * FROM home_cache ORDER BY position")
     fun observeAll(): Flow<List<HomeCacheEntity>>
 
+    @Query("SELECT * FROM home_cache WHERE authenticated = :authenticated ORDER BY position")
+    fun observeByAuthenticated(authenticated: Boolean): Flow<List<HomeCacheEntity>>
+
     @Query("SELECT * FROM home_cache ORDER BY position")
     suspend fun all(): List<HomeCacheEntity>
+
+    @Query("SELECT * FROM home_cache WHERE authenticated = :authenticated ORDER BY position")
+    suspend fun allByAuthenticated(authenticated: Boolean): List<HomeCacheEntity>
 
     @Upsert
     suspend fun upsertAll(rows: List<HomeCacheEntity>)
@@ -43,11 +50,20 @@ interface HomeCacheDao {
     @Query("DELETE FROM home_cache")
     suspend fun clear()
 
+    @Query("DELETE FROM home_cache WHERE authenticated = :authenticated")
+    suspend fun deleteByAuthenticated(authenticated: Boolean)
+
     @Query("DELETE FROM home_cache WHERE type = :type")
     suspend fun deleteByType(type: String)
 
+    @Query("DELETE FROM home_cache WHERE type = :type AND authenticated = :authenticated")
+    suspend fun deleteByTypeAndAuthenticated(type: String, authenticated: Boolean)
+
     @Query("SELECT MAX(fetchedAtMs) FROM home_cache")
     suspend fun newestAtMs(): Long?
+
+    @Query("SELECT MAX(fetchedAtMs) FROM home_cache WHERE authenticated = :authenticated")
+    suspend fun newestAtMs(authenticated: Boolean): Long?
 }
 
 @Serializable
@@ -77,6 +93,7 @@ internal data class CachedAlbum(
 
 @Serializable
 internal data class HomePayload(
+    val title: String? = null,
     val tracks: List<CachedTrack> = emptyList(),
     val albums: List<CachedAlbum> = emptyList(),
 )
@@ -88,6 +105,7 @@ internal object HomeCacheCodec {
     fun encode(section: HomeSection): String = json.encodeToString(
         HomePayload.serializer(),
         HomePayload(
+            title = section.title,
             tracks = section.tracks.map { it.toCached() },
             albums = section.albums.map { it.toCached() },
         ),
@@ -102,20 +120,27 @@ internal object HomeCacheCodec {
         return HomeSection(
             id = entity.id,
             type = type,
+            title = payload.title,
             tracks = payload.tracks.map { it.toDomain() },
             albums = payload.albums.map { it.toDomain() },
             artistName = entity.artistName,
             isRemote = true,
+            isAuthenticated = entity.authenticated,
         )
     }
 
-    fun row(section: HomeSection, fetchedAtMs: Long): HomeCacheEntity = HomeCacheEntity(
+    fun row(
+        section: HomeSection,
+        fetchedAtMs: Long,
+        position: Int = section.type.ordinal,
+    ): HomeCacheEntity = HomeCacheEntity(
         id = section.id,
         type = section.type.name,
         artistName = section.artistName,
         payloadJson = encode(section),
         fetchedAtMs = fetchedAtMs,
-        position = section.type.ordinal,
+        position = position,
+        authenticated = section.isAuthenticated,
     )
 
     private fun HomeTrack.toCached() = CachedTrack(

@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.Flow
 /** Which shelf a [HomeSection] represents. Localization and styling live in the UI. */
 enum class HomeSectionType {
     HERO,
+    AUTHENTICATED_HOME,
+    PUBLIC_DISCOVERY,
     RECENTS,
     ALBUMS,
     FROM_ARTIST,
@@ -37,10 +39,12 @@ data class HomeAlbum(
 data class HomeSection(
     val id: String,
     val type: HomeSectionType,
+    val title: String? = null,
     val tracks: List<HomeTrack> = emptyList(),
     val albums: List<HomeAlbum> = emptyList(),
     val artistName: String? = null,
     val isRemote: Boolean = false,
+    val isAuthenticated: Boolean = false,
     val loading: Boolean = false,
     val error: Boolean = false,
 ) {

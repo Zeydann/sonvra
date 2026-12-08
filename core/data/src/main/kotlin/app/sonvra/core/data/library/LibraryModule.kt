@@ -11,6 +11,7 @@ import app.sonvra.core.data.lyrics.DefaultLyricsRepository
 import app.sonvra.core.data.source.SourceDao
 import app.sonvra.core.data.source.SourceTrackDao
 import app.sonvra.core.domain.DownloadRepository
+import app.sonvra.core.domain.HomeDiscoveryProvider
 import app.sonvra.core.domain.HomeFeedRepository
 import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LyricsRepository
@@ -18,7 +19,9 @@ import app.sonvra.core.domain.MusicSource
 import app.sonvra.core.domain.OfflineFiles
 import app.sonvra.core.domain.PlayHistoryRepository
 import app.sonvra.core.domain.PlaylistRepository
+import app.sonvra.core.domain.YouTubeWebSessionController
 import dagger.Binds
+import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -43,6 +46,7 @@ object LibraryDatabaseModule {
                 SonvraMigrations.MIGRATION_5_6,
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
+                SonvraMigrations.MIGRATION_8_9,
             )
             .build()
 
@@ -118,4 +122,10 @@ abstract class LibraryModule {
     @Binds
     @IntoSet
     abstract fun bindLocalMusicSource(source: LocalMusicSource): MusicSource
+
+    @BindsOptionalOf
+    abstract fun bindOptionalHomeDiscoveryProvider(): HomeDiscoveryProvider
+
+    @BindsOptionalOf
+    abstract fun bindOptionalYouTubeWebSessionController(): YouTubeWebSessionController
 }

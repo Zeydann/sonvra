@@ -1,10 +1,10 @@
 package app.sonvra.core.data.home
 
-import app.sonvra.core.data.library.LibraryDao
 import app.sonvra.core.data.library.TrackPlayDao
 import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.source.SourceRegistry
 import app.sonvra.core.domain.HomeAlbum
+import app.sonvra.core.domain.HomeDiscoveryProvider
 import app.sonvra.core.domain.HomeFeed
 import app.sonvra.core.domain.HomeFeedRepository
 import app.sonvra.core.domain.HomeSection
@@ -24,6 +24,9 @@ import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
 import app.sonvra.core.domain.SourceType
 import app.sonvra.core.domain.Track
+import app.sonvra.core.domain.YouTubeWebSessionController
+import app.sonvra.core.domain.YouTubeWebSessionState
+import java.util.Optional
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,6 +37,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -44,9 +48,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Local-first Home feed.
  *
  * Local shelves come straight from Room, so Home paints offline and instantly.
- * Remote shelves are derived only from public YouTube Music calls, run at most
- * two at a time with a short timeout, cached for [CACHE_TTL_MS], and hidden
- * entirely when the source kill switch is off.
+ * Remote shelves include isolated InnerTube discovery shelves (public when
+ * signed out, plus authenticated shelves above them when signed in) and
+ * history-derived shelves once play thresholds are met. Authenticated rows are
+ * stored under `authenticated = true`, never read while signed out, and cleared
+ * on sign-out. Everything remote disappears when the source kill switch is off.
  */
 @Singleton
 class DefaultHomeFeedRepository @Inject constructor(
@@ -57,6 +63,8 @@ class DefaultHomeFeedRepository @Inject constructor(
     private val cacheDao: HomeCacheDao,
     private val historyDao: TrackPlayDao,
     private val playHistory: PlayHistoryRepository,
+    private val discovery: Optional<HomeDiscoveryProvider> = Optional.empty(),
+    private val webSession: Optional<YouTubeWebSessionController> = Optional.empty(),
 ) : HomeFeedRepository {
 
     private val remoteSemaphore = Semaphore(MAX_PARALLEL_REMOTE)
@@ -67,20 +75,35 @@ class DefaultHomeFeedRepository @Inject constructor(
     override val refreshFailed: Flow<Boolean> = refreshFailedState
     override val shelfState: Flow<HomeShelfState> = shelfStates
 
-    override fun feed(): Flow<HomeFeed> = combine(
-        playHistory.recent(RECENTS_LIMIT),
-        library.recentTracks(NEW_LIMIT),
-        settings.settings,
-        cacheDao.observeAll(),
-        shelfStates,
-    ) { recent, newest, appSettings, cached, shelves ->
-        buildFeed(
-            recent = recent,
-            newest = newest,
-            remoteEnabled = appSettings.ytMusicEnabled,
-            cached = cached,
-            shelves = shelves,
-        )
+    override fun feed(): Flow<HomeFeed> {
+        val sessionFlow: Flow<YouTubeWebSessionState> =
+            webSession.orElse(null)?.state ?: flowOf(YouTubeWebSessionState.SignedOut)
+        return combine(
+            combine(
+                playHistory.recent(RECENTS_LIMIT),
+                library.recentTracks(NEW_LIMIT),
+                settings.settings,
+            ) { recent, newest, appSettings -> Triple(recent, newest, appSettings) },
+            combine(
+                cacheDao.observeByAuthenticated(false),
+                cacheDao.observeByAuthenticated(true),
+                sessionFlow,
+                shelfStates,
+            ) { publicCached, authCached, session, shelves ->
+                CacheSnapshot(publicCached, authCached, session, shelves)
+            },
+        ) { (recent, newest, appSettings), snapshot ->
+            val showAuthenticated = snapshot.session is YouTubeWebSessionState.SignedIn
+            buildFeed(
+                recent = recent,
+                newest = newest,
+                remoteEnabled = appSettings.ytMusicEnabled,
+                publicCached = snapshot.publicCached,
+                authenticatedCached = if (showAuthenticated) snapshot.authCached else emptyList(),
+                signedIn = showAuthenticated,
+                shelves = snapshot.shelves,
+            )
+        }
     }
 
     override suspend fun refresh(force: Boolean) {
@@ -92,54 +115,163 @@ class DefaultHomeFeedRepository @Inject constructor(
             shelfStates.value = HomeShelfState()
             return
         }
-        if (!force && isFresh()) {
+
+        val sessionController = webSession.orElse(null)
+        val sessionState = sessionController?.validate(force = false)
+            ?: YouTubeWebSessionState.SignedOut
+        val isSignedIn = sessionState is YouTubeWebSessionState.SignedIn
+        if (!isSignedIn) {
+            // Never keep authenticated shelves around when signed out or expired.
+            cacheDao.deleteByAuthenticated(true)
+        }
+
+        val publicFresh = !force && isFresh(authenticated = false, ttlMs = CACHE_TTL_MS)
+        val authFresh = !isSignedIn || (!force && isFresh(authenticated = true, ttlMs = AUTH_CACHE_TTL_MS))
+        if (publicFresh && authFresh) {
             refreshFailedState.value = false
             return
         }
 
-        remoteFailures.set(0)
-        shelfStates.value = HomeShelfState(loading = REMOTE_TYPES)
+        val provider = discovery.orElse(null)
         val artists = topArtistNames()
+        val historyIds = if (artists.isEmpty()) emptyList() else historySeeds(source.id)
+
         if (artists.isEmpty()) {
             // Below the history thresholds: no artist-derived shelf may survive,
             // including a stale one from a previous run.
-            cacheDao.deleteByType(HomeSectionType.BECAUSE_YOU_LISTENED.name)
-            cacheDao.deleteByType(HomeSectionType.FROM_ARTIST.name)
-            cacheDao.deleteByType(HomeSectionType.ALBUMS.name)
-            shelfStates.value = HomeShelfState()
+            cacheDao.deleteByTypeAndAuthenticated(HomeSectionType.BECAUSE_YOU_LISTENED.name, false)
+            cacheDao.deleteByTypeAndAuthenticated(HomeSectionType.FROM_ARTIST.name, false)
+            cacheDao.deleteByTypeAndAuthenticated(HomeSectionType.ALBUMS.name, false)
+        }
+
+        val loadingTypes = buildSet {
+            if (!publicFresh && provider != null) add(HomeSectionType.PUBLIC_DISCOVERY)
+            if (isSignedIn && !authFresh && provider != null) add(HomeSectionType.AUTHENTICATED_HOME)
+            if (!publicFresh && artists.isNotEmpty()) {
+                add(HomeSectionType.ALBUMS)
+                add(HomeSectionType.BECAUSE_YOU_LISTENED)
+                add(HomeSectionType.FROM_ARTIST)
+            }
+        }
+        if (loadingTypes.isEmpty()) {
             refreshFailedState.value = false
+            shelfStates.value = HomeShelfState()
             return
         }
-        val historyIds = historySeeds(source.id)
+
+        remoteFailures.set(0)
+        shelfStates.value = HomeShelfState(loading = loadingTypes)
 
         // One job per shelf family, each written to Room the moment it is ready.
         // The feed observes that table, so shelves paint progressively instead of
         // waiting for the slowest mix. Partial failure only loses its own shelf.
         coroutineScope {
-            launch {
-                isolated(HomeSectionType.ALBUMS) {
-                    HomeFeedLogic.albumShelf(fetchAlbums(source, artists))
-                }?.let { writeShelf(it) }
+            if (HomeSectionType.AUTHENTICATED_HOME in loadingTypes && provider != null) {
+                launch {
+                    isolated(HomeSectionType.AUTHENTICATED_HOME) {
+                        val result = withTimeoutOrNull(DISCOVERY_TIMEOUT_MS) {
+                            provider.authenticatedHome(source.id)
+                        }
+                        when (result) {
+                            is SourceResult.Success -> {
+                                val valid = result.value.filter { !it.isEmpty && !it.title.isNullOrBlank() }
+                                cacheDao.deleteByAuthenticated(true)
+                                val now = System.currentTimeMillis()
+                                cacheDao.upsertAll(
+                                    valid.mapIndexed { index, section ->
+                                        HomeCacheCodec.row(
+                                            section = section.copy(isAuthenticated = true),
+                                            fetchedAtMs = now,
+                                            position = index,
+                                        )
+                                    },
+                                )
+                                valid
+                            }
+                            is SourceResult.Failed -> {
+                                if (result.error is SourceError.Unauthorized) {
+                                    sessionController?.markExpired()
+                                    cacheDao.deleteByAuthenticated(true)
+                                    // Session expiry is handled via NeedsReauth rather than retry loop.
+                                    emptyList()
+                                } else {
+                                    remoteFailures.incrementAndGet()
+                                    null
+                                }
+                            }
+                            else -> {
+                                remoteFailures.incrementAndGet()
+                                null
+                            }
+                        }
+                    }
+                }
             }
-            launch {
-                isolated(HomeSectionType.BECAUSE_YOU_LISTENED) {
-                    HomeFeedLogic.mixShelf(fetchMixes(source, historyIds))
-                }?.let { writeShelf(it) }
+            if (HomeSectionType.PUBLIC_DISCOVERY in loadingTypes && provider != null) {
+                launch {
+                    isolated(HomeSectionType.PUBLIC_DISCOVERY) {
+                        val result = withTimeoutOrNull(DISCOVERY_TIMEOUT_MS) {
+                            provider.publicHome(source.id)
+                        }
+                        when (result) {
+                            is SourceResult.Success -> {
+                                val valid = result.value.filter { !it.isEmpty && !it.title.isNullOrBlank() }
+                                cacheDao.deleteByTypeAndAuthenticated(
+                                    HomeSectionType.PUBLIC_DISCOVERY.name,
+                                    false,
+                                )
+                                val now = System.currentTimeMillis()
+                                cacheDao.upsertAll(
+                                    valid.mapIndexed { index, section ->
+                                        HomeCacheCodec.row(
+                                            section = section.copy(isAuthenticated = false),
+                                            fetchedAtMs = now,
+                                            position = PUBLIC_DISCOVERY_POSITION_BASE + index,
+                                        )
+                                    },
+                                )
+                                valid
+                            }
+                            else -> {
+                                remoteFailures.incrementAndGet()
+                                null
+                            }
+                        }
+                    }
+                }
             }
-            launch {
-                isolated(HomeSectionType.FROM_ARTIST) {
-                    val shelves = fetchArtistShelves(artists)
-                    cacheDao.deleteByType(HomeSectionType.FROM_ARTIST.name)
-                    shelves
-                }?.forEach { writeShelf(it) }
+            if (HomeSectionType.ALBUMS in loadingTypes) {
+                launch {
+                    isolated(HomeSectionType.ALBUMS) {
+                        HomeFeedLogic.albumShelf(fetchAlbums(source, artists))
+                    }?.let { writeShelf(it) }
+                }
+            }
+            if (HomeSectionType.BECAUSE_YOU_LISTENED in loadingTypes) {
+                launch {
+                    isolated(HomeSectionType.BECAUSE_YOU_LISTENED) {
+                        HomeFeedLogic.mixShelf(fetchMixes(source, historyIds))
+                    }?.let { writeShelf(it) }
+                }
+            }
+            if (HomeSectionType.FROM_ARTIST in loadingTypes) {
+                launch {
+                    isolated(HomeSectionType.FROM_ARTIST) {
+                        val shelves = fetchArtistShelves(artists)
+                        cacheDao.deleteByTypeAndAuthenticated(HomeSectionType.FROM_ARTIST.name, false)
+                        shelves
+                    }?.forEachIndexed { index, section ->
+                        writeShelf(section, position = ARTIST_POSITION_BASE + index)
+                    }
+                }
             }
         }
 
         refreshFailedState.value = remoteFailures.get() > 0
     }
 
-    private suspend fun writeShelf(section: HomeSection) {
-        cacheDao.upsertAll(listOf(HomeCacheCodec.row(section, System.currentTimeMillis())))
+    private suspend fun writeShelf(section: HomeSection, position: Int = section.type.ordinal * 100) {
+        cacheDao.upsertAll(listOf(HomeCacheCodec.row(section, System.currentTimeMillis(), position)))
     }
 
     /** One failing shelf counts a failure but cannot cancel its siblings. */
@@ -179,22 +311,45 @@ class DefaultHomeFeedRepository @Inject constructor(
         recent: List<Track>,
         newest: List<Track>,
         remoteEnabled: Boolean,
-        cached: List<HomeCacheEntity>,
+        publicCached: List<HomeCacheEntity>,
+        authenticatedCached: List<HomeCacheEntity>,
+        signedIn: Boolean,
         shelves: HomeShelfState,
     ): HomeFeed {
-        val remoteSections = HomeFeedLogic.visibleSections(
-            sections = cached.map(HomeCacheCodec::decode)
-                .filter { it.type in REMOTE_TYPES }
+        val publicSections = HomeFeedLogic.visibleSections(
+            sections = publicCached.map(HomeCacheCodec::decode)
+                .filter { !it.isAuthenticated && it.type in PUBLIC_REMOTE_TYPES }
                 .filterNot { it.isEmpty },
             remoteEnabled = remoteEnabled,
         )
-        val mix = remoteSections
+        val authSections = if (signedIn) {
+            HomeFeedLogic.visibleSections(
+                sections = authenticatedCached.map(HomeCacheCodec::decode)
+                    .filter { it.isAuthenticated && it.type == HomeSectionType.AUTHENTICATED_HOME }
+                    .filterNot { it.isEmpty },
+                remoteEnabled = remoteEnabled,
+            )
+        } else {
+            emptyList()
+        }
+
+        val authHero = authSections.firstOrNull { it.tracks.isNotEmpty() }?.tracks
+        val discoveryHero = publicSections
+            .firstOrNull { it.type == HomeSectionType.PUBLIC_DISCOVERY && it.tracks.isNotEmpty() }
+            ?.tracks
+        val mix = publicSections
             .firstOrNull { it.type == HomeSectionType.BECAUSE_YOU_LISTENED }
-        val heroTracks = mix?.tracks?.take(HERO_LIMIT)
+        val heroTracks = (authHero ?: mix?.tracks ?: discoveryHero)?.take(HERO_LIMIT)
             ?: recent.take(HERO_LIMIT).map { HomeTrack(it) }
+
+        val activeRemoteTypes = buildSet {
+            addAll(PUBLIC_REMOTE_TYPES)
+            if (signedIn) add(HomeSectionType.AUTHENTICATED_HOME)
+        }
+        val allRemote = authSections + publicSections
         val placeholders = if (remoteEnabled) {
-            REMOTE_TYPES
-                .filter { type -> remoteSections.none { it.type == type } }
+            activeRemoteTypes
+                .filter { type -> allRemote.none { it.type == type } }
                 .mapNotNull { type ->
                     when {
                         type in shelves.loading -> placeholder(type, loading = true)
@@ -223,11 +378,18 @@ class DefaultHomeFeedRepository @Inject constructor(
                     ),
                 )
             }
-            addAll(remoteSections.filter { it.type == HomeSectionType.ALBUMS })
+            // Authenticated shelves always sit above public discovery shelves.
+            addAll(authSections)
+            addAll(placeholders.filter { it.type == HomeSectionType.AUTHENTICATED_HOME })
+
+            addAll(publicSections.filter { it.type == HomeSectionType.PUBLIC_DISCOVERY })
+            addAll(placeholders.filter { it.type == HomeSectionType.PUBLIC_DISCOVERY })
+
+            addAll(publicSections.filter { it.type == HomeSectionType.ALBUMS })
             addAll(placeholders.filter { it.type == HomeSectionType.ALBUMS })
-            addAll(remoteSections.filter { it.type == HomeSectionType.FROM_ARTIST })
+            addAll(publicSections.filter { it.type == HomeSectionType.FROM_ARTIST })
             addAll(placeholders.filter { it.type == HomeSectionType.FROM_ARTIST })
-            addAll(remoteSections.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
+            addAll(publicSections.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
             addAll(placeholders.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
             add(HomeSection(id = SECTION_MOODS, type = HomeSectionType.MOODS))
             if (newest.isNotEmpty()) {
@@ -248,12 +410,15 @@ class DefaultHomeFeedRepository @Inject constructor(
 
     private fun placeholder(type: HomeSectionType, loading: Boolean) = HomeSection(
         id = when (type) {
+            HomeSectionType.AUTHENTICATED_HOME -> SECTION_AUTH_PENDING
+            HomeSectionType.PUBLIC_DISCOVERY -> SECTION_DISCOVERY_PENDING
             HomeSectionType.ALBUMS -> SECTION_ALBUMS
             HomeSectionType.FROM_ARTIST -> SECTION_ARTIST_PENDING
             else -> SECTION_MIX
         },
         type = type,
         isRemote = true,
+        isAuthenticated = type == HomeSectionType.AUTHENTICATED_HOME,
         loading = loading,
         error = !loading,
     )
@@ -341,12 +506,12 @@ class DefaultHomeFeedRepository @Inject constructor(
             .distinct()
             .take(MAX_MIX_SEEDS)
 
-    private suspend fun isFresh(): Boolean {
-        val newest = cacheDao.newestAtMs() ?: return false
+    private suspend fun isFresh(authenticated: Boolean, ttlMs: Long): Boolean {
+        val newest = cacheDao.newestAtMs(authenticated) ?: return false
         return HomeFeedLogic.isFresh(
             nowMs = System.currentTimeMillis(),
             fetchedAtMs = newest,
-            ttlMs = CACHE_TTL_MS,
+            ttlMs = ttlMs,
         )
     }
 
@@ -371,9 +536,18 @@ class DefaultHomeFeedRepository @Inject constructor(
         trackCount = trackCount,
     )
 
+    private data class CacheSnapshot(
+        val publicCached: List<HomeCacheEntity>,
+        val authCached: List<HomeCacheEntity>,
+        val session: YouTubeWebSessionState,
+        val shelves: HomeShelfState,
+    )
+
     private companion object {
         const val CACHE_TTL_MS = 6 * 60 * 60 * 1_000L
+        const val AUTH_CACHE_TTL_MS = 30 * 60 * 1_000L
         const val REMOTE_TIMEOUT_MS = 3_000L
+        const val DISCOVERY_TIMEOUT_MS = 8_000L
         const val ALBUM_TIMEOUT_MS = 8_000L
         const val MAX_PARALLEL_REMOTE = 4
         const val MAX_ARTISTS = 2
@@ -386,8 +560,13 @@ class DefaultHomeFeedRepository @Inject constructor(
         const val ALBUM_LIMIT = 10
         const val ARTIST_LIMIT = 6
 
+        const val PUBLIC_DISCOVERY_POSITION_BASE = 200
+        const val ARTIST_POSITION_BASE = 500
+
         const val SECTION_HERO = "hero"
         const val SECTION_RECENTS = "recents"
+        const val SECTION_AUTH_PENDING = "auth:pending"
+        const val SECTION_DISCOVERY_PENDING = "discovery:pending"
         const val SECTION_ALBUMS = "albums"
         const val SECTION_MIX = "mix"
         const val SECTION_MOODS = "moods"
@@ -395,7 +574,8 @@ class DefaultHomeFeedRepository @Inject constructor(
         const val SECTION_ARTIST_PREFIX = "artist:"
         const val SECTION_ARTIST_PENDING = "artist:pending"
 
-        val REMOTE_TYPES = setOf(
+        val PUBLIC_REMOTE_TYPES = setOf(
+            HomeSectionType.PUBLIC_DISCOVERY,
             HomeSectionType.ALBUMS,
             HomeSectionType.FROM_ARTIST,
             HomeSectionType.BECAUSE_YOU_LISTENED,

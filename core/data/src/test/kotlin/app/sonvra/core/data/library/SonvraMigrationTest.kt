@@ -79,6 +79,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_5_6,
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
+                SonvraMigrations.MIGRATION_8_9,
             )
             .allowMainThreadQueries()
             .build()
@@ -260,6 +261,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_5_6,
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
+                SonvraMigrations.MIGRATION_8_9,
             )
             .allowMainThreadQueries()
             .build()
@@ -472,6 +474,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_5_6,
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
+                SonvraMigrations.MIGRATION_8_9,
             )
             .allowMainThreadQueries()
             .build()
@@ -713,6 +716,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_5_6,
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
+                SonvraMigrations.MIGRATION_8_9,
             )
             .allowMainThreadQueries()
             .build()
