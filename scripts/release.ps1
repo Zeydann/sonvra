@@ -370,8 +370,8 @@ if ($Command -eq 'publish') {
         & git push origin main
         if ($LASTEXITCODE -ne 0) { Fail 'git push origin main failed (or credentials were requested).' }
 
-        $existingTag = (& git tag -l $tagName).Trim()
-        if ($existingTag -eq $tagName) {
+        $existingTags = @(& git tag -l $tagName)
+        if ($existingTags -contains $tagName) {
             $tagTarget = (& git rev-list -n 1 $tagName).Trim()
             $headSha = (& git rev-parse HEAD).Trim()
             if ($tagTarget -ne $headSha) {
