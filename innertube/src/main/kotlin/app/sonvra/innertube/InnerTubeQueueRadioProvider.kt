@@ -2,6 +2,7 @@ package app.sonvra.innertube
 
 import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.source.SourceRegistry
+import app.sonvra.core.domain.LyricsMatcher
 import app.sonvra.core.domain.QueueRadioProvider
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
@@ -59,15 +60,51 @@ class InnerTubeQueueRadioProvider @Inject constructor(
 
         return when (response) {
             is SourceResult.Success -> {
-                val blocked = excludeIds + videoId
-                val suggested = InnerTubeParsers.parseNextQueue(response.value, seedTrack.sourceId)
-                    .filterNot { it.id in blocked }
-                    .distinctBy { it.id }
-                    .take(limit.coerceAtLeast(1))
+                val parsed = InnerTubeParsers.parseNextQueue(response.value, seedTrack.sourceId)
+                val suggested = filterUpNext(seedTrack, parsed, excludeIds, limit)
                 SourceResult.Success(suggested)
             }
             is SourceResult.Failed -> response
             is SourceResult.Missing -> SourceResult.Success(emptyList())
         }
+    }
+
+    internal companion object {
+        private val dashSuffix = Regex(
+            """\s+[-–—]\s+(?:live|cover|acoustic|remix|version|karaoke|instrumental|official|remaster(?:ed)?).*$""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /**
+         * Drops already-queued IDs and alternate covers/live uploads sharing the
+         * exact same normalized base title as [seedTrack] (or each other), so
+         * playing a searched song always leads into genuinely different songs.
+         */
+        fun filterUpNext(
+            seedTrack: Track,
+            candidates: List<Track>,
+            excludeIds: Set<String>,
+            limit: Int,
+        ): List<Track> {
+            val blockedIds = excludeIds + seedTrack.id.trim()
+            val byId = candidates
+                .filterNot { it.id in blockedIds }
+                .distinctBy { it.id }
+            if (byId.isEmpty()) return emptyList()
+
+            val seedKey = normalizeTitleKey(seedTrack.title)
+            val seenTitles = HashSet<String>().apply {
+                if (seedKey.isNotEmpty()) add(seedKey)
+            }
+            val diverse = byId.filter { candidate ->
+                val key = normalizeTitleKey(candidate.title)
+                key.isEmpty() || seenTitles.add(key)
+            }
+            val chosen = if (diverse.isNotEmpty()) diverse else byId
+            return chosen.take(limit.coerceAtLeast(1))
+        }
+
+        internal fun normalizeTitleKey(title: String): String =
+            LyricsMatcher.normalize(title.replace(dashSuffix, ""))
     }
 }

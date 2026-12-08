@@ -223,11 +223,11 @@ private fun SearchSongList(
         ),
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
-        itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+        itemsIndexed(tracks, key = { _, track -> track.id }) { _, track ->
             val download = downloads.stateOf(track)
             LibraryTrackRow(
                 track = track,
-                onClick = { onPlayTracks(tracks, index) },
+                onClick = { onPlayTracks(listOf(track), 0) },
                 onToggleFavorite = { onToggleFavorite(track) },
                 onAddToPlaylist = onAddToPlaylist,
                 downloadStatus = download.status,
@@ -252,11 +252,11 @@ private fun SearchSongList(
             itemsIndexed(
                 group.tracks,
                 key = { index, track -> "${group.sourceId}:${track.id}:$index" },
-            ) { index, track ->
+            ) { _, track ->
                 val download = downloads.stateOf(track)
                 LibraryTrackRow(
                     track = track,
-                    onClick = { onPlayTracks(group.tracks, index) },
+                    onClick = { onPlayTracks(listOf(track), 0) },
                     onToggleFavorite = {},
                     showFavorite = false,
                     onAddToPlaylist = onAddToPlaylist,
