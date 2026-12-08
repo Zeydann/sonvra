@@ -45,7 +45,11 @@ https://www.apache.org/licenses/LICENSE-2.0
 
 Study reference
 
-Design decisions in this project were informed by reading the source of
-BitChord (https://github.com/kushagrasinghx/BitChord), which is licensed under
-GPL-3.0. No BitChord source file, asset, logo, string, or user interface was
+Design decisions in this project were informed by reading the source of:
+- BitChord (https://github.com/kushagrasinghx/BitChord), licensed under GPL-3.0.
+- Metrolist (https://github.com/MetrolistGroup/Metrolist), licensed under GPL-3.0
+  (studied for lyrics screen layout and InnerTube session lifecycle conventions
+  after verifying its LICENSE).
+
+No source file, asset, logo, string, or user interface from either project was
 copied into Sonvra. Sonvra code is written independently.

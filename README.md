@@ -44,12 +44,47 @@ a different recording from another source.
 
 ### YouTube Music (unofficial)
 
-Sonvra's YouTube Music source accesses only public content through an
-unofficial extractor. It is not affiliated with Google or YouTube, hosts no
-media, sends no account cookies or credentials, and may stop working without
-notice. The first run shows a one-time notice linking here. The kill switch in
-Settings ("YouTube Music (unofficial)") removes the source from search
-fan-out and blocks playback immediately, including after a restart.
+Sonvra's YouTube Music integration is split into two isolated Gradle modules so
+either can be removed cleanly without affecting local or Subsonic playback:
+
+- **`:source-ytmusic`** uses NewPipe Extractor against public content only for
+  search, audio stream resolution, artwork, and public playlist link import.
+- **`:innertube`** talks to YouTube Music's web InnerTube endpoints over HTTPS
+  through the shared OkHttp client (with the cleartext default-deny policy) for
+  public discovery shelves on Home and, when you opt in to signing in, read-only
+  authenticated features.
+
+Sonvra is not affiliated with Google or YouTube, hosts no media, and unofficial
+endpoints may stop working without notice. The first run shows a one-time notice
+linking here. The kill switch in Settings ("YouTube Music (unofficial)") removes
+the source from search, Home discovery, library listing, and playback
+immediately, including after a restart.
+
+#### Optional YouTube Music sign-in (read-only)
+
+You can optionally sign in through Settings using Google's own sign-in page in a
+hardened in-app WebView (after a one-time consent dialog).
+
+- **What it reads:** personalized Home shelves (`FEmusic_home`), your YouTube
+  Music playlists (`FEmusic_liked_playlists`) and Liked Songs (`VLLM` /
+  `FEmusic_liked_videos`) under **Library → Playlists → YouTube Music**, track
+  lists for one-way playlist import, and your account display name
+  (`account/account_menu`). Access is strictly read-only: Sonvra never likes,
+  adds, edits, or deletes anything on your account.
+- **What is cached and where:**
+  - Session cookies and the optional display name are encrypted with AES-256/GCM
+    in Android Keystore under `noBackupFilesDir` (`SecretStore`) and are never
+    written to Room, DataStore, backups, or logs. Rotated `Set-Cookie` values
+    from YouTube responses are merged back into the encrypted store silently.
+    All WebView cookies, cache, storage, and form data are wiped immediately
+    after sign-in or cancellation.
+  - Authenticated Home shelves are cached in Room (`home_cache`, flagged
+    `authenticated = 1`) with a 30-minute TTL, strictly isolated from signed-out
+    public shelves (`authenticated = 0`), and never read while signed out.
+- **How to sign out:** open **Settings → YouTube account**, tap **Sign out** on
+  the YouTube Music card, and confirm. Sonvra immediately wipes the encrypted
+  cookie jar, cached display name, and authenticated Home cache. Playlists you
+  already imported into Sonvra stay on the device.
 
 ## Playlist import
 

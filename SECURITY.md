@@ -62,6 +62,34 @@ maintained release branches yet.
   (search, playback, warm-up). Downloading from it is a separate opt-in, off by
   default, behind a one-time warning, and obeys the same kill switch. It is not
   an official YouTube or Google client.
+- **Isolated InnerTube module and optional YouTube Music web session.** The
+  `:innertube` module handles public discovery shelves and, when the user opts
+  in after a one-time consent dialog, read-only authenticated Home shelves,
+  YouTube Music playlists/Liked Songs listing, one-way playlist import, and
+  account display-name lookup (`account/account_menu`).
+  - **Transport & host allowlist:** requests go exclusively to
+    `music.youtube.com` / `youtube.com` over HTTPS through the single shared
+    OkHttp client carrying the cleartext default-deny interceptor. Public
+    discovery requests never attach cookies or `Authorization` headers.
+  - **Hardened login & credential storage:** `YouTubeLoginActivity` is
+    non-exported, restricts WebView navigation to Google/YouTube HTTPS sign-in
+    hosts, blocks external schemes and file/content access, has no JS bridge,
+    never reads passwords, and clears all WebView cookies, cache, storage, and
+    form data on completion or cancellation. Only the resulting session cookies
+    (and optional display name) are stored in the Keystore-backed `SecretStore`
+    under `noBackupFilesDir`, never in Room, DataStore, backups, or logs.
+  - **Per-request auth & rotation:** `SAPISIDHASH` is derived per request from
+    the stored session. Rotated `Set-Cookie` headers returned by YouTube are
+    merged back into the encrypted store without logging. `Redaction` strips
+    cookie headers, `Authorization`, and rotated Google cookie names
+    (`__Secure-1PSID*`, `__Secure-3PSID*`, `SAPISID*`, `LOGIN_INFO`).
+  - **Read-only & cache isolation:** only read-only `browse` and `account_menu`
+    calls are made; no mutations exist. Authenticated Home shelves are stored
+    in Room (`home_cache`, `authenticated = 1`) with a 30-minute TTL, are never
+    read while signed out, and are deleted immediately on sign-out or session
+    expiry (`NeedsReauth` → "Sign in again", with no retry loop).
+  - **Signing out:** **Settings → YouTube account → Sign out** wipes the
+    encrypted session, display name, and authenticated Room cache immediately.
 - **Google account sign-in.** Optional and only present when the build was given
   a client id. The `:account-google` module talks to Google's official OAuth 2.0
   endpoints and YouTube Data API v3 over HTTPS, with the shared OkHttp client.
