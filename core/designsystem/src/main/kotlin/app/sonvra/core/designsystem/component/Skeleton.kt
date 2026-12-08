@@ -34,8 +34,7 @@ import androidx.compose.ui.unit.dp
 fun Modifier.skeleton(
     loading: Boolean,
     shape: Shape = RoundedCornerShape(8.dp),
-): Modifier = composed {
-    if (!loading) return@composed this
+): Modifier = if (!loading) this else composed {
     val bone = MaterialTheme.colorScheme.surfaceContainerHighest
     val highlight = MaterialTheme.colorScheme.surfaceContainerHigh
     val animators = remember {

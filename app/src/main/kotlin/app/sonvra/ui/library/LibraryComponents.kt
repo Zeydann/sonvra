@@ -220,39 +220,41 @@ fun LibraryTrackRow(
                         tint = secondary,
                     )
                 }
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                ) {
-                    if (downloadAction != null && onDownloadAction != null) {
-                        DropdownMenuItem(
-                            text = { Text(downloadActionLabel(downloadAction)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = downloadActionIcon(downloadAction),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onDownloadAction(downloadAction)
-                            },
-                        )
-                    }
-                    if (onAddToPlaylist != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.playlist_add_to)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.PlaylistAdd,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onAddToPlaylist(track)
-                            },
-                        )
+                if (menuOpen) {
+                    DropdownMenu(
+                        expanded = true,
+                        onDismissRequest = { menuOpen = false },
+                    ) {
+                        if (downloadAction != null && onDownloadAction != null) {
+                            DropdownMenuItem(
+                                text = { Text(downloadActionLabel(downloadAction)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = downloadActionIcon(downloadAction),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    onDownloadAction(downloadAction)
+                                },
+                            )
+                        }
+                        if (onAddToPlaylist != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.playlist_add_to)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.PlaylistAdd,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    onAddToPlaylist(track)
+                                },
+                            )
+                        }
                     }
                 }
             }

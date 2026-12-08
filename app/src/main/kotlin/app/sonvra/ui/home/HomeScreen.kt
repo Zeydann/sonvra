@@ -565,17 +565,19 @@ private fun TrackOverflow(track: Track, onAddToPlaylist: (Track) -> Unit) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.playlist_add_to)) },
-                leadingIcon = {
-                    Icon(Icons.Filled.PlaylistAdd, contentDescription = null)
-                },
-                onClick = {
-                    open = false
-                    onAddToPlaylist(track)
-                },
-            )
+        if (open) {
+            DropdownMenu(expanded = true, onDismissRequest = { open = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_add_to)) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.PlaylistAdd, contentDescription = null)
+                    },
+                    onClick = {
+                        open = false
+                        onAddToPlaylist(track)
+                    },
+                )
+            }
         }
     }
 }
