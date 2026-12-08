@@ -297,7 +297,11 @@ private fun SongList(
         ),
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
-        itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+        itemsIndexed(
+            items = tracks,
+            key = { _, track -> track.id },
+            contentType = { _, _ -> "track" },
+        ) { index, track ->
             val download = downloads.stateOf(track)
             LibraryTrackRow(
                 track = track,
@@ -337,7 +341,11 @@ private fun AlbumGrid(
         horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
-        items(albums, key = { it.id }) { album ->
+        items(
+            items = albums,
+            key = { it.id },
+            contentType = { "album" },
+        ) { album ->
             AlbumGridCard(
                 album = album,
                 onClick = { onOpenAlbum(album) },
@@ -370,7 +378,11 @@ private fun ArtistList(
         ),
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
-        itemsIndexed(artists, key = { _, artist -> artist.id }) { _, artist ->
+        itemsIndexed(
+            items = artists,
+            key = { _, artist -> artist.id },
+            contentType = { _, _ -> "artist" },
+        ) { _, artist ->
             ArtistListRow(
                 artist = artist,
                 onClick = { onOpenArtist(artist) },

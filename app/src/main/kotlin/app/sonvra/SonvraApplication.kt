@@ -9,6 +9,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import coil3.request.allowRgb565
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
@@ -50,15 +51,16 @@ class SonvraApplication : Application(), Configuration.Provider {
         super.onCreate()
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
+                .allowRgb565(true)
                 .memoryCache {
                     MemoryCache.Builder()
-                        .maxSizeBytes(64L * 1024 * 1024)
+                        .maxSizeBytes(28L * 1024 * 1024)
                         .build()
                 }
                 .diskCache {
                     DiskCache.Builder()
                         .directory(context.cacheDir.resolve("image_cache").toOkioPath())
-                        .maxSizeBytes(128L * 1024 * 1024)
+                        .maxSizeBytes(96L * 1024 * 1024)
                         .build()
                 }
                 .components { add(SourceArtworkFetcher.Factory(musicRepository)) }

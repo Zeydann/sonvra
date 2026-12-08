@@ -223,7 +223,11 @@ private fun SearchSongList(
         ),
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
-        itemsIndexed(tracks, key = { _, track -> track.id }) { _, track ->
+        itemsIndexed(
+            items = tracks,
+            key = { _, track -> track.id },
+            contentType = { _, _ -> "track" },
+        ) { _, track ->
             val download = downloads.stateOf(track)
             LibraryTrackRow(
                 track = track,
@@ -250,8 +254,9 @@ private fun SearchSongList(
                 )
             }
             itemsIndexed(
-                group.tracks,
+                items = group.tracks,
                 key = { index, track -> "${group.sourceId}:${track.id}:$index" },
+                contentType = { _, _ -> "remote_track" },
             ) { _, track ->
                 val download = downloads.stateOf(track)
                 LibraryTrackRow(
@@ -343,7 +348,11 @@ private fun SearchAlbumGrid(
         horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
-        items(albums, key = { it.id }) { album ->
+        items(
+            items = albums,
+            key = { it.id },
+            contentType = { "album" },
+        ) { album ->
             AlbumGridCard(
                 album = album,
                 onClick = { onOpenAlbum(album) },
@@ -377,7 +386,11 @@ private fun SearchArtistList(
         ),
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
     ) {
-        itemsIndexed(artists, key = { _, artist -> artist.id }) { _, artist ->
+        itemsIndexed(
+            items = artists,
+            key = { _, artist -> artist.id },
+            contentType = { _, _ -> "artist" },
+        ) { _, artist ->
             ArtistListRow(
                 artist = artist,
                 onClick = { onOpenArtist(artist) },

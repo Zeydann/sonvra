@@ -8,7 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
@@ -76,8 +76,8 @@ class MainActivity : ComponentActivity() {
                 amoled = settings.amoled,
             ) {
                 val view = LocalView.current
-                SideEffect {
-                    val window = view.context.findActivity()?.window ?: return@SideEffect
+                LaunchedEffect(darkTheme, view) {
+                    val window = view.context.findActivity()?.window ?: return@LaunchedEffect
                     WindowCompat.getInsetsController(window, view).apply {
                         isAppearanceLightStatusBars = !darkTheme
                         isAppearanceLightNavigationBars = !darkTheme

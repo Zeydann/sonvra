@@ -16,23 +16,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.sonvra.ui.art.ArtworkSizeLog
 import app.sonvra.ui.art.LetterboxTrimTransformation
-import coil3.compose.AsyncImagePainter
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import coil3.request.transformations
+import coil3.size.Precision
 
 /**
  * Album art is optional, so the placeholder is always painted underneath the
- * image. A request that never loads, or loads with transparency, still leaves a
- * readable tonal tile instead of a hole in the layout.
+ * image. Uses lightweight [AsyncImage] (no per-card subcomposition) and
+ * inexact precision so thumbnails decode close to their slot size without
+ * allocating crossfade scratch surfaces during 90 Hz flings.
  */
 @Composable
 fun TrackArtwork(
@@ -48,7 +47,8 @@ fun TrackArtwork(
         artworkUri?.let { uri ->
             ImageRequest.Builder(context)
                 .data(Uri.parse(uri))
-                .crossfade(true)
+                .precision(Precision.INEXACT)
+                .crossfade(false)
                 .apply {
                     // Google-hosted covers are already square. Only YouTube's
                     // video thumbnails carry padded bars worth trimming.
@@ -61,25 +61,15 @@ fun TrackArtwork(
         }
     }
     Box(
-        modifier = modifier
-            .onSizeChanged { ArtworkSizeLog.display(artworkUri, it.width, it.height) }
-            .clip(shape ?: RoundedCornerShape(cornerRadius)),
+        modifier = modifier.clip(shape ?: RoundedCornerShape(cornerRadius)),
     ) {
         ArtworkPlaceholder(modifier = Modifier.fillMaxSize())
         if (request != null) {
-            SubcomposeAsyncImage(
+            AsyncImage(
                 model = request,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
-                onSuccess = { state: AsyncImagePainter.State.Success ->
-                    // The decoded bitmap is what actually reaches the screen;
-                    // the request size only says what was asked for.
-                    val image = state.result.image
-                    ArtworkSizeLog.loaded(artworkUri, image.width, image.height)
-                },
-                loading = {},
-                error = {},
             )
         }
     }

@@ -78,7 +78,6 @@ import app.sonvra.ui.components.TonalCircleAction
 import app.sonvra.ui.library.LibraryPermissionPrompt
 import app.sonvra.ui.library.LibraryUiState
 import app.sonvra.ui.player.TrackArtwork
-import kotlin.math.ceil
 
 private const val RECENTS_ROWS = 4
 
@@ -130,10 +129,12 @@ fun HomeScreen(
             RemoteErrorBanner(onRetry = onRefresh)
         }
 
-        val hasRemote = feed.sections.any { it.isRemote }
+        val hasRemote = remember(feed.sections) { feed.sections.any { it.isRemote } }
         val showSkeleton = isRefreshing && !hasRemote
-        val hasLocal = feed.sections.any {
-            !it.isRemote && (it.type == HomeSectionType.RECENTS || it.type == HomeSectionType.NEW_IN_LIBRARY)
+        val hasLocal = remember(feed.sections) {
+            feed.sections.any {
+                !it.isRemote && (it.type == HomeSectionType.RECENTS || it.type == HomeSectionType.NEW_IN_LIBRARY)
+            }
         }
 
 
@@ -152,7 +153,11 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = SonvraSpacing.Large),
             ) {
-                items(feed.sections, key = { it.id }) { section ->
+                items(
+                    items = feed.sections,
+                    key = { it.id },
+                    contentType = { it.type },
+                ) { section ->
                     HomeSectionView(
                         section = section,
                         useQuickPicksPager = section.id == firstDenseAuthId,
@@ -399,6 +404,17 @@ private fun HeroCard(
     val startY = with(LocalDensity.current) {
         (size * 0.72f).toPx()
     }
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val scrimBrush = remember(startY, surfaceColor) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                surfaceColor.copy(alpha = 0.55f),
+                surfaceColor.copy(alpha = 0.94f),
+            ),
+            startY = startY,
+        )
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -415,16 +431,7 @@ private fun HeroCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                        ),
-                        startY = startY,
-                    ),
-                ),
+                .background(scrimBrush),
         )
         Column(
             modifier = Modifier
@@ -471,8 +478,8 @@ private fun RecentsPager(
     onAddToPlaylist: (Track) -> Unit,
 ) {
     val domainTracks = remember(tracks) { tracks.map { it.track } }
-    val pages = ceil(tracks.size.toFloat() / RECENTS_ROWS).toInt().coerceAtLeast(1)
-    val pagerState = rememberPagerState { pages }
+    val pageSlices = remember(tracks) { tracks.chunked(RECENTS_ROWS) }
+    val pagerState = rememberPagerState { pageSlices.size.coerceAtLeast(1) }
     HorizontalPager(
         state = pagerState,
         contentPadding = PaddingValues(
@@ -482,7 +489,7 @@ private fun RecentsPager(
         pageSpacing = SonvraSpacing.Small,
     ) { page ->
         val start = page * RECENTS_ROWS
-        val slice = tracks.drop(start).take(RECENTS_ROWS)
+        val slice = pageSlices.getOrNull(page).orEmpty()
         // Height follows the rows this page actually has; the pager itself is
         // as tall as its tallest page, so a short page never pads every shelf.
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -583,7 +590,11 @@ private fun TrackCardRow(
         contentPadding = PaddingValues(horizontal = SonvraSpacing.Medium),
         horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
-        itemsIndexed(domainTracks, key = { _, track -> track.id }) { index, track ->
+        itemsIndexed(
+            items = domainTracks,
+            key = { _, track -> track.id },
+            contentType = { _, _ -> "track" },
+        ) { index, track ->
             TrackCard(track = track, onClick = { onPlayTracks(domainTracks, index) })
         }
     }
@@ -633,7 +644,11 @@ private fun AlbumRow(albums: List<HomeAlbum>, onOpenAlbum: (HomeAlbum) -> Unit) 
         contentPadding = PaddingValues(horizontal = SonvraSpacing.Medium),
         horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
     ) {
-        items(albums, key = { it.id }) { album ->
+        items(
+            items = albums,
+            key = { it.id },
+            contentType = { "album" },
+        ) { album ->
             AlbumCard(album = album, onClick = { onOpenAlbum(album) })
         }
     }
