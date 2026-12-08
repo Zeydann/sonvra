@@ -1,4 +1,6 @@
-﻿package app.sonvra.ui.home
+﻿@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package app.sonvra.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,11 +23,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -34,12 +38,16 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +74,7 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.HomeAlbum
 import app.sonvra.core.domain.HomeFeed
 import app.sonvra.core.domain.HomeSection
@@ -80,6 +89,8 @@ import app.sonvra.ui.library.LibraryUiState
 import app.sonvra.ui.player.TrackArtwork
 
 private const val RECENTS_ROWS = 4
+private val HomeCardShape = RoundedCornerShape(20.dp)
+private val HomeArtworkShape = RoundedCornerShape(14.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,11 +113,20 @@ fun HomeScreen(
         ExpressiveHeader(
             title = stringResource(R.string.app_name),
             leading = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_sonvra_mark),
-                    contentDescription = null,
-                    modifier = Modifier.size(SonvraSizes.ExtraSmall),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(MaterialShapes.Cookie9Sided.toShape())
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sonvra_mark),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             },
             trailing = {
                 TonalCircleAction(
@@ -144,9 +164,18 @@ fun HomeScreen(
             }?.id
         }
 
+        val pullRefreshState = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
+            state = pullRefreshState,
+            indicator = {
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pullRefreshState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
             modifier = Modifier.weight(1f),
         ) {
             LazyColumn(
@@ -326,7 +355,7 @@ private fun SectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLargeEmphasized,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             modifier = Modifier
                 .weight(1f)
                 .skeleton(skeleton, SonvraShapes.Small),
@@ -334,7 +363,10 @@ private fun SectionHeader(
             overflow = TextOverflow.Ellipsis,
         )
         if (actionLabel != null && onAction != null) {
-            FilledTonalButton(onClick = onAction) { Text(actionLabel) }
+            FilledTonalButton(
+                onClick = onAction,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(actionLabel) }
         }
     }
 }
@@ -457,15 +489,15 @@ private fun HeroCard(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(SonvraSpacing.Medium)
-                .size(SonvraSizes.Medium)
-                .clip(SonvraShapes.Pill)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .size(52.dp)
+                .clip(MaterialShapes.Sunny.toShape())
+                .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = stringResource(R.string.action_play),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = MaterialTheme.colorScheme.onPrimary,
             )
         }
     }
@@ -500,6 +532,7 @@ private fun RecentsPager(
                     onPlayTracks = onPlayTracks,
                     tracks = domainTracks,
                     onAddToPlaylist = onAddToPlaylist,
+                    shape = groupedItemShape(localIndex, slice.size),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = SonvraSpacing.Hairline),
@@ -516,12 +549,13 @@ private fun RecentCell(
     tracks: List<Track>,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    shape: androidx.compose.ui.graphics.Shape = SonvraShapes.Card,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
-            .clip(SonvraShapes.Card)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable { onPlayTracks(tracks, index) }
             .padding(SonvraSpacing.Small),
         verticalAlignment = Alignment.CenterVertically,
@@ -607,8 +641,8 @@ private fun TrackCard(track: Track, onClick: () -> Unit, skeleton: Boolean = fal
     Column(
         modifier = Modifier
             .width(SonvraSizes.TrackCardWidth)
-            .clip(SonvraShapes.Card)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clip(HomeCardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
             .padding(SonvraSpacing.Small),
     ) {
@@ -618,7 +652,7 @@ private fun TrackCard(track: Track, onClick: () -> Unit, skeleton: Boolean = fal
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .skeleton(skeleton, SonvraShapes.Small),
-            shape = SonvraShapes.Small,
+            shape = HomeArtworkShape,
             contentDescription = "${track.title} by ${track.artist}",
         )
         Spacer(Modifier.height(SonvraSpacing.Small))
@@ -661,8 +695,8 @@ private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit, skeleton: Boolean =
     Column(
         modifier = Modifier
             .width(SonvraSizes.AlbumCardWidth)
-            .clip(SonvraShapes.Card)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clip(HomeCardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
             .padding(SonvraSpacing.Small),
     ) {
@@ -672,7 +706,7 @@ private fun AlbumCard(album: HomeAlbum, onClick: () -> Unit, skeleton: Boolean =
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .skeleton(skeleton, SonvraShapes.Small),
-            shape = SonvraShapes.Small,
+            shape = HomeArtworkShape,
             contentDescription = "${album.title} by ${album.artist}",
         )
         Spacer(Modifier.height(SonvraSpacing.Small))
@@ -720,7 +754,8 @@ private fun MoodsSection(
         MoodCatalog.tiles.chunked(2).forEachIndexed { rowIndex, rowTiles ->
             Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small)) {
                 rowTiles.forEachIndexed { columnIndex, tile ->
-                    val palette = moodPalette(rowIndex * 2 + columnIndex)
+                    val tileIndex = rowIndex * 2 + columnIndex
+                    val palette = moodPalette(tileIndex)
                     val query = stringResource(tile.queryRes)
                     ExpressiveMoodTile(
                         title = stringResource(tile.titleRes),
@@ -728,6 +763,7 @@ private fun MoodsSection(
                         containerColor = palette.first,
                         contentColor = palette.second,
                         onClick = { onMoodQuery(query) },
+                        badgeIndex = tileIndex,
                         modifier = Modifier.weight(1f),
                     )
                 }

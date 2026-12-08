@@ -36,6 +36,7 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.SourceSearchGroup
@@ -227,10 +228,11 @@ private fun SearchSongList(
             items = tracks,
             key = { _, track -> track.id },
             contentType = { _, _ -> "track" },
-        ) { _, track ->
+        ) { index, track ->
             val download = downloads.stateOf(track)
             LibraryTrackRow(
                 track = track,
+                shape = groupedItemShape(index, tracks.size),
                 onClick = { onPlayTracks(listOf(track), 0) },
                 onToggleFavorite = { onToggleFavorite(track) },
                 onAddToPlaylist = onAddToPlaylist,
@@ -257,10 +259,11 @@ private fun SearchSongList(
                 items = group.tracks,
                 key = { index, track -> "${group.sourceId}:${track.id}:$index" },
                 contentType = { _, _ -> "remote_track" },
-            ) { _, track ->
+            ) { index, track ->
                 val download = downloads.stateOf(track)
                 LibraryTrackRow(
                     track = track,
+                    shape = groupedItemShape(index, group.tracks.size),
                     onClick = { onPlayTracks(listOf(track), 0) },
                     onToggleFavorite = {},
                     showFavorite = false,
@@ -390,9 +393,10 @@ private fun SearchArtistList(
             items = artists,
             key = { _, artist -> artist.id },
             contentType = { _, _ -> "artist" },
-        ) { _, artist ->
+        ) { index, artist ->
             ArtistListRow(
                 artist = artist,
+                shape = groupedItemShape(index, artists.size),
                 onClick = { onOpenArtist(artist) },
             )
         }

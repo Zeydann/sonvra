@@ -36,6 +36,7 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.DeletedPlaylist
@@ -305,6 +306,7 @@ private fun SongList(
             val download = downloads.stateOf(track)
             LibraryTrackRow(
                 track = track,
+                shape = groupedItemShape(index, tracks.size),
                 onClick = { onPlayTracks(tracks, index) },
                 onToggleFavorite = { onToggleFavorite(track) },
                 onAddToPlaylist = onAddToPlaylist,
@@ -382,9 +384,10 @@ private fun ArtistList(
             items = artists,
             key = { _, artist -> artist.id },
             contentType = { _, _ -> "artist" },
-        ) { _, artist ->
+        ) { index, artist ->
             ArtistListRow(
                 artist = artist,
+                shape = groupedItemShape(index, artists.size),
                 onClick = { onOpenArtist(artist) },
             )
         }

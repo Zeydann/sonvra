@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package app.sonvra.ui.settings
 
 import android.os.Build
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
@@ -34,6 +37,9 @@ import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.FilledTonalToggleButton
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -50,19 +56,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import app.sonvra.BuildConfig
 import app.sonvra.R
 import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.ThemeMode
+import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.DownloadStorage
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.YouTubeAccountState
@@ -220,18 +230,11 @@ fun SettingsScreen(
             ) {
                 item {
                     SettingsSection(stringResource(R.string.settings_appearance)) {
-                        ThemeMode.entries.forEach { mode ->
-                            ThemeModeRow(
-                                icon = when (mode) {
-                                    ThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
-                                    ThemeMode.LIGHT -> Icons.Filled.LightMode
-                                    ThemeMode.DARK -> Icons.Filled.DarkMode
-                                },
-                                label = stringResource(mode.labelRes()),
-                                selected = settings.themeMode == mode,
-                                onClick = { onThemeModeChange(mode) },
-                            )
-                        }
+                        ThemeModeButtonGroup(
+                            selected = settings.themeMode,
+                            onSelect = onThemeModeChange,
+                            modifier = Modifier.padding(bottom = SonvraSpacing.Small),
+                        )
                         SwitchSetting(
                             icon = Icons.Filled.Palette,
                             title = stringResource(R.string.settings_dynamic_color),
@@ -245,6 +248,7 @@ fun SettingsScreen(
                             checked = settings.dynamicColor,
                             enabled = dynamicColorSupported,
                             onCheckedChange = onDynamicColorChange,
+                            shape = groupedItemShape(0, 2),
                         )
                         SwitchSetting(
                             icon = Icons.Filled.Contrast,
@@ -253,6 +257,7 @@ fun SettingsScreen(
                             checked = settings.amoled,
                             enabled = true,
                             onCheckedChange = onAmoledChange,
+                            shape = groupedItemShape(1, 2),
                         )
                     }
                 }
@@ -266,6 +271,7 @@ fun SettingsScreen(
                             checked = settings.fetchLyricsOnline,
                             enabled = true,
                             onCheckedChange = onFetchLyricsOnlineChange,
+                            shape = groupedItemShape(0, 2),
                         )
                         ActionSetting(
                             icon = Icons.Filled.Delete,
@@ -275,6 +281,7 @@ fun SettingsScreen(
                                 onClearLyricsCache()
                                 scope.launch { snackbarHostState.showSnackbar(cacheClearedMessage) }
                             },
+                            shape = groupedItemShape(1, 2),
                         )
                     }
                 }
@@ -286,12 +293,14 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_quality_wifi),
                             description = settings.wifiQuality.label(),
                             onClick = { qualityTarget = QualityTarget.WIFI },
+                            shape = groupedItemShape(0, 2),
                         )
                         ActionSetting(
                             icon = Icons.Filled.Smartphone,
                             title = stringResource(R.string.settings_quality_mobile),
                             description = settings.mobileQuality.label(),
                             onClick = { qualityTarget = QualityTarget.MOBILE },
+                            shape = groupedItemShape(1, 2),
                         )
                     }
                     Text(
@@ -307,12 +316,14 @@ fun SettingsScreen(
                 }
 
                 item {
+                    val downloadRows = if (settings.ytMusicEnabled) 3 else 2
                     SettingsSection(stringResource(R.string.settings_downloads)) {
                         ActionSetting(
                             icon = Icons.Filled.Download,
                             title = stringResource(R.string.settings_download_quality),
                             description = settings.downloadQuality.label(),
                             onClick = { qualityTarget = QualityTarget.DOWNLOAD },
+                            shape = groupedItemShape(0, downloadRows),
                         )
                         SwitchSetting(
                             icon = Icons.Filled.Wifi,
@@ -321,6 +332,7 @@ fun SettingsScreen(
                             checked = settings.downloadWifiOnly,
                             enabled = true,
                             onCheckedChange = onDownloadWifiOnlyChange,
+                            shape = groupedItemShape(1, downloadRows),
                         )
                         if (settings.ytMusicEnabled) {
                             SwitchSetting(
@@ -330,6 +342,7 @@ fun SettingsScreen(
                                 checked = settings.youtubeDownloadsAllowed,
                                 enabled = true,
                                 onCheckedChange = onYoutubeDownloadsAllowedChange,
+                                shape = groupedItemShape(2, downloadRows),
                             )
                         }
                     }
@@ -346,8 +359,9 @@ fun SettingsScreen(
                 }
 
                 item {
+                    val storageRows = if (downloads.count > 0) 2 else 1
                     SettingsSection(stringResource(R.string.settings_download_storage)) {
-                        SegmentedCard {
+                        SegmentedCard(shape = groupedItemShape(0, storageRows)) {
                             SettingsRow(
                                 title = if (downloads.count == 0) {
                                     stringResource(R.string.settings_download_empty)
@@ -370,6 +384,7 @@ fun SettingsScreen(
                                 title = stringResource(R.string.settings_download_clear),
                                 description = stringResource(R.string.settings_download_clear_desc),
                                 onClick = { confirmClearDownloads = true },
+                                shape = groupedItemShape(1, storageRows),
                             )
                         }
                     }
@@ -384,12 +399,14 @@ fun SettingsScreen(
                             checked = settings.ytMusicEnabled,
                             enabled = true,
                             onCheckedChange = onYtMusicEnabledChange,
+                            shape = groupedItemShape(0, 2),
                         )
                         ActionSetting(
                             icon = Icons.Filled.Storage,
                             title = stringResource(R.string.settings_sources_manage),
                             description = stringResource(R.string.settings_sources_manage_desc),
                             onClick = onOpenSources,
+                            shape = groupedItemShape(1, 2),
                         )
                     }
                 }
@@ -401,25 +418,28 @@ fun SettingsScreen(
                             onConnect = onConnectYouTube,
                             onDisconnect = { confirmDisconnect = true },
                             onRefresh = onRefreshYouTube,
+                            shape = groupedItemShape(0, 3),
                         )
                         YouTubeWebAccountCard(
                             state = webSessionState,
                             onConnect = onConnectWebYouTube,
                             onDisconnect = { confirmWebDisconnect = true },
                             onRetry = onRefreshWebYouTube,
+                            shape = groupedItemShape(1, 3),
                         )
                         ActionSetting(
                             icon = Icons.Filled.Download,
                             title = stringResource(R.string.youtube_import_title),
                             description = stringResource(R.string.youtube_account_read_only),
                             onClick = onOpenYouTubeImport,
+                            shape = groupedItemShape(2, 3),
                         )
                     }
                 }
 
                 item {
                     SettingsSection(stringResource(R.string.settings_about)) {
-                        SegmentedCard {
+                        SegmentedCard(shape = groupedItemShape(0, 2)) {
                             SettingsRow(
                                 title = stringResource(R.string.settings_version),
                                 subtitle = null,
@@ -439,7 +459,7 @@ fun SettingsScreen(
                                 },
                             )
                         }
-                        SegmentedCard {
+                        SegmentedCard(shape = groupedItemShape(1, 2)) {
                             SettingsRow(
                                 title = stringResource(R.string.settings_license),
                                 subtitle = null,
@@ -541,31 +561,63 @@ private fun SettingsRow(
     }
 }
 
+/**
+ * Material 3 Expressive connected segmented toggle bar for System / Light / Dark.
+ * Outer segments have pill ends; inner corners stay tight until selected, when
+ * the active segment morphs into a full stadium pill.
+ */
 @Composable
-private fun ThemeModeRow(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
+private fun ThemeModeButtonGroup(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SegmentedCard {
-        SettingsRow(
-            title = label,
-            subtitle = null,
-            badge = {
-                TonalIconBadge(
-                    icon = icon,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    val modes = ThemeMode.entries
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        modes.forEachIndexed { index, mode ->
+            val checked = selected == mode
+            val shapes = when (index) {
+                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            val icon = when (mode) {
+                ThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
+                ThemeMode.LIGHT -> Icons.Filled.LightMode
+                ThemeMode.DARK -> Icons.Filled.DarkMode
+            }
+            FilledTonalToggleButton(
+                checked = checked,
+                onCheckedChange = { if (it) onSelect(mode) },
+                shapes = shapes,
+                colors = FilledTonalToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                contentPadding = PaddingValues(horizontal = SonvraSpacing.Small, vertical = 12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = SonvraSizes.TouchTarget),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
                 )
-            },
-            modifier = Modifier.selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = onClick,
-            ),
-            trailing = { RadioButton(selected = selected, onClick = null) },
-        )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(mode.labelRes()),
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -577,8 +629,9 @@ private fun SwitchSetting(
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    shape: Shape = SonvraShapes.Card,
 ) {
-    SegmentedCard {
+    SegmentedCard(shape = shape) {
         SettingsRow(
             title = title,
             subtitle = description,
@@ -606,8 +659,9 @@ private fun ActionSetting(
     title: String,
     description: String,
     onClick: () -> Unit,
+    shape: Shape = SonvraShapes.Card,
 ) {
-    SegmentedCard {
+    SegmentedCard(shape = shape) {
         SettingsRow(
             title = title,
             subtitle = description,
@@ -645,6 +699,7 @@ private fun YouTubeAccountCard(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     onRefresh: () -> Unit,
+    shape: Shape = SonvraShapes.Card,
 ) {
     val title: String
     val body: String
@@ -683,7 +738,7 @@ private fun YouTubeAccountCard(
             body = stringResource(R.string.youtube_account_quota_body)
         }
     }
-    SegmentedCard {
+    SegmentedCard(shape = shape) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -725,6 +780,7 @@ private fun YouTubeWebAccountCard(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     onRetry: () -> Unit,
+    shape: Shape = SonvraShapes.Card,
 ) {
     val title: String
     val body: String
@@ -761,7 +817,7 @@ private fun YouTubeWebAccountCard(
             onAction = onRetry
         }
     }
-    SegmentedCard {
+    SegmentedCard(shape = shape) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
