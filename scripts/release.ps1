@@ -247,8 +247,8 @@ if ($Command -eq 'build') {
     $actualAppId = if ($pkgLine -match "name='([^']+)'") { $Matches[1] } else { '' }
     $actualVersionCode = if ($pkgLine -match "versionCode='([^']+)'") { $Matches[1] } else { '' }
     $actualVersionName = if ($pkgLine -match "versionName='([^']+)'") { $Matches[1] } else { '' }
-    $minSdkLine = ($badging | Where-Object { $_ -match "^sdkVersion:'([^']+)'" } | Select-Object -First 1)
-    $actualMinSdk = if ($minSdkLine -and $minSdkLine -match "^sdkVersion:'([^']+)'") { $Matches[1] } else { '' }
+    $minSdkLine = ($badging | Where-Object { $_ -match "^(?:minSdkVersion|sdkVersion):'([^']+)'" } | Select-Object -First 1)
+    $actualMinSdk = if ($minSdkLine -and $minSdkLine -match "^(?:minSdkVersion|sdkVersion):'([^']+)'") { $Matches[1] } else { '' }
     $targetSdkLine = ($badging | Where-Object { $_ -match "^targetSdkVersion:'([^']+)'" } | Select-Object -First 1)
     $actualTargetSdk = if ($targetSdkLine -and $targetSdkLine -match "^targetSdkVersion:'([^']+)'") { $Matches[1] } else { '' }
 
