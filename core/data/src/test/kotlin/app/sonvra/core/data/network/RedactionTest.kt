@@ -106,8 +106,25 @@ class RedactionTest {
 
     @Test
     fun cookieAndVisitorNamesCollapseToAMarker() {
-        listOf("sapisid", "SAPISID", "sid", "HSID", "ssid", "apisid", "sapisidhash",
-            "visitorData", "authorization").forEach { name ->
+        listOf(
+            "sapisid",
+            "SAPISID",
+            "sid",
+            "HSID",
+            "ssid",
+            "apisid",
+            "__Secure-1PSID",
+            "__Secure-3PSID",
+            "__Secure-1PAPISID",
+            "__Secure-3PAPISID",
+            "__Secure-1PSIDTS",
+            "__Secure-3PSIDTS",
+            "LOGIN_INFO",
+            "sapisidhash",
+            "SAPISID1PHASH",
+            "visitorData",
+            "authorization",
+        ).forEach { name ->
             val line = Redaction.parameter(name, "secret-value")
             assertEquals("$name=<redacted>", line)
             assertFalse(line.contains("secret-value"))

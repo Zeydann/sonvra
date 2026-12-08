@@ -86,6 +86,51 @@ object YouTubeWebAuth {
         return "SAPISIDHASH ${timestampSeconds}_$digest"
     }
 
+    /**
+     * Merges `Set-Cookie` response headers into an existing `Cookie` header jar
+     * so rotated Google session cookies (such as `__Secure-1PSIDTS` or refreshed
+     * `SAPISID`) persist without forcing re-login.
+     *
+     * Returns `null` when nothing in the jar changed. A cookie with `Max-Age=0`,
+     * a 1970 expiry, or an empty value is removed from the jar.
+     */
+    fun mergeSetCookies(
+        existingCookieHeader: String?,
+        setCookieHeaders: List<String>,
+    ): String? {
+        if (setCookieHeaders.isEmpty()) return null
+        val jar = LinkedHashMap(parseCookies(existingCookieHeader))
+        var changed = false
+
+        setCookieHeaders.forEach { rawHeader ->
+            val segments = rawHeader.split(';')
+            val pair = segments.firstOrNull()?.trim().orEmpty()
+            val eq = pair.indexOf('=')
+            if (eq <= 0) return@forEach
+            val name = pair.substring(0, eq).trim()
+            val value = pair.substring(eq + 1).trim()
+            if (name.isEmpty()) return@forEach
+
+            val attributes = segments.drop(1).map { it.trim().lowercase() }
+            val expired = value.isEmpty() ||
+                attributes.any { attr ->
+                    attr == "max-age=0" ||
+                        (attr.startsWith("max-age=") && (attr.substringAfter('=').toLongOrNull() ?: 1L) <= 0L) ||
+                        (attr.startsWith("expires=") && attr.contains("1970"))
+                }
+
+            if (expired) {
+                if (jar.remove(name) != null) changed = true
+            } else if (jar[name] != value) {
+                jar[name] = value
+                changed = true
+            }
+        }
+
+        if (!changed) return null
+        return jar.entries.joinToString("; ") { "${it.key}=${it.value}" }
+    }
+
     private fun sha1Hex(value: String): String {
         val bytes = MessageDigest.getInstance("SHA-1").digest(value.toByteArray(Charsets.UTF_8))
         return bytes.joinToString("") { byte -> "%02x".format(byte) }

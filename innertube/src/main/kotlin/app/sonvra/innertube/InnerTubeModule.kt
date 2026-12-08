@@ -1,6 +1,7 @@
 package app.sonvra.innertube
 
 import app.sonvra.core.domain.HomeDiscoveryProvider
+import app.sonvra.core.domain.YouTubeWebSessionController
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -16,4 +17,10 @@ abstract class InnerTubeModule {
     abstract fun bindHomeDiscoveryProvider(
         provider: InnerTubeHomeDiscoveryProvider,
     ): HomeDiscoveryProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindWebSessionController(
+        manager: YouTubeWebSessionManager,
+    ): YouTubeWebSessionController
 }

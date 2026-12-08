@@ -1,5 +1,6 @@
 package app.sonvra.innertube
 
+import app.sonvra.account.google.YouTubeWebAuth
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
 import java.io.IOException
@@ -25,6 +26,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * Uses the app's single shared [OkHttpClient] (with the cleartext default-deny
  * interceptor) and enforces [InnerTubeConfig.urlAllowed] so requests can only
  * reach `music.youtube.com` or `youtube.com` over HTTPS.
+ *
+ * Authenticated calls compute `SAPISIDHASH` per request using the unit-tested
+ * [YouTubeWebAuth.authorizationHeader] vector and never log cookies or tokens.
  */
 @Singleton
 class InnerTubeClient internal constructor(
@@ -32,6 +36,7 @@ class InnerTubeClient internal constructor(
     private val baseUrl: String,
     private val enforceProductionHost: Boolean,
     private val localeProvider: () -> Locale,
+    private val clockSeconds: () -> Long,
 ) {
 
     @Inject
@@ -40,6 +45,7 @@ class InnerTubeClient internal constructor(
         baseUrl = InnerTubeConfig.BASE_URL,
         enforceProductionHost = true,
         localeProvider = Locale::getDefault,
+        clockSeconds = { System.currentTimeMillis() / 1_000L },
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -61,6 +67,73 @@ class InnerTubeClient internal constructor(
             path = "/youtubei/v1/browse?prettyPrint=false",
             payload = body,
             extraHeaders = emptyMap(),
+            authenticated = false,
+        )
+    }
+
+    /**
+     * Authenticated read-only browse call. Computes `SAPISIDHASH` per request
+     * and passes any `Set-Cookie` response headers to [onSetCookies] for
+     * silent rotation merging.
+     */
+    suspend fun browseAuthenticated(
+        cookieHeader: String,
+        browseId: String? = null,
+        continuation: String? = null,
+        onSetCookies: (suspend (List<String>) -> Unit)? = null,
+    ): SourceResult<JsonObject> {
+        val headers = authHeaders(cookieHeader)
+            ?: return SourceResult.Failed(SourceError.Unauthorized("Missing session cookies"))
+        val body = buildJsonObject {
+            put("context", InnerTubeConfig.clientContext(localeProvider()))
+            if (!browseId.isNullOrBlank()) put("browseId", browseId)
+            if (!continuation.isNullOrBlank()) put("continuation", continuation)
+        }
+        return post(
+            path = "/youtubei/v1/browse?prettyPrint=false",
+            payload = body,
+            extraHeaders = headers,
+            authenticated = true,
+            onSetCookies = onSetCookies,
+        )
+    }
+
+    /**
+     * Cheap session check and account display-name lookup (`account_menu`).
+     * Read-only: never modifies account state.
+     */
+    suspend fun accountMenu(
+        cookieHeader: String,
+        onSetCookies: (suspend (List<String>) -> Unit)? = null,
+    ): SourceResult<JsonObject> {
+        val headers = authHeaders(cookieHeader)
+            ?: return SourceResult.Failed(SourceError.Unauthorized("Missing session cookies"))
+        val body = buildJsonObject {
+            put("context", InnerTubeConfig.clientContext(localeProvider()))
+            put("deviceTheme", "DEVICE_THEME_SUPPORTED")
+            put("userInterfaceTheme", "USER_INTERFACE_THEME_DARK")
+        }
+        return post(
+            path = "/youtubei/v1/account/account_menu?prettyPrint=false",
+            payload = body,
+            extraHeaders = headers,
+            authenticated = true,
+            onSetCookies = onSetCookies,
+        )
+    }
+
+    private fun authHeaders(cookieHeader: String): Map<String, String>? {
+        if (!YouTubeWebAuth.hasSession(cookieHeader)) return null
+        val authorization = YouTubeWebAuth.authorizationHeader(
+            cookieHeader = cookieHeader,
+            timestampSeconds = clockSeconds(),
+            origin = InnerTubeConfig.ORIGIN,
+        ) ?: return null
+        return mapOf(
+            "Cookie" to cookieHeader,
+            "Authorization" to authorization,
+            "X-Origin" to InnerTubeConfig.ORIGIN,
+            "X-Goog-AuthUser" to "0",
         )
     }
 
@@ -68,6 +141,7 @@ class InnerTubeClient internal constructor(
         path: String,
         payload: JsonObject,
         extraHeaders: Map<String, String>,
+        authenticated: Boolean,
         onSetCookies: (suspend (List<String>) -> Unit)? = null,
     ): SourceResult<JsonObject> = withContext(Dispatchers.IO) {
         val url = "${baseUrl.trimEnd('/')}$path"
@@ -115,6 +189,11 @@ class InnerTubeClient internal constructor(
                     ?: return@withContext SourceResult.Failed(
                         SourceError.MalformedResponse("Invalid InnerTube JSON"),
                     )
+                if (authenticated && InnerTubeParsers.isLoggedOutResponse(parsed)) {
+                    return@withContext SourceResult.Failed(
+                        SourceError.Unauthorized("YouTube Music reported logged-out session"),
+                    )
+                }
                 SourceResult.Success(parsed)
             }
         } catch (_: SocketTimeoutException) {

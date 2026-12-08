@@ -257,4 +257,41 @@ class InnerTubeParsersTest {
         assertEquals(HomeSectionType.AUTHENTICATED_HOME, shelves.single().type)
         assertNull(shelves.single().tracks.single().track.artworkUri)
     }
+
+    @Test
+    fun parsesAccountMenuSignedInAndLoggedOutStates() {
+        val signedInJson = """
+            {
+              "responseContext": { "mainAppWebResponseContext": { "loggedOut": false } },
+              "actions": [{
+                "openPopupAction": {
+                  "popup": {
+                    "multiPageMenuRenderer": {
+                      "header": {
+                        "activeAccountHeaderRenderer": {
+                          "accountName": { "runs": [{ "text": "Synthetic Listener" }] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }]
+            }
+        """.trimIndent()
+        val signedIn = InnerTubeParsers.parseAccountMenu(
+            json.parseToJsonElement(signedInJson).jsonObject,
+        )
+        assertEquals(InnerTubeParsers.AccountMenuResult.SignedIn("Synthetic Listener"), signedIn)
+
+        val loggedOutJson = """
+            {
+              "responseContext": { "mainAppWebResponseContext": { "loggedOut": true } },
+              "actions": []
+            }
+        """.trimIndent()
+        val loggedOut = InnerTubeParsers.parseAccountMenu(
+            json.parseToJsonElement(loggedOutJson).jsonObject,
+        )
+        assertEquals(InnerTubeParsers.AccountMenuResult.LoggedOut, loggedOut)
+    }
 }

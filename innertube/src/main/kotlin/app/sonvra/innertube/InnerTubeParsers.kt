@@ -9,10 +9,9 @@ import app.sonvra.core.domain.Track
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
@@ -34,6 +33,46 @@ object InnerTubeParsers {
         "episode",
         "station",
     )
+
+    sealed interface AccountMenuResult {
+        data class SignedIn(val accountName: String?) : AccountMenuResult
+        data object LoggedOut : AccountMenuResult
+    }
+
+    /**
+     * Checks `responseContext.mainAppWebResponseContext.loggedOut`, which
+     * YouTube sets to `true` when session cookies were ignored or expired.
+     */
+    fun isLoggedOutResponse(root: JsonObject): Boolean {
+        val loggedOut = root.obj("responseContext")
+            ?.obj("mainAppWebResponseContext")
+            ?.get("loggedOut")
+            ?.jsonPrimitive
+            ?.booleanOrNull
+        return loggedOut == true
+    }
+
+    /**
+     * Parses `/youtubei/v1/account/account_menu` to verify the session is still
+     * active and read the account display name when exposed.
+     */
+    fun parseAccountMenu(root: JsonObject): AccountMenuResult {
+        if (isLoggedOutResponse(root)) return AccountMenuResult.LoggedOut
+        val actions = root.arr("actions") ?: return AccountMenuResult.LoggedOut
+        for (action in actions) {
+            val popup = action.asObject()
+                ?.obj("openPopupAction")
+                ?.obj("popup")
+                ?.obj("multiPageMenuRenderer")
+                ?: continue
+            val header = popup.obj("header")?.obj("activeAccountHeaderRenderer")
+            if (header != null) {
+                val name = header.obj("accountName")?.runsText()?.trim()?.takeIf { it.isNotEmpty() }
+                return AccountMenuResult.SignedIn(accountName = name)
+            }
+        }
+        return AccountMenuResult.LoggedOut
+    }
 
     fun parseHomeShelves(
         root: JsonObject,

@@ -72,10 +72,64 @@ class YouTubeWebAuthTest {
             store.authorizationHeader(timestampSeconds = 1_700_000_000L),
         )
 
+        store.saveAccountName("Synthetic User")
+        assertEquals("Synthetic User", store.accountName())
+
         store.clear()
         assertFalse(store.isSignedIn())
         assertNull(store.cookieHeader())
         assertNull(store.authorizationHeader())
+        assertNull(store.accountName())
+    }
+
+    @Test
+    fun mergeSetCookiesRotatesAddsAndRemovesCookies() {
+        val merged = YouTubeWebAuth.mergeSetCookies(
+            existingCookieHeader = jar,
+            setCookieHeaders = listOf(
+                "__Secure-1PSIDTS=rotated-ts-1; Path=/; Domain=.youtube.com; Secure; HttpOnly",
+                "SAPISID=new-sapisid; Path=/; Secure",
+                "HSID=; Max-Age=0; Path=/",
+                "SSID=gone; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/",
+            ),
+        )
+        val parsed = YouTubeWebAuth.parseCookies(merged)
+        assertEquals("sid-value", parsed["SID"])
+        assertEquals("new-sapisid", parsed["SAPISID"])
+        assertEquals("rotated-ts-1", parsed["__Secure-1PSIDTS"])
+        assertNull(parsed["HSID"])
+        assertNull(parsed["SSID"])
+        assertTrue(YouTubeWebAuth.hasSession(merged))
+    }
+
+    @Test
+    fun mergeSetCookiesReturnsNullWhenJarIsUnchanged() {
+        val unchanged = YouTubeWebAuth.mergeSetCookies(
+            existingCookieHeader = jar,
+            setCookieHeaders = listOf("SID=sid-value; Path=/; Secure"),
+        )
+        assertNull(unchanged)
+    }
+
+    @Test
+    fun storeMergeRotatedCookiesPersistsUpdateAndDetectsClearedSession() {
+        val secrets = FakeSecrets()
+        val store = YouTubeWebSessionStore(secrets)
+        store.save(jar)
+
+        assertTrue(
+            store.mergeRotatedCookies(
+                listOf("__Secure-3PSIDTS=fresh-ts; Path=/; Secure"),
+            ),
+        )
+        assertEquals("fresh-ts", YouTubeWebAuth.parseCookies(store.cookieHeader())["__Secure-3PSIDTS"])
+
+        assertFalse(
+            store.mergeRotatedCookies(
+                listOf("SAPISID=; Max-Age=0; Path=/"),
+            ),
+        )
+        assertFalse(store.isSignedIn())
     }
 
     private class FakeSecrets : SecretStore {
