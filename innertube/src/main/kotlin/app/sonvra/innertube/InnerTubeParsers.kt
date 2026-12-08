@@ -447,11 +447,27 @@ object InnerTubeParsers {
         return AccountMenuResult.LoggedOut
     }
 
+    data class ParsedHomePage(
+        val shelves: List<HomeSection> = emptyList(),
+        val continuation: String? = null,
+    )
+
     fun parseHomeShelves(
         root: JsonObject,
         sourceId: String,
         authenticated: Boolean,
-    ): List<HomeSection> {
+    ): List<HomeSection> = parseHomePage(root, sourceId, authenticated).shelves
+
+    /**
+     * Parses one Home or Explore page (initial or continuation) and returns
+     * both the valid shelves and the next continuation token, if any.
+     */
+    fun parseHomePage(
+        root: JsonObject,
+        sourceId: String,
+        authenticated: Boolean,
+        startIndex: Int = 0,
+    ): ParsedHomePage {
         val type = if (authenticated) {
             HomeSectionType.AUTHENTICATED_HOME
         } else {
@@ -460,18 +476,45 @@ object InnerTubeParsers {
         val prefix = if (authenticated) "auth:" else "discovery:"
         val rawSections = collectSectionRenderers(root)
         val result = mutableListOf<HomeSection>()
-        rawSections.forEachIndexed { index, element ->
+        var continuation = extractHomeContinuation(root)
+        rawSections.forEachIndexed { offset, element ->
             val obj = element.asObject() ?: return@forEachIndexed
+            if (continuation == null) {
+                continuation = obj["continuationItemRenderer"]?.asObject()
+                    ?.obj("continuationEndpoint")
+                    ?.obj("continuationCommand")
+                    ?.str("token")
+            }
+            val id = "$prefix${startIndex + offset}"
             val shelf = obj["musicCarouselShelfRenderer"]?.asObject()?.let { renderer ->
-                parseCarouselShelf(renderer, sourceId, type, "$prefix$index", authenticated)
+                parseCarouselShelf(renderer, sourceId, type, id, authenticated)
             } ?: obj["musicShelfRenderer"]?.asObject()?.let { renderer ->
-                parseMusicShelf(renderer, sourceId, type, "$prefix$index", authenticated)
+                parseMusicShelf(renderer, sourceId, type, id, authenticated)
             }
             if (shelf != null && !shelf.isEmpty && !shelf.title.isNullOrBlank()) {
                 result += shelf
             }
         }
-        return result
+        return ParsedHomePage(shelves = result, continuation = continuation)
+    }
+
+    private fun extractHomeContinuation(root: JsonObject): String? {
+        root.obj("contents")
+            ?.obj("singleColumnBrowseResultsRenderer")
+            ?.arr("tabs")
+            ?.forEach { tab ->
+                val sectionList = tab.asObject()
+                    ?.obj("tabRenderer")
+                    ?.obj("content")
+                    ?.obj("sectionListRenderer")
+                val token = sectionList?.let(::extractContinuationToken)
+                if (!token.isNullOrBlank()) return token
+            }
+        val fromContinuation = root.obj("continuationContents")
+            ?.obj("sectionListContinuation")
+            ?.let(::extractContinuationToken)
+        if (!fromContinuation.isNullOrBlank()) return fromContinuation
+        return null
     }
 
     private fun collectSectionRenderers(root: JsonObject): List<JsonElement> {
@@ -504,8 +547,10 @@ object InnerTubeParsers {
     ): HomeSection? {
         val header = renderer.obj("header")
             ?.obj("musicCarouselShelfBasicHeaderRenderer")
-        val title = header?.obj("title")?.runsText()?.trim().orEmpty()
-        if (title.isBlank()) return null
+        val title = header?.obj("title")?.runsText()?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: renderer.obj("title")?.runsText()?.trim()
+            ?: return null
 
         val items = renderer.arr("contents") ?: return null
         val tracks = mutableListOf<HomeTrack>()
@@ -521,14 +566,20 @@ object InnerTubeParsers {
                     tracks += HomeTrack(track)
                 }
             }
+            obj["musicMultiRowListItemRenderer"]?.asObject()?.let { row ->
+                val track = parseTrackFromMultiRowItem(row, sourceId)
+                if (track != null && seenTrackIds.add(track.id)) {
+                    tracks += HomeTrack(track)
+                }
+            }
             obj["musicTwoRowItemRenderer"]?.asObject()?.let { card ->
-                val album = parseAlbumFromTwoRow(card, sourceId)
-                if (album != null && seenAlbumIds.add(album.id)) {
-                    albums += album
+                val track = parseTrackFromTwoRow(card, sourceId)
+                if (track != null && seenTrackIds.add(track.id)) {
+                    tracks += HomeTrack(track)
                 } else {
-                    val track = parseTrackFromTwoRow(card, sourceId)
-                    if (track != null && seenTrackIds.add(track.id)) {
-                        tracks += HomeTrack(track)
+                    val album = parseAlbumOrCollectionFromTwoRow(card, sourceId)
+                    if (album != null && seenAlbumIds.add(album.id)) {
+                        albums += album
                     }
                 }
             }
@@ -665,7 +716,39 @@ object InnerTubeParsers {
         )
     }
 
-    private fun parseAlbumFromTwoRow(
+    private fun parseTrackFromMultiRowItem(
+        renderer: JsonObject,
+        sourceId: String,
+    ): Track? {
+        val videoId = renderer.obj("onTap")?.obj("watchEndpoint")?.str("videoId")
+            ?: renderer.obj("overlay")
+                ?.obj("musicItemThumbnailOverlayRenderer")
+                ?.obj("content")
+                ?.obj("musicPlayButtonRenderer")
+                ?.obj("playNavigationEndpoint")
+                ?.obj("watchEndpoint")
+                ?.str("videoId")
+            ?: return null
+        if (videoId.isBlank()) return null
+        val title = renderer.obj("title")?.runsText()?.trim().orEmpty()
+        if (title.isBlank()) return null
+        val subtitleRuns = renderer.obj("subtitle")?.arr("runs").orEmpty()
+        val (artist, album, durationMs) = parseMetadataRuns(subtitleRuns)
+        val artworkUrl = extractThumbnailUrl(renderer)
+            ?.takeIf(InnerTubeConfig::artworkHostAllowed)
+            ?.let { SourceArtwork.uri(sourceId, it) }
+        return Track(
+            id = videoId,
+            title = title,
+            artist = artist.ifBlank { UNKNOWN_ARTIST },
+            album = album,
+            durationMs = durationMs,
+            artworkUri = artworkUrl,
+            sourceId = sourceId,
+        )
+    }
+
+    private fun parseAlbumOrCollectionFromTwoRow(
         renderer: JsonObject,
         sourceId: String,
     ): HomeAlbum? {
@@ -678,7 +761,11 @@ object InnerTubeParsers {
         val isAlbum = pageType == PAGE_TYPE_ALBUM ||
             browseId.startsWith("MPREb_") ||
             browseId.startsWith("OLAK5uy_")
-        if (!isAlbum) return null
+        val isPlaylist = pageType == PAGE_TYPE_PLAYLIST ||
+            browseId.startsWith("VL") ||
+            browseId.startsWith("RDCLAK") ||
+            browseId.startsWith("PL")
+        if (!isAlbum && !isPlaylist) return null
 
         val title = renderer.obj("title")?.runsText()?.trim().orEmpty()
         if (title.isBlank()) return null
@@ -688,10 +775,11 @@ object InnerTubeParsers {
             .mapNotNull { it.asObject()?.str("text")?.trim() }
             .filter { it.isNotBlank() && it != "•" && it != "·" && it != "," && it != "&" }
         val releaseType = parts.firstOrNull { it.lowercase() in RELEASE_TYPES }
+            ?: if (isPlaylist) "Playlist" else null
         val artist = parts
             .filterNot { it.lowercase() in RELEASE_TYPES || it.matches(YEAR_REGEX) }
             .joinToString(", ")
-            .ifBlank { UNKNOWN_ARTIST }
+            .ifBlank { if (isPlaylist) "YouTube Music" else UNKNOWN_ARTIST }
 
         val artworkUrl = extractThumbnailUrl(renderer)
             ?.takeIf(InnerTubeConfig::artworkHostAllowed)

@@ -10,6 +10,11 @@ interface HomeDiscoveryProvider {
     suspend fun publicHome(sourceId: String): SourceResult<List<HomeSection>>
 
     suspend fun authenticatedHome(sourceId: String): SourceResult<List<HomeSection>>
+
+    suspend fun collectionDetail(
+        sourceId: String,
+        browseId: String,
+    ): SourceResult<SourceAlbumDetail> = SourceResult.Failed(SourceError.Unsupported("Collection detail"))
 }
 
 /**

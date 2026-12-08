@@ -137,6 +137,12 @@ fun HomeScreen(
         }
 
 
+        val firstDenseAuthId = remember(feed.sections) {
+            feed.sections.firstOrNull {
+                it.type == HomeSectionType.AUTHENTICATED_HOME && it.tracks.size >= 8
+            }?.id
+        }
+
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -149,6 +155,7 @@ fun HomeScreen(
                 items(feed.sections, key = { it.id }) { section ->
                     HomeSectionView(
                         section = section,
+                        useQuickPicksPager = section.id == firstDenseAuthId,
                         onPlayTracks = onPlayTracks,
                         onAddToPlaylist = onAddToPlaylist,
                         onOpenAlbum = onOpenAlbum,
@@ -181,6 +188,7 @@ fun HomeScreen(
 @Composable
 private fun HomeSectionView(
     section: HomeSection,
+    useQuickPicksPager: Boolean,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onOpenAlbum: (HomeAlbum) -> Unit,
@@ -203,7 +211,11 @@ private fun HomeSectionView(
                 }
                 section.tracks.isNotEmpty() -> {
                     SectionHeader(title = heading)
-                    TrackCardRow(section.tracks, onPlayTracks)
+                    if (useQuickPicksPager) {
+                        RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist)
+                    } else {
+                        TrackCardRow(section.tracks, onPlayTracks)
+                    }
                 }
                 else -> ShelfState(
                     title = heading,

@@ -301,10 +301,27 @@ class DefaultHomeFeedRepository @Inject constructor(
         if (!settings.current().ytMusicEnabled) {
             return SourceResult.Failed(SourceError.Unsupported("YouTube Music is off"))
         }
+        val innerTubeFirst = albumId.startsWith("MPREb_") ||
+            albumId.startsWith("VL") ||
+            albumId.startsWith("RDCLAK")
+        val provider = discovery.orElse(null)
+        if (innerTubeFirst && provider != null) {
+            val detail = withTimeoutOrNull(ALBUM_TIMEOUT_MS) {
+                provider.collectionDetail(sourceId, albumId)
+            }
+            if (detail is SourceResult.Success) return detail
+        }
         val source = registry.source(sourceId)
             ?: return SourceResult.Failed(SourceError.Unavailable("Source is not available"))
-        return withTimeoutOrNull(ALBUM_TIMEOUT_MS) { source.albumDetail(albumId) }
-            ?: SourceResult.Failed(SourceError.Timeout("Album timed out"))
+        val fallback = withTimeoutOrNull(ALBUM_TIMEOUT_MS) { source.albumDetail(albumId) }
+        if (fallback is SourceResult.Success) return fallback
+        if (!innerTubeFirst && provider != null) {
+            val detail = withTimeoutOrNull(ALBUM_TIMEOUT_MS) {
+                provider.collectionDetail(sourceId, albumId)
+            }
+            if (detail is SourceResult.Success) return detail
+        }
+        return fallback ?: SourceResult.Failed(SourceError.Timeout("Album timed out"))
     }
 
     private fun buildFeed(
@@ -547,8 +564,8 @@ class DefaultHomeFeedRepository @Inject constructor(
         const val CACHE_TTL_MS = 6 * 60 * 60 * 1_000L
         const val AUTH_CACHE_TTL_MS = 30 * 60 * 1_000L
         const val REMOTE_TIMEOUT_MS = 3_000L
-        const val DISCOVERY_TIMEOUT_MS = 8_000L
-        const val ALBUM_TIMEOUT_MS = 8_000L
+        const val DISCOVERY_TIMEOUT_MS = 15_000L
+        const val ALBUM_TIMEOUT_MS = 10_000L
         const val MAX_PARALLEL_REMOTE = 4
         const val MAX_ARTISTS = 2
         const val MAX_MIX_SEEDS = 3

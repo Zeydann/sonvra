@@ -476,4 +476,63 @@ class InnerTubeParsersTest {
 
         assertTrue(page.items[2].isNonMusic)
     }
+
+    @Test
+    fun parsesHomeContinuationTokenAndCuratedMixCards() {
+        val fixture = """
+            {
+              "contents": {
+                "singleColumnBrowseResultsRenderer": {
+                  "tabs": [{
+                    "tabRenderer": {
+                      "content": {
+                        "sectionListRenderer": {
+                          "continuations": [{
+                            "nextContinuationData": { "continuation": "HOME_CONT_2" }
+                          }],
+                          "contents": [{
+                            "musicCarouselShelfRenderer": {
+                              "header": {
+                                "musicCarouselShelfBasicHeaderRenderer": {
+                                  "title": { "runs": [{ "text": "Mixed for you" }] }
+                                }
+                              },
+                              "contents": [{
+                                "musicTwoRowItemRenderer": {
+                                  "title": { "runs": [{ "text": "My Supermix" }] },
+                                  "subtitle": { "runs": [{ "text": "Artist A, Artist B" }] },
+                                  "navigationEndpoint": {
+                                    "browseEndpoint": {
+                                      "browseId": "VLRDCLAK5uy_synth_mix",
+                                      "browseEndpointContextSupportedConfigs": {
+                                        "browseEndpointContextMusicConfig": {
+                                          "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }]
+                            }
+                          }]
+                        }
+                      }
+                    }
+                  }]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val page = InnerTubeParsers.parseHomePage(
+            root = json.parseToJsonElement(fixture).jsonObject,
+            sourceId = "ytmusic",
+            authenticated = true,
+        )
+        assertEquals("HOME_CONT_2", page.continuation)
+        assertEquals(1, page.shelves.size)
+        assertEquals("Mixed for you", page.shelves.single().title)
+        assertEquals("VLRDCLAK5uy_synth_mix", page.shelves.single().albums.single().id)
+        assertEquals("Playlist", page.shelves.single().albums.single().releaseType)
+    }
 }
