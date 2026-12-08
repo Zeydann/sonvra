@@ -235,6 +235,46 @@ class DefaultLyricsRepositoryTest {
         assertEquals(200, dao.count())
     }
 
+    @Test
+    fun `prefers synced lyrics from a later provider over earlier plain text`() = runTest {
+        val plainFirst = FakeProvider(
+            LyricsProviderResult.Found(Lyrics(plainText = "plain words", providerId = "first")),
+            providerId = "first",
+            providerPriority = 10,
+        )
+        val syncedSecond = FakeProvider(
+            LyricsProviderResult.Found(
+                Lyrics(lines = listOf(LyricLine(1_000L, "timed words")), providerId = "second"),
+            ),
+            providerId = "second",
+            providerPriority = 20,
+        )
+        val multiRepo = DefaultLyricsRepository(dao, setOf(plainFirst, syncedSecond), settings)
+
+        val result = multiRepo.load(track) as LyricsResult.Success
+        assertEquals("second", result.lyrics.providerId)
+        assertEquals("timed words", result.lyrics.lines.single().text)
+    }
+
+    @Test
+    fun `falls back to plain lyrics when no later provider has synced lines`() = runTest {
+        val plainFirst = FakeProvider(
+            LyricsProviderResult.Found(Lyrics(plainText = "plain words", providerId = "first")),
+            providerId = "first",
+            providerPriority = 10,
+        )
+        val missingSecond = FakeProvider(
+            LyricsProviderResult.NotFound,
+            providerId = "second",
+            providerPriority = 20,
+        )
+        val multiRepo = DefaultLyricsRepository(dao, setOf(plainFirst, missingSecond), settings)
+
+        val result = multiRepo.load(track) as LyricsResult.Success
+        assertEquals("first", result.lyrics.providerId)
+        assertEquals("plain words", result.lyrics.plainText)
+    }
+
     private suspend fun <T> kotlinx.coroutines.flow.Flow<T>.firstValue(): T = first()
 
     private fun entity(
@@ -261,8 +301,13 @@ class DefaultLyricsRepositoryTest {
         lastAccessedAtMs = accessedAtMs,
     )
 
-    private class FakeProvider(var result: LyricsProviderResult) : LyricsProvider {
-        override val id: String = "fake"
+    private class FakeProvider(
+        var result: LyricsProviderResult,
+        private val providerId: String = "fake",
+        private val providerPriority: Int = 100,
+    ) : LyricsProvider {
+        override val id: String = providerId
+        override val priority: Int = providerPriority
         var calls: Int = 0
 
         override suspend fun lookup(query: LyricsQuery): LyricsProviderResult {

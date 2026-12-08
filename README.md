@@ -150,17 +150,26 @@ to the app and removed when you uninstall it or clear its data.
 
 ## Lyrics
 
-Lyrics come from [LRCLIB](https://lrclib.net), an open, community-maintained
-lyrics database. Sonvra sends only the song title, artist, album, and duration
-to look up a match; no account, device identifier, or listening history is sent.
-Lyrics are cached on the device so they still appear offline. Turn off
-"Fetch lyrics online" in Settings to disable all lyric network requests; cached
-lyrics remain available.
+Lyrics are fetched in priority order over HTTPS through three pluggable
+providers, preferring synchronized timestamps over plain text:
 
-LRCLIB publishes line timestamps, not per-word timings. The lyrics screen
-therefore highlights one line at a time and fills it left to right by
-interpolating between that line's timestamp and the next one; no word-level
-highlight is invented.
+1. **[LRCLIB](https://lrclib.net)** (`:lyrics-lrclib`) — open, community-maintained
+   database with synced LRC and plain lyrics (with title-noise cleanup for
+   YouTube videos).
+2. **KuGou** (`:lyrics-kugou`) — public HTTPS synced-LRC fallback (`lyrics.kugou.com`)
+   matched by cleaned title, artist, and duration.
+3. **YouTube Music** (`:innertube`) — native track lyrics (`MPLYt_...`) matched
+   by video id for YouTube Music tracks when the YouTube Music source is enabled.
+
+LRCLIB and KuGou receive only song title, artist, album, and duration; no
+account, device identifier, or listening history is sent. Lyrics are cached on
+the device so they still appear offline. Turn off "Fetch lyrics online" in
+Settings to disable all lyric network requests; cached lyrics remain available.
+
+When providers publish line timestamps rather than per-word timings, the lyrics
+screen highlights one line at a time and sweeps each wrapped visual line
+sequentially left to right in lockstep with playback; no word-level timing is
+invented.
 
 ## Build
 

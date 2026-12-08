@@ -83,11 +83,16 @@ maintained release branches yet.
     merged back into the encrypted store without logging. `Redaction` strips
     cookie headers, `Authorization`, and rotated Google cookie names
     (`__Secure-1PSID*`, `__Secure-3PSID*`, `SAPISID*`, `LOGIN_INFO`).
-  - **Read-only & cache isolation:** only read-only `browse` and `account_menu`
+  - **Read-only & cache isolation:** only read-only `browse`, `next` (for Up
+    Next radio suggestions and track lyrics tab discovery), and `account_menu`
     calls are made; no mutations exist. Authenticated Home shelves are stored
     in Room (`home_cache`, `authenticated = 1`) with a 30-minute TTL, are never
     read while signed out, and are deleted immediately on sign-out or session
     expiry (`NeedsReauth` → "Sign in again", with no retry loop).
+  - **Lyrics providers:** `:lyrics-lrclib`, `:lyrics-kugou`, and YouTube Music
+    lyrics in `:innertube` all use the shared HTTPS-only OkHttp client, send no
+    device identifiers or tracking, and stop immediately when "Fetch lyrics
+    online" is turned off.
   - **Signing out:** **Settings → YouTube account → Sign out** wipes the
     encrypted session, display name, and authenticated Room cache immediately.
 - **Google account sign-in.** Optional and only present when the build was given

@@ -44,6 +44,7 @@ class LrclibLyricsProvider @Inject constructor(
 ) : LyricsProvider {
 
     override val id: String = PROVIDER_ID
+    override val priority: Int = 10
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -61,7 +62,22 @@ class LrclibLyricsProvider @Inject constructor(
             else -> Unit
         }
 
-        return lookupSearch(query)
+        val rawSearch = lookupSearch(query, query)
+        if (rawSearch is LyricsProviderResult.Found || rawSearch is LyricsProviderResult.RateLimited) {
+            return rawSearch
+        }
+
+        val cleanedTitle = LyricsMatcher.cleanTitle(query.title)
+        val cleanedArtist = LyricsMatcher.cleanArtist(query.artist)
+        if (cleanedTitle != query.title.trim() || cleanedArtist != query.artist.trim()) {
+            val cleaned = query.copy(title = cleanedTitle, artist = cleanedArtist)
+            val cleanedExact = lookupExact(cleaned)
+            if (cleanedExact is LyricsProviderResult.Found || cleanedExact is LyricsProviderResult.RateLimited) {
+                return cleanedExact
+            }
+            return lookupSearch(cleaned, query)
+        }
+        return rawSearch
     }
 
     private suspend fun lookupExact(query: LyricsQuery): LyricsProviderResult {
@@ -87,11 +103,14 @@ class LrclibLyricsProvider @Inject constructor(
         }
     }
 
-    private suspend fun lookupSearch(query: LyricsQuery): LyricsProviderResult {
+    private suspend fun lookupSearch(
+        searchQuery: LyricsQuery,
+        scoringQuery: LyricsQuery = searchQuery,
+    ): LyricsProviderResult {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegment("api")
             .addPathSegment("search")
-            .addQueryParameter("q", "${query.artist.trim()} ${query.title.trim()}")
+            .addQueryParameter("q", "${searchQuery.artist.trim()} ${searchQuery.title.trim()}")
             .build()
 
         return requestJson(url) { body ->
@@ -107,7 +126,8 @@ class LrclibLyricsProvider @Inject constructor(
                     )
                 }
             }
-            val best = LyricsMatcher.best(query, candidates)
+            val best = LyricsMatcher.best(scoringQuery, candidates)
+                ?: LyricsMatcher.best(searchQuery, candidates)
             if (best == null) LyricsProviderResult.NotFound
             else LyricsProviderResult.Found(best.lyrics)
         }

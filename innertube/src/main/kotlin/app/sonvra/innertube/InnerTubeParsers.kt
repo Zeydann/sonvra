@@ -4,6 +4,8 @@ import app.sonvra.core.domain.HomeAlbum
 import app.sonvra.core.domain.HomeSection
 import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.HomeTrack
+import app.sonvra.core.domain.LyricLine
+import app.sonvra.core.domain.Lyrics
 import app.sonvra.core.domain.RemotePlaylistSummary
 import app.sonvra.core.domain.SourceArtwork
 import app.sonvra.core.domain.Track
@@ -14,6 +16,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Tolerant InnerTube JSON parsers. Unknown or partial renderers are ignored
@@ -530,6 +533,110 @@ object InnerTubeParsers {
         )
     }
 
+    /**
+     * Extracts the `MPLYt_...` Lyrics tab browse id from a `/youtubei/v1/next`
+     * response, when YouTube Music has lyrics for the track.
+     */
+    fun parseLyricsBrowseId(root: JsonObject): String? {
+        val tabs = root.obj("contents")
+            ?.obj("singleColumnMusicWatchNextResultsRenderer")
+            ?.obj("tabbedRenderer")
+            ?.obj("watchNextTabbedResultsRenderer")
+            ?.arr("tabs")
+            ?: return null
+
+        for (tab in tabs) {
+            val renderer = tab.asObject()?.obj("tabRenderer") ?: continue
+            val browseId = renderer.obj("endpoint")
+                ?.obj("browseEndpoint")
+                ?.str("browseId")
+                ?.takeIf { it.isNotBlank() }
+                ?: continue
+            val pageType = renderer.obj("endpoint")
+                ?.obj("browseEndpoint")
+                ?.obj("browseEndpointContextSupportedConfigs")
+                ?.obj("browseEndpointContextMusicConfig")
+                ?.str("pageType")
+            if (browseId.startsWith("MPLYt") || pageType == PAGE_TYPE_TRACK_LYRICS) {
+                return browseId
+            }
+        }
+        return null
+    }
+
+    /**
+     * Parses a YouTube Music `MPLYt_...` lyrics browse response. Prefers
+     * synchronized `timedLyricsData` when present, otherwise returns plain
+     * lyrics from `musicDescriptionShelfRenderer`.
+     */
+    fun parseLyricsBrowse(root: JsonObject, providerId: String = "ytmusic"): Lyrics? {
+        val syncedLines = mutableListOf<LyricLine>()
+        findTimedLyrics(root, syncedLines)
+        val cleanSynced = syncedLines
+            .filter { it.timeMs >= 0L && it.text.isNotBlank() }
+            .sortedBy { it.timeMs }
+            .distinctBy { it.timeMs to it.text }
+        if (cleanSynced.isNotEmpty()) {
+            return Lyrics(
+                lines = cleanSynced,
+                plainText = cleanSynced.joinToString("\n") { it.text },
+                providerId = providerId,
+            )
+        }
+
+        val plain = findDescriptionShelfText(root)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return null
+        return Lyrics(plainText = plain, providerId = providerId)
+    }
+
+    private fun findTimedLyrics(element: JsonElement, out: MutableList<LyricLine>) {
+        when (element) {
+            is JsonObject -> {
+                element["timedLyricsData"]?.let { timed ->
+                    if (timed is JsonArray) {
+                        timed.forEach { entry ->
+                            val obj = entry.asObject() ?: return@forEach
+                            val text = obj.str("lyricLine")?.trim().orEmpty()
+                            val startMs = obj.obj("cueRange")
+                                ?.get("startTimeMilliseconds")
+                                ?.jsonPrimitive
+                                ?.let { it.longOrNull ?: it.contentOrNull?.toLongOrNull() }
+                            if (startMs != null && text.isNotEmpty()) {
+                                out += LyricLine(timeMs = startMs, text = text)
+                            }
+                        }
+                    }
+                }
+                element.values.forEach { child -> findTimedLyrics(child, out) }
+            }
+            is JsonArray -> element.forEach { child -> findTimedLyrics(child, out) }
+            else -> Unit
+        }
+    }
+
+    private fun findDescriptionShelfText(element: JsonElement): String? {
+        when (element) {
+            is JsonObject -> {
+                element["musicDescriptionShelfRenderer"]?.asObject()?.let { shelf ->
+                    val text = shelf.obj("description")?.runsText()?.trim()
+                    if (!text.isNullOrBlank()) return text
+                }
+                for (child in element.values) {
+                    val found = findDescriptionShelfText(child)
+                    if (found != null) return found
+                }
+            }
+            is JsonArray -> {
+                for (child in element) {
+                    val found = findDescriptionShelfText(child)
+                    if (found != null) return found
+                }
+            }
+            else -> Unit
+        }
+        return null
+    }
+
     data class ParsedHomePage(
         val shelves: List<HomeSection> = emptyList(),
         val continuation: String? = null,
@@ -1001,4 +1108,5 @@ object InnerTubeParsers {
     private const val PAGE_TYPE_ARTIST = "MUSIC_PAGE_TYPE_ARTIST"
     private const val PAGE_TYPE_USER_CHANNEL = "MUSIC_PAGE_TYPE_USER_CHANNEL"
     private const val PAGE_TYPE_PLAYLIST = "MUSIC_PAGE_TYPE_PLAYLIST"
+    private const val PAGE_TYPE_TRACK_LYRICS = "MUSIC_PAGE_TYPE_TRACK_LYRICS"
 }

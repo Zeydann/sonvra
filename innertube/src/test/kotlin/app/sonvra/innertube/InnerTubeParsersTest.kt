@@ -639,4 +639,103 @@ class InnerTubeParsersTest {
         assertEquals("Aurora Band", tracks[1].artist)
         assertEquals(250_000L, tracks[1].durationMs)
     }
+
+    @Test
+    fun parsesLyricsBrowseIdAndBothSyncedAndPlainLyrics() {
+        val nextFixture = """
+            {
+              "contents": {
+                "singleColumnMusicWatchNextResultsRenderer": {
+                  "tabbedRenderer": {
+                    "watchNextTabbedResultsRenderer": {
+                      "tabs": [
+                        { "tabRenderer": { "title": "Up next" } },
+                        {
+                          "tabRenderer": {
+                            "title": "Lyrics",
+                            "endpoint": {
+                              "browseEndpoint": {
+                                "browseId": "MPLYt_synth_1234",
+                                "browseEndpointContextSupportedConfigs": {
+                                  "browseEndpointContextMusicConfig": {
+                                    "pageType": "MUSIC_PAGE_TYPE_TRACK_LYRICS"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        assertEquals(
+            "MPLYt_synth_1234",
+            InnerTubeParsers.parseLyricsBrowseId(json.parseToJsonElement(nextFixture).jsonObject),
+        )
+
+        val syncedFixture = """
+            {
+              "contents": {
+                "elementRenderer": {
+                  "newElement": {
+                    "type": {
+                      "componentType": {
+                        "model": {
+                          "timedLyricsModel": {
+                            "lyricsData": {
+                              "timedLyricsData": [
+                                {
+                                  "lyricLine": "First timed line",
+                                  "cueRange": { "startTimeMilliseconds": "1200" }
+                                },
+                                {
+                                  "lyricLine": "Second timed line",
+                                  "cueRange": { "startTimeMilliseconds": "5400" }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val synced = InnerTubeParsers.parseLyricsBrowse(
+            json.parseToJsonElement(syncedFixture).jsonObject,
+        )
+        assertEquals(2, synced?.lines?.size)
+        assertEquals(1_200L, synced?.lines?.get(0)?.timeMs)
+        assertEquals("First timed line", synced?.lines?.get(0)?.text)
+
+        val plainFixture = """
+            {
+              "contents": {
+                "sectionListRenderer": {
+                  "contents": [{
+                    "musicDescriptionShelfRenderer": {
+                      "description": {
+                        "runs": [{ "text": "Line one\nLine two" }]
+                      }
+                    }
+                  }]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val plain = InnerTubeParsers.parseLyricsBrowse(
+            json.parseToJsonElement(plainFixture).jsonObject,
+        )
+        assertTrue(plain?.lines.isNullOrEmpty())
+        assertEquals("Line one\nLine two", plain?.plainText)
+    }
 }

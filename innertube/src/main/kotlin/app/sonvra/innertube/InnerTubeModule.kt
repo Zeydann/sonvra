@@ -1,6 +1,7 @@
 package app.sonvra.innertube
 
 import app.sonvra.core.domain.HomeDiscoveryProvider
+import app.sonvra.core.domain.LyricsProvider
 import app.sonvra.core.domain.PlaylistImporter
 import app.sonvra.core.domain.QueueRadioProvider
 import app.sonvra.core.domain.YouTubeWebSessionController
@@ -39,4 +40,11 @@ abstract class InnerTubeModule {
     abstract fun bindQueueRadioProvider(
         provider: InnerTubeQueueRadioProvider,
     ): QueueRadioProvider
+
+    @Binds
+    @IntoSet
+    @Singleton
+    abstract fun bindInnerTubeLyricsProvider(
+        provider: InnerTubeLyricsProvider,
+    ): LyricsProvider
 }

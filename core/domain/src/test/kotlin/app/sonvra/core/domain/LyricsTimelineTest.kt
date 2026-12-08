@@ -161,4 +161,20 @@ class LyricsTimelineTest {
         )
         assertNull(best)
     }
+
+    @Test
+    fun `cleanTitle and cleanArtist strip YouTube video suffixes`() {
+        assertEquals(
+            "Midnight Signal",
+            LyricsMatcher.cleanTitle("Midnight Signal (Official Music Video) [HD]"),
+        )
+        assertEquals(
+            "Luruh Cintaku",
+            LyricsMatcher.cleanTitle("Luruh Cintaku (feat. Guest) (Live)"),
+        )
+        assertEquals(
+            "Nova Echo",
+            LyricsMatcher.cleanArtist("Nova Echo - Topic"),
+        )
+    }
 }

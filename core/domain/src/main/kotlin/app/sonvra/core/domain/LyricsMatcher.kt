@@ -19,6 +19,31 @@ object LyricsMatcher {
         .replace(Regex("""\s+"""), " ")
         .trim()
 
+    /**
+     * Strips YouTube video suffixes such as `(Official Music Video)`,
+     * `[Lyric Video]`, `(Live)`, and `feat.` segments so text-based lyrics
+     * databases like LRCLIB and KuGou can match video titles cleanly.
+     */
+    fun cleanTitle(raw: String): String = raw
+        .replace(
+            Regex(
+                """\s*[\(\[](?:official|lyric|lyrics|audio|music\s+video|live|visualizer|mv|hd|4k|remaster(?:ed)?|feat\.?|ft\.?)[^\)\]]*[\)\]]""",
+                RegexOption.IGNORE_CASE,
+            ),
+            " ",
+        )
+        .replace(Regex("""\s+(?:feat\.?|ft\.?)\s+.*$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+        .ifBlank { raw.trim() }
+
+    /** Strips auto-generated YouTube channel suffixes like ` - Topic`. */
+    fun cleanArtist(raw: String): String = raw
+        .replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+        .ifBlank { raw.trim() }
+
     fun similarity(a: String, b: String): Double {
         val left = normalize(a)
         val right = normalize(b)

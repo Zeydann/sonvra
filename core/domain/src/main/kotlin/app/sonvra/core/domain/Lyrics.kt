@@ -6,6 +6,8 @@ data class LyricsQuery(
     val artist: String,
     val album: String? = null,
     val durationMs: Long = 0L,
+    val sourceId: String = "",
+    val trackId: String = "",
 )
 
 /** One timed line. [timeMs] is measured from the start of the recording. */
@@ -56,6 +58,9 @@ sealed interface LyricsProviderResult {
  */
 interface LyricsProvider {
     val id: String
+
+    /** Lower numbers are queried first. */
+    val priority: Int get() = 100
 
     suspend fun lookup(query: LyricsQuery): LyricsProviderResult
 }

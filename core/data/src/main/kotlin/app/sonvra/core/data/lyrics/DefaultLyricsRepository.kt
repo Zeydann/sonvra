@@ -54,10 +54,14 @@ class DefaultLyricsRepository @Inject constructor(
             artist = track.artist,
             album = track.album,
             durationMs = track.durationMs,
+            sourceId = track.sourceId,
+            trackId = track.id,
         )
 
         var lastFailure: String? = null
-        for (provider in providers.sortedBy { it.id }) {
+        var plainFallback: Lyrics? = null
+        val ordered = providers.sortedWith(compareBy<LyricsProvider> { it.priority }.thenBy { it.id })
+        for (provider in ordered) {
             when (val result = provider.lookup(query)) {
                 is LyricsProviderResult.Found -> {
                     val lyrics = result.lyrics.copy(providerId = provider.id)
@@ -65,9 +69,14 @@ class DefaultLyricsRepository @Inject constructor(
                         lastFailure = "Empty lyrics"
                         continue
                     }
-                    cache.put(lyrics.toEntity(track, now))
-                    cache.trimTo(MAX_CACHE_ENTRIES)
-                    return LyricsResult.Success(lyrics, fromCache = false)
+                    if (lyrics.hasSyncedLines || lyrics.instrumental) {
+                        cache.put(lyrics.toEntity(track, now))
+                        cache.trimTo(MAX_CACHE_ENTRIES)
+                        return LyricsResult.Success(lyrics, fromCache = false)
+                    }
+                    if (plainFallback == null) {
+                        plainFallback = lyrics
+                    }
                 }
 
                 LyricsProviderResult.NotFound -> Unit
@@ -80,6 +89,12 @@ class DefaultLyricsRepository @Inject constructor(
                     lastFailure = result.message
                 }
             }
+        }
+
+        if (plainFallback != null) {
+            cache.put(plainFallback.toEntity(track, now))
+            cache.trimTo(MAX_CACHE_ENTRIES)
+            return LyricsResult.Success(plainFallback, fromCache = false)
         }
 
         return staleLyrics
