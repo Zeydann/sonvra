@@ -65,6 +65,12 @@ class SonvraPlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+        // Audio-only player: skip decoding video tracks on HLS live stations
+        // ("Listen together") and muxed fallback streams to save CPU and RAM.
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+            .build()
 
         restoreSnapshot()
 

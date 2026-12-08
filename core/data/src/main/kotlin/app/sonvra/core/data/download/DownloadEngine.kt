@@ -100,6 +100,15 @@ class DownloadEngine @Inject constructor(
             )
         }
 
+        if (handle.mimeType.equals("application/x-mpegURL", ignoreCase = true)) {
+            return fail(
+                current,
+                DownloadFailure.UNSUPPORTED,
+                "live stream cannot be downloaded",
+                current.bytesDone,
+            )
+        }
+
         val client = clients.clientFor(current.sourceId)
             ?: return fail(current, DownloadFailure.UNSUPPORTED, "source unavailable", current.bytesDone)
 

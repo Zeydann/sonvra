@@ -97,7 +97,9 @@ class DefaultMusicRepository @Inject constructor(
                         sourceName = source.displayName,
                         lossless = result.value.lossless && source.capabilities.lossless,
                     )
-                    if (cacheable) streamCache.put(key, handle)
+                    val isLiveHls = handle.mimeType.equals("application/x-mpegURL", ignoreCase = true) &&
+                        handle.durationMs == null
+                    if (cacheable && !isLiveHls) streamCache.put(key, handle)
                     SourceResult.Success(handle)
                 }
                 is SourceResult.Missing -> result

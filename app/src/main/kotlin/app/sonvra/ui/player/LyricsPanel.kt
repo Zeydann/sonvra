@@ -510,24 +510,68 @@ private fun InterludeDotsRow(
 
 @Composable
 private fun PlainLyrics(text: String) {
+    val lines = remember(text) { parsePlainLyricLines(text) }
     SelectionContainer {
         LazyColumn(
+            contentPadding = PaddingValues(
+                top = SonvraSpacing.Large,
+                bottom = 72.dp,
+            ),
             modifier = Modifier
                 .fillMaxSize()
                 .lyricsEdgeFade(),
         ) {
-            item {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Large),
-                )
+            itemsIndexed(
+                items = lines,
+                key = { index, _ -> "plain:$index" },
+            ) { _, line ->
+                if (line.isEmpty()) {
+                    Spacer(Modifier.height(18.dp))
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SonvraSpacing.Small)
+                            .padding(horizontal = SonvraSpacing.Medium, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.headlineMediumEmphasized,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+/**
+ * Splits unsynced lyrics into display lines matching the LRCLIB layout while
+ * collapsing consecutive blank lines into a single stanza break.
+ */
+internal fun parsePlainLyricLines(text: String): List<String> {
+    val result = mutableListOf<String>()
+    var previousBlank = true
+    text.lineSequence().forEach { raw ->
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) {
+            if (!previousBlank) {
+                result += ""
+                previousBlank = true
+            }
+        } else {
+            result += trimmed
+            previousBlank = false
+        }
+    }
+    while (result.isNotEmpty() && result.last().isEmpty()) {
+        result.removeAt(result.lastIndex)
+    }
+    return result
 }
 
 @Composable

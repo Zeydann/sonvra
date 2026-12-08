@@ -24,6 +24,7 @@ import okhttp3.Request
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.exceptions.HttpResponseException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
@@ -39,6 +40,7 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.VideoStream
 
 /**
  * Public YouTube Music search and playback through NewPipe Extractor.
@@ -116,31 +118,108 @@ internal class YoutubeMusicSource(
         track: Track,
         level: QualityLevel,
     ): SourceResult<StreamHandle> = withContext(Dispatchers.IO) {
-        sourceCall {
+        try {
             val url = service.streamLHFactory.getUrl(track.id)
             val info = StreamInfo.getInfo(service, url)
-            val audio = info.audioStreams
+            val durationMs = info.duration.takeIf { it > 0 }?.times(1_000)
+
+            val progressiveAudio = info.audioStreams
                 .filter { it.isPlayableAudio() }
                 .sortedBy { it.bitrateBps() }
-            if (audio.isEmpty()) {
-                throw ExtractionException("No playable audio stream")
+            if (progressiveAudio.isNotEmpty()) {
+                val index = YoutubeMusicMapper.selectAudioIndex(
+                    progressiveAudio.map { it.bitrateBps() },
+                    level,
+                ) ?: progressiveAudio.lastIndex
+                val chosen = progressiveAudio[index]
+                return@withContext SourceResult.Success(
+                    StreamHandle(
+                        url = chosen.url.orEmpty(),
+                        mimeType = chosen.format?.mimeType,
+                        codec = chosen.codecLabel(),
+                        bitrateKbps = chosen.bitrateBps().takeIf { it > 0 }?.div(1_000),
+                        sampleRateHz = chosen.sampleRateOrNull(),
+                        bitDepth = null,
+                        lossless = false,
+                        transcoded = false,
+                        durationMs = durationMs,
+                        sourceName = displayName,
+                    ),
+                )
             }
-            val bitrates = audio.map { it.bitrateBps() }
-            val index = YoutubeMusicMapper.selectAudioIndex(bitrates, level)
-                ?: throw ExtractionException("No playable audio stream")
-            val chosen = audio[index]
-            StreamHandle(
-                url = chosen.url.orEmpty(),
-                mimeType = chosen.format?.mimeType,
-                codec = chosen.codecLabel(),
-                bitrateKbps = chosen.bitrateBps().takeIf { it > 0 }?.div(1_000),
-                sampleRateHz = chosen.sampleRateOrNull(),
-                bitDepth = null,
-                lossless = false,
-                transcoded = false,
-                durationMs = info.duration.takeIf { it > 0 }?.times(1_000),
-                sourceName = displayName,
-            )
+
+            // Live stations ("Listen together") and HLS-only uploads expose an
+            // HLS audio stream or manifest URL instead of progressive audio.
+            val hlsAudio = info.audioStreams
+                .filter { it.isHlsAudio() }
+                .sortedBy { it.bitrateBps() }
+            if (hlsAudio.isNotEmpty()) {
+                val index = YoutubeMusicMapper.selectAudioIndex(
+                    hlsAudio.map { it.bitrateBps() },
+                    level,
+                ) ?: hlsAudio.lastIndex
+                val chosen = hlsAudio[index]
+                return@withContext SourceResult.Success(
+                    StreamHandle(
+                        url = chosen.url.orEmpty(),
+                        mimeType = HLS_MIME_TYPE,
+                        codec = chosen.codecLabel() ?: "aac",
+                        bitrateKbps = chosen.bitrateBps().takeIf { it > 0 }?.div(1_000),
+                        sampleRateHz = chosen.sampleRateOrNull(),
+                        bitDepth = null,
+                        lossless = false,
+                        transcoded = false,
+                        durationMs = durationMs,
+                        sourceName = displayName,
+                    ),
+                )
+            }
+
+            val hlsManifest = info.hlsUrl?.takeIf { it.isNotBlank() }
+            if (hlsManifest != null) {
+                return@withContext SourceResult.Success(
+                    StreamHandle(
+                        url = hlsManifest,
+                        mimeType = HLS_MIME_TYPE,
+                        codec = "aac",
+                        bitrateKbps = null,
+                        sampleRateHz = null,
+                        bitDepth = null,
+                        lossless = false,
+                        transcoded = false,
+                        durationMs = durationMs,
+                        sourceName = displayName,
+                    ),
+                )
+            }
+
+            val muxedFallback = info.videoStreams
+                .filter { it.isPlayableMuxed() }
+                .minByOrNull { it.bitrate.takeIf { bps -> bps > 0 } ?: Int.MAX_VALUE }
+            if (muxedFallback != null) {
+                return@withContext SourceResult.Success(
+                    StreamHandle(
+                        url = muxedFallback.url.orEmpty(),
+                        mimeType = muxedFallback.format?.mimeType,
+                        codec = muxedFallback.format?.name,
+                        bitrateKbps = muxedFallback.bitrate.takeIf { it > 0 }?.div(1_000),
+                        sampleRateHz = null,
+                        bitDepth = null,
+                        lossless = false,
+                        transcoded = false,
+                        durationMs = durationMs,
+                        sourceName = displayName,
+                    ),
+                )
+            }
+
+            SourceResult.Missing("playable audio stream")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ContentNotAvailableException) {
+            SourceResult.Missing(e.message ?: "track")
+        } catch (e: Exception) {
+            SourceResult.Failed(toSourceError(e))
         }
     }
 
@@ -345,6 +424,12 @@ internal class YoutubeMusicSource(
             !url.isNullOrBlank() &&
             format?.mimeType?.startsWith("audio/") == true
 
+    private fun AudioStream.isHlsAudio(): Boolean =
+        deliveryMethod == DeliveryMethod.HLS && !url.isNullOrBlank()
+
+    private fun VideoStream.isPlayableMuxed(): Boolean =
+        deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && !url.isNullOrBlank()
+
     /** YouTube sometimes reports 0 in the stream itself; the itag table has the real number. */
     private fun AudioStream.bitrateBps(): Int =
         averageBitrate.takeIf { it > 0 }
@@ -381,5 +466,6 @@ internal class YoutubeMusicSource(
     private companion object {
         const val HEALTH_QUERY = "music"
         const val UNKNOWN_ARTIST = "YouTube Music"
+        const val HLS_MIME_TYPE = "application/x-mpegURL"
     }
 }
