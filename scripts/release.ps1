@@ -60,6 +60,20 @@ $TestedHashFile = Join-Path $ReleaseOutDir 'tested-sha256.txt'
 $BuiltReleaseDir = Join-Path $RepoRoot 'app\build\outputs\apk\release'
 $BuiltApk = Join-Path $BuiltReleaseDir 'app-release.apk'
 
+function Invoke-NativeCapture([string]$Exe, [string[]]$Arguments) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $Exe @Arguments 2>&1 | ForEach-Object { $_.ToString() }
+        return [PSCustomObject]@{
+            ExitCode = $LASTEXITCODE
+            Lines    = @($output)
+        }
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 function Fail([string]$Message) {
     Write-Error $Message
     exit 1
@@ -199,8 +213,9 @@ if ($Command -eq 'build') {
     }
 
     Write-Host '==> Verifying APK signature and signing certificate...'
-    $sigOutput = & $apksigner verify --print-certs $BuiltApk 2>&1
-    if ($LASTEXITCODE -ne 0) {
+    $sigResult = Invoke-NativeCapture $apksigner @('verify', '--print-certs', $BuiltApk)
+    $sigOutput = $sigResult.Lines
+    if ($sigResult.ExitCode -ne 0) {
         $sigOutput | ForEach-Object { Write-Host $_ }
         Fail 'apksigner verification failed.'
     }
@@ -222,8 +237,9 @@ if ($Command -eq 'build') {
     }
 
     Write-Host '==> Checking APK metadata and permissions...'
-    $badging = & $aapt2 dump badging $BuiltApk 2>&1
-    if ($LASTEXITCODE -ne 0) { Fail 'aapt2 dump badging failed.' }
+    $badgingResult = Invoke-NativeCapture $aapt2 @('dump', 'badging', $BuiltApk)
+    $badging = $badgingResult.Lines
+    if ($badgingResult.ExitCode -ne 0) { Fail 'aapt2 dump badging failed.' }
 
     $pkgLine = ($badging | Where-Object { $_ -match '^package:' } | Select-Object -First 1)
     if (-not $pkgLine) { Fail 'Could not read package line from aapt2 dump.' }
@@ -339,8 +355,8 @@ if ($Command -eq 'publish') {
         Print-ManualUploadSteps 'GitHub CLI (gh) failed to execute.'
         exit 1
     }
-    & gh auth status 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
+    $ghAuth = Invoke-NativeCapture 'gh' @('auth', 'status')
+    if ($ghAuth.ExitCode -ne 0) {
         Print-ManualUploadSteps 'GitHub CLI (gh) is not authenticated.'
         exit 1
     }
