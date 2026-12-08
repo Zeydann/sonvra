@@ -34,6 +34,7 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.Album
 import app.sonvra.core.domain.Artist
 import app.sonvra.core.domain.Track
@@ -94,10 +95,15 @@ fun AlbumDetailScreen(
                     },
                 )
             }
-            itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+            itemsIndexed(
+                items = tracks,
+                key = { _, track -> track.id },
+                contentType = { _, _ -> "track" },
+            ) { index, track ->
                 val download = downloads.stateOf(track)
                 LibraryTrackRow(
                     track = track,
+                    shape = groupedItemShape(index, tracks.size),
                     onClick = { onPlayTracks(tracks, index) },
                     onToggleFavorite = { onToggleFavorite(track) },
                     onAddToPlaylist = onAddToPlaylist,
@@ -245,10 +251,15 @@ fun ArtistDetailScreen(
                     onPlayAll = { onPlayTracks(tracks, 0) },
                 )
             }
-            itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+            itemsIndexed(
+                items = tracks,
+                key = { _, track -> track.id },
+                contentType = { _, _ -> "track" },
+            ) { index, track ->
                 val download = downloads.stateOf(track)
                 LibraryTrackRow(
                     track = track,
+                    shape = groupedItemShape(index, tracks.size),
                     onClick = { onPlayTracks(tracks, index) },
                     onToggleFavorite = { onToggleFavorite(track) },
                     onAddToPlaylist = onAddToPlaylist,

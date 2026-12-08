@@ -8,6 +8,7 @@ package app.sonvra.ui.player
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -472,8 +473,8 @@ private fun CompactLyricsPlayer(
                 onClick = actions.onTogglePlayPause,
                 shape = animatedPlayPauseShape(state.isPlaying, SonvraSizes.Large),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
                 modifier = Modifier
                     .weight(1f)
@@ -831,12 +832,18 @@ private fun ArtworkBlock(
     skeleton: Boolean = false,
 ) {
     val scale by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.92f,
+        targetValue = if (isPlaying) 1f else 0.90f,
         animationSpec = spatialSpec(),
         label = "artworkScale",
     )
+    val corner by animateDpAsState(
+        targetValue = if (isPlaying) 28.dp else 40.dp,
+        animationSpec = spatialSpec(),
+        label = "artworkCorner",
+    )
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val edge = minOf(maxWidth, maxHeight)
+        val artShape = RoundedCornerShape(corner)
         TrackArtwork(
             artworkUri = artworkUri,
             modifier = Modifier
@@ -845,9 +852,9 @@ private fun ArtworkBlock(
                     scaleX = scale
                     scaleY = scale
                 }
-                .skeleton(skeleton, SonvraShapes.Artwork),
-            cornerRadius = 28.dp,
-            shape = SonvraShapes.Artwork,
+                .skeleton(skeleton, artShape),
+            cornerRadius = corner,
+            shape = artShape,
             contentDescription = "$title by $artist",
         )
     }
@@ -1219,8 +1226,8 @@ private fun PlayPausePill(isPlaying: Boolean, onToggle: () -> Unit) {
             pressedShape = SonvraShapes.Small,
         ),
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         modifier = Modifier.size(
             width = SonvraSizes.PlayButtonWidth,

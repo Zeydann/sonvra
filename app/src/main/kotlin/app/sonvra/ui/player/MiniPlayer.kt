@@ -133,8 +133,8 @@ fun MiniPlayer(
                             pressedShape = SonvraShapes.Small,
                         ),
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         modifier = Modifier.size(SonvraSizes.MiniPlay),
                     ) {

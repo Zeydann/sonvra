@@ -75,7 +75,9 @@ fun SonvraNavigationScaffold(
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
-                    ShortNavigationBar {
+                    ShortNavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
                         items.forEach { item ->
                             ShortNavigationBarItem(
                                 selected = item.selected,
