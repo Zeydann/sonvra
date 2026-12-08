@@ -261,6 +261,7 @@ private fun PortraitContent(
                 positionMs = lyricsPositionProvider,
                 onSeek = actions.onSeek,
                 onRetry = onRetryLyrics,
+                isPlaying = state.isPlaying,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -668,6 +669,7 @@ private fun LyricsPane(
             positionMs = lyricsPositionProvider,
             onSeek = actions.onSeek,
             onRetry = onRetryLyrics,
+            isPlaying = isPlaying,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),

@@ -646,7 +646,7 @@ class PlaybackManager @Inject constructor(
     }
 
     private companion object {
-        const val PROGRESS_INTERVAL_MS = 500L
+        const val PROGRESS_INTERVAL_MS = 100L
         const val EXTRA_DURATION_MS = "sonvra.durationMs"
         const val EXTRA_SOURCE_ID = "sonvra.sourceId"
         const val EXTRA_ARTWORK_URI = "sonvra.artworkUri"

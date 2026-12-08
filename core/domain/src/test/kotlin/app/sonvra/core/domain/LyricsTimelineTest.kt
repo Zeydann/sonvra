@@ -71,6 +71,36 @@ class LyricsTimelineTest {
     }
 
     @Test
+    fun `multiline wipe fills top visual line completely before bottom line starts`() {
+        // Two wrapped lines: 300 px top, 100 px bottom (total 400 px).
+        val widths = listOf(300f, 100f)
+
+        // At 50% progress (200 px budget): only top line is partially filled; bottom is 0.
+        val half = LyricsTimeline.lineFillWidths(widths, 0.5f)
+        assertEquals(200f, half[0], 0.01f)
+        assertEquals(0f, half[1], 0.01f)
+
+        // At 75% progress (300 px budget): top line finishes, bottom still at 0.
+        val threeQuarters = LyricsTimeline.lineFillWidths(widths, 0.75f)
+        assertEquals(300f, threeQuarters[0], 0.01f)
+        assertEquals(0f, threeQuarters[1], 0.01f)
+
+        // At 87.5% progress (350 px budget): top line full, bottom line half filled.
+        val nearEnd = LyricsTimeline.lineFillWidths(widths, 0.875f)
+        assertEquals(300f, nearEnd[0], 0.01f)
+        assertEquals(50f, nearEnd[1], 0.01f)
+
+        // At 100% and beyond: both lines full, clamped.
+        val done = LyricsTimeline.lineFillWidths(widths, 1.5f)
+        assertEquals(300f, done[0], 0.01f)
+        assertEquals(100f, done[1], 0.01f)
+
+        // At 0% or negative: both 0.
+        val zero = LyricsTimeline.lineFillWidths(widths, -0.2f)
+        assertEquals(listOf(0f, 0f), zero)
+    }
+
+    @Test
     fun `best match prefers title artist and duration`() {
         val query = LyricsQuery("Cairo", "The Midnight", "Days of Thunder", 240_000L)
         val right = LyricsCandidate(

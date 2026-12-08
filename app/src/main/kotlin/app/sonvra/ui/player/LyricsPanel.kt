@@ -1,9 +1,7 @@
 package app.sonvra.ui.player
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -53,6 +52,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -65,12 +65,13 @@ import app.sonvra.core.domain.LyricLine
 import app.sonvra.core.domain.LyricsTimeline
 import kotlinx.coroutines.flow.collect
 
-private const val LOOK_AHEAD_MS = 200L
+private const val LOOK_AHEAD_MS = 0L
+private const val MAX_FRAME_INTERPOLATION_MS = 250L
 
 /**
- * Lyrics surface for Now Playing. Timed lyrics highlight the active line,
- * follow playback with a small lead, and scroll it to the center of the
- * viewport. A manual drag pauses the follow until the listener asks to return.
+ * Lyrics surface for Now Playing. Timed lyrics highlight the active line in
+ * lockstep with audio playback, sweep sequentially across wrapped lines, and
+ * scroll the active line into the upper third. A manual drag pauses auto-scroll.
  */
 @Composable
 fun LyricsPanel(
@@ -79,6 +80,7 @@ fun LyricsPanel(
     onSeek: (Long) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = false,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when (state) {
@@ -87,6 +89,7 @@ fun LyricsPanel(
             is LyricsUiState.Synced -> SyncedLyrics(
                 lines = state.lines,
                 positionMs = positionMs,
+                isPlaying = isPlaying,
                 onSeek = onSeek,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -151,6 +154,7 @@ private fun LoadingLyrics() {
 private fun SyncedLyrics(
     lines: List<LyricLine>,
     positionMs: () -> Long,
+    isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -159,10 +163,39 @@ private fun SyncedLyrics(
     val reducedMotion = rememberReducedMotion()
     val currentLineDescription = stringResource(R.string.lyrics_current_line)
     val position = rememberUpdatedState(positionMs)
-    // The panel holds no position parameter, so a playback tick only recomputes
-    // this value; readers recompose when the active line actually changes.
+
+    // Frame-synced clock anchored to each ExoPlayer sample so the active line
+    // and sequential line wipe stay locked to audio with zero tween delay.
+    var livePositionMs by remember(lines) { mutableLongStateOf(position.value()) }
+    LaunchedEffect(lines, isPlaying, reducedMotion) {
+        var lastSample = position.value()
+        var lastSampleWallMs = SystemClock.elapsedRealtime()
+        livePositionMs = lastSample
+        if (!isPlaying) {
+            // While paused, still follow seeks immediately.
+            while (true) {
+                withFrameNanos { }
+                val sample = position.value()
+                if (sample != livePositionMs) livePositionMs = sample
+            }
+        }
+        while (true) {
+            withFrameNanos { }
+            val nowWallMs = SystemClock.elapsedRealtime()
+            val sample = position.value()
+            if (sample != lastSample) {
+                lastSample = sample
+                lastSampleWallMs = nowWallMs
+                livePositionMs = sample
+            } else if (!reducedMotion) {
+                val delta = (nowWallMs - lastSampleWallMs).coerceIn(0L, MAX_FRAME_INTERPOLATION_MS)
+                livePositionMs = lastSample + delta
+            }
+        }
+    }
+
     val activeIndex by remember(lines) {
-        derivedStateOf { LyricsTimeline.activeIndex(lines, position.value(), LOOK_AHEAD_MS) }
+        derivedStateOf { LyricsTimeline.activeIndex(lines, livePositionMs, LOOK_AHEAD_MS) }
     }
 
     // A new set of lines (new track) always resumes following the playback.
@@ -204,7 +237,7 @@ private fun SyncedLyrics(
                     line = line,
                     active = index == activeIndex,
                     fill = {
-                        LyricsTimeline.fillFraction(lines, index, position.value())
+                        LyricsTimeline.fillFraction(lines, index, livePositionMs)
                     },
                     currentLineDescription = currentLineDescription,
                     onClick = {
@@ -231,9 +264,11 @@ private fun SyncedLyrics(
 }
 
 /**
- * One lyric line. Inactive lines stay dim; the active line is bright and is
- * revealed left to right as the song plays. There is no blur anywhere: the
- * wipe is a hard clip over a second copy of the same text.
+ * One lyric line. Inactive lines stay dim; the active line is revealed
+ * sequentially line-by-line (never top and bottom lines simultaneously) using
+ * exact [TextLayoutResult] metrics and a hard clip over a second copy of the
+ * text. Reading [fill] inside [drawWithContent] keeps updates smooth at 60 fps
+ * without recomposing or adding animation lag.
  */
 @Composable
 private fun LyricLineRow(
@@ -243,20 +278,14 @@ private fun LyricLineRow(
     currentLineDescription: String,
     onClick: () -> Unit,
 ) {
-    // A new line starts its wipe at zero, so the animation never runs backwards
-    // from the previous line's full width.
-    val target = if (active) fill() else 0f
-    val wipe by animateFloatAsState(
-        targetValue = target,
-        animationSpec = tween(durationMillis = WIPE_MS, easing = LinearEasing),
-        label = "lyric-wipe",
-    )
     val display = line.text.ifBlank { "\u00A0" }
     val style = MaterialTheme.typography.headlineSmallEmphasized
     val weight = if (active) FontWeight.Bold else FontWeight.SemiBold
     val baseColor = MaterialTheme.colorScheme.onSurface.copy(
         alpha = if (active) 0.55f else 0.38f,
     )
+    var textLayout by remember(display) { mutableStateOf<TextLayoutResult?>(null) }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -280,11 +309,36 @@ private fun LyricLineRow(
                 fontWeight = weight,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Start,
+                onTextLayout = { textLayout = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawWithContent {
-                        clipRect(right = size.width * wipe) {
-                            this@drawWithContent.drawContent()
+                        val progress = fill().coerceIn(0f, 1f)
+                        val layout = textLayout
+                        if (layout == null || layout.lineCount <= 1) {
+                            clipRect(right = size.width * progress) {
+                                this@drawWithContent.drawContent()
+                            }
+                        } else {
+                            val widths = List(layout.lineCount) { i ->
+                                (layout.getLineRight(i) - layout.getLineLeft(i)).coerceAtLeast(0f)
+                            }
+                            val fills = LyricsTimeline.lineFillWidths(widths, progress)
+                            for (i in 0 until layout.lineCount) {
+                                val filledWidth = fills[i]
+                                if (filledWidth > 0f) {
+                                    val left = layout.getLineLeft(i)
+                                    val right = (left + filledWidth).coerceAtMost(layout.getLineRight(i))
+                                    clipRect(
+                                        left = left,
+                                        top = layout.getLineTop(i),
+                                        right = right,
+                                        bottom = layout.getLineBottom(i),
+                                    ) {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                }
+                            }
                         }
                     },
             )
@@ -396,7 +450,6 @@ private suspend fun scrollToActiveLine(
 
 /** Active line top, as a fraction of the viewport height. */
 private const val ACTIVE_LINE_ANCHOR = 0.38f
-private const val WIPE_MS = 500
 private const val LINE_ITEM_OFFSET = 1
 
 @Preview(showBackground = true)

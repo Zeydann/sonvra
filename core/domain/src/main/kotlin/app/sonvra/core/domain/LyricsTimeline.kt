@@ -47,5 +47,25 @@ object LyricsTimeline {
         return ((positionMs - start).toFloat() / (end - start)).coerceIn(0f, 1f)
     }
 
+    /**
+     * Distributes a 0..1 wipe [progress] sequentially across wrapped visual
+     * lines proportional to each line's pixel width. Line `i + 1` stays at 0
+     * until line `i` reaches its full width, preventing multi-line lyrics from
+     * lighting up top and bottom lines simultaneously.
+     */
+    fun lineFillWidths(lineWidths: List<Float>, progress: Float): List<Float> {
+        if (lineWidths.isEmpty()) return emptyList()
+        val clamped = progress.coerceIn(0f, 1f)
+        val total = lineWidths.fold(0f) { acc, w -> acc + w.coerceAtLeast(0f) }
+        if (total <= 0f || clamped <= 0f) return List(lineWidths.size) { 0f }
+        var remaining = total * clamped
+        return lineWidths.map { rawWidth ->
+            val width = rawWidth.coerceAtLeast(0f)
+            val filled = remaining.coerceIn(0f, width)
+            remaining = (remaining - filled).coerceAtLeast(0f)
+            filled
+        }
+    }
+
     private const val LAST_LINE_WINDOW_MS = 5_000L
 }
