@@ -28,4 +28,6 @@ data class AppSettings(
     val ytDownloadsNoticeSeen: Boolean = false,
     /** True once the one-time warning for the unofficial YouTube login was shown. */
     val youtubeWebNoticeSeen: Boolean = false,
+    /** Check GitHub releases at most once every 24 hours on startup (default ON). */
+    val checkForUpdates: Boolean = true,
 )

@@ -36,10 +36,13 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -83,6 +87,9 @@ import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.DownloadStorage
 import app.sonvra.core.domain.QualityLevel
+import app.sonvra.core.domain.UpdateConfig
+import app.sonvra.core.domain.UpdateErrorKind
+import app.sonvra.core.domain.UpdateState
 import app.sonvra.core.domain.YouTubeAccountState
 import app.sonvra.core.domain.YouTubeChannel
 import app.sonvra.core.domain.YouTubeWebSessionState
@@ -119,6 +126,11 @@ fun SettingsScreen(
     onConnectWebYouTube: () -> Unit,
     onDisconnectWebYouTube: () -> Unit,
     onRefreshWebYouTube: () -> Unit,
+    updateState: UpdateState = UpdateState(),
+    onCheckForUpdatesChange: (Boolean) -> Unit = {},
+    onCheckForUpdatesNow: () -> Unit = {},
+    onSkipUpdateVersion: (String) -> Unit = {},
+    onSimulateUpdate: (() -> Unit)? = null,
 ) {
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val snackbarHostState = remember { SnackbarHostState() }
@@ -446,6 +458,44 @@ fun SettingsScreen(
                 }
 
                 item {
+                    val uriHandler = LocalUriHandler.current
+                    val updateRows = if (onSimulateUpdate != null) 3 else 2
+                    SettingsSection(stringResource(R.string.settings_updates_section)) {
+                        SwitchSetting(
+                            icon = Icons.Filled.SystemUpdate,
+                            title = stringResource(R.string.settings_updates_toggle),
+                            description = stringResource(R.string.settings_updates_privacy_note),
+                            checked = settings.checkForUpdates,
+                            enabled = true,
+                            onCheckedChange = onCheckForUpdatesChange,
+                            shape = groupedItemShape(0, updateRows),
+                            subtitleMaxLines = 3,
+                        )
+                        UpdateStatusCard(
+                            enabled = settings.checkForUpdates,
+                            state = updateState,
+                            onCheckNow = onCheckForUpdatesNow,
+                            onDownload = { url ->
+                                if (UpdateConfig.isAllowedReleaseUrl(url)) {
+                                    uriHandler.openUri(url)
+                                }
+                            },
+                            onSkipVersion = onSkipUpdateVersion,
+                            shape = groupedItemShape(1, updateRows),
+                        )
+                        if (onSimulateUpdate != null) {
+                            ActionSetting(
+                                icon = Icons.Filled.Refresh,
+                                title = stringResource(R.string.settings_updates_debug_simulate),
+                                description = stringResource(R.string.settings_updates_debug_simulate_desc),
+                                onClick = onSimulateUpdate,
+                                shape = groupedItemShape(2, updateRows),
+                            )
+                        }
+                    }
+                }
+
+                item {
                     SettingsSection(stringResource(R.string.settings_about)) {
                         SegmentedCard(shape = groupedItemShape(0, 2)) {
                             SettingsRow(
@@ -501,6 +551,113 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun UpdateStatusCard(
+    enabled: Boolean,
+    state: UpdateState,
+    onCheckNow: () -> Unit,
+    onDownload: (String) -> Unit,
+    onSkipVersion: (String) -> Unit,
+    shape: Shape,
+) {
+    val available = state.available
+    val showAvailable = enabled && available != null && !state.isSkipped
+    val subtitle = when {
+        !enabled -> stringResource(R.string.settings_updates_disabled_hint)
+        state.checking -> stringResource(R.string.settings_updates_checking)
+        showAvailable -> available.notes.ifBlank { null }
+        state.isSkipped && available != null -> stringResource(
+            R.string.settings_updates_skipped,
+            available.version.versionName,
+        )
+        state.manualError == UpdateErrorKind.OFFLINE -> stringResource(
+            R.string.settings_updates_error_offline,
+        )
+        state.manualError == UpdateErrorKind.RATE_LIMITED -> stringResource(
+            R.string.settings_updates_error_rate_limited,
+        )
+        state.manualError == UpdateErrorKind.UNAVAILABLE -> stringResource(
+            R.string.settings_updates_error_unavailable,
+        )
+        state.upToDateNotice -> stringResource(R.string.settings_updates_up_to_date)
+        else -> null
+    }
+    val title = if (showAvailable && available != null) {
+        stringResource(R.string.update_available_title, available.version.versionName)
+    } else {
+        stringResource(R.string.settings_updates_check_now)
+    }
+
+    SegmentedCard(shape = shape) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (enabled && !state.checking && !showAvailable) {
+                        Modifier.clickable(role = Role.Button, onClick = onCheckNow)
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            SettingsRow(
+                title = title,
+                subtitle = subtitle,
+                subtitleMaxLines = if (showAvailable) 4 else 2,
+                badge = {
+                    TonalIconBadge(
+                        icon = if (showAvailable) Icons.Filled.SystemUpdate else Icons.Filled.Refresh,
+                        containerColor = if (showAvailable) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        },
+                        contentColor = if (showAvailable) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
+                    )
+                },
+                trailing = {
+                    if (!showAvailable && enabled && !state.checking) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+            )
+            if (showAvailable && available != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+                    modifier = Modifier.padding(
+                        start = SonvraSpacing.Medium,
+                        end = SonvraSpacing.Medium,
+                        bottom = SonvraSpacing.Medium,
+                    ),
+                ) {
+                    Button(
+                        onClick = { onDownload(available.htmlUrl) },
+                        enabled = UpdateConfig.isAllowedReleaseUrl(available.htmlUrl),
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.heightIn(min = SonvraSizes.TouchTarget),
+                    ) {
+                        Text(stringResource(R.string.update_download))
+                    }
+                    TextButton(
+                        onClick = { onSkipVersion(available.version.versionName) },
+                        modifier = Modifier.heightIn(min = SonvraSizes.TouchTarget),
+                    ) {
+                        Text(stringResource(R.string.update_skip_version))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
@@ -531,6 +688,7 @@ private fun SettingsRow(
     subtitle: String?,
     badge: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    subtitleMaxLines: Int = 1,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -560,7 +718,7 @@ private fun SettingsRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -638,12 +796,14 @@ private fun SwitchSetting(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     shape: Shape = SonvraShapes.Card,
+    subtitleMaxLines: Int = 1,
 ) {
     SegmentedCard(shape = shape) {
         SettingsRow(
             title = title,
             subtitle = description,
             badge = { tonalBadge(icon) },
+            subtitleMaxLines = subtitleMaxLines,
             modifier = Modifier.toggleable(
                 value = checked,
                 enabled = enabled,

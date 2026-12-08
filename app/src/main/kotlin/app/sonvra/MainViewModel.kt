@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.settings.ThemeMode
+import app.sonvra.core.data.update.UpdateRepository
 import app.sonvra.core.domain.LyricsRepository
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.Track
+import app.sonvra.core.domain.UpdateState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +24,19 @@ class MainViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val musicRepository: MusicRepository,
     private val lyricsRepository: LyricsRepository,
+    private val updateRepository: UpdateRepository,
 ) : ViewModel() {
+
+    val updateState: StateFlow<UpdateState> = updateRepository.state
+
+    val supportsDebugUpdateSimulation: Boolean
+        get() = updateRepository.supportsDebugSimulation
+
+    init {
+        viewModelScope.launch {
+            updateRepository.checkOnStartup(BuildConfig.VERSION_NAME)
+        }
+    }
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings.stateIn(
         scope = viewModelScope,
@@ -94,6 +108,26 @@ class MainViewModel @Inject constructor(
 
     fun markYtDownloadsNoticeSeen() {
         viewModelScope.launch { settingsRepository.setYtDownloadsNoticeSeen() }
+    }
+
+    fun setCheckForUpdates(enabled: Boolean) {
+        viewModelScope.launch { updateRepository.setCheckForUpdates(enabled) }
+    }
+
+    fun checkForUpdatesNow() {
+        viewModelScope.launch { updateRepository.checkManually(BuildConfig.VERSION_NAME) }
+    }
+
+    fun dismissUpdateCard() {
+        updateRepository.dismissForSession()
+    }
+
+    fun skipUpdateVersion(versionName: String) {
+        viewModelScope.launch { updateRepository.skipVersion(versionName) }
+    }
+
+    fun simulateUpdateForDebug() {
+        updateRepository.simulateUpdateForDebug()
     }
 
     private companion object {

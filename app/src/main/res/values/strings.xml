@@ -484,4 +484,22 @@
     <string name="playlist_update_running">Updating…</string>
     <string name="playlist_update_done">Updated: added %1$d, removed %2$d.</string>
     <string name="playlist_update_failed">Could not update this playlist.</string>
+
+    <string name="settings_updates_section">Updates</string>
+    <string name="settings_updates_toggle">Check for updates</string>
+    <string name="settings_updates_privacy_note">Checks GitHub at most once a day. GitHub sees your IP address and a generic User-Agent.</string>
+    <string name="settings_updates_check_now">Check for updates</string>
+    <string name="settings_updates_checking">Checking GitHub…</string>
+    <string name="settings_updates_up_to_date">You are on the latest version.</string>
+    <string name="settings_updates_disabled_hint">Turn on update checks to check manually.</string>
+    <string name="settings_updates_error_offline">Offline. Try again when connected.</string>
+    <string name="settings_updates_error_rate_limited">GitHub rate limit reached. Try again later.</string>
+    <string name="settings_updates_error_unavailable">Could not check for updates right now.</string>
+    <string name="settings_updates_skipped">Skipped v%1$s. Tap to check again.</string>
+    <string name="settings_updates_debug_simulate">Preview update card (debug)</string>
+    <string name="settings_updates_debug_simulate_desc">Injects a local test release into Home and Settings.</string>
+    <string name="update_available_title">Sonvra v%1$s is available</string>
+    <string name="update_download">Download</string>
+    <string name="update_skip_version">Skip this version</string>
+    <string name="update_dismiss_cd">Dismiss update notice</string>
 </resources>

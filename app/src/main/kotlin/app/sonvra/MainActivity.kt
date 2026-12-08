@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
             val debugTracks by mainViewModel.debugTracks.collectAsStateWithLifecycle()
             val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
             val downloads by downloadsViewModel.state.collectAsStateWithLifecycle()
+            val updateState by mainViewModel.updateState.collectAsStateWithLifecycle()
 
             // Rebuilt whenever the download rows change so every list gets the
             // current status without each row subscribing on its own.
@@ -118,6 +119,16 @@ class MainActivity : ComponentActivity() {
                     onRequestLyrics = lyricsViewModel::load,
                     onRetryLyrics = { track ->
                         lyricsViewModel.load(track, forceRefresh = true)
+                    },
+                    updateState = updateState,
+                    onCheckForUpdatesChange = mainViewModel::setCheckForUpdates,
+                    onCheckForUpdatesNow = mainViewModel::checkForUpdatesNow,
+                    onDismissUpdate = mainViewModel::dismissUpdateCard,
+                    onSkipUpdateVersion = mainViewModel::skipUpdateVersion,
+                    onSimulateUpdate = if (mainViewModel.supportsDebugUpdateSimulation) {
+                        mainViewModel::simulateUpdateForDebug
+                    } else {
+                        null
                     },
                 )
             }

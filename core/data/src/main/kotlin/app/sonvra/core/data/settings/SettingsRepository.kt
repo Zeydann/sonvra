@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.sonvra.core.data.download.DownloadPreferences
 import app.sonvra.core.domain.LibraryFilter
@@ -49,6 +50,7 @@ class SettingsRepository @Inject constructor(
                 youtubeDownloadsAllowed = preferences[Keys.youtubeDownloadsAllowed] ?: false,
                 ytDownloadsNoticeSeen = preferences[Keys.ytDownloadsNoticeSeen] ?: false,
                 youtubeWebNoticeSeen = preferences[Keys.youtubeWebNoticeSeen] ?: false,
+                checkForUpdates = preferences[Keys.checkForUpdates] ?: true,
             )
         }
         .distinctUntilChanged()
@@ -112,6 +114,65 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.ytDownloadsNoticeSeen] = true }
     }
 
+    suspend fun setCheckForUpdates(enabled: Boolean) {
+        dataStore.edit { it[Keys.checkForUpdates] = enabled }
+    }
+
+    suspend fun readUpdateCache(): UpdateCacheSnapshot {
+        val prefs = dataStore.data
+            .catch { error ->
+                if (error is IOException) emit(emptyPreferences()) else throw error
+            }
+            .first()
+        return UpdateCacheSnapshot(
+            lastCheckedAtMs = prefs[Keys.updateLastCheckedAtMs] ?: 0L,
+            etag = prefs[Keys.updateEtag],
+            skippedVersion = prefs[Keys.updateSkippedVersion],
+            cachedVersion = prefs[Keys.updateCachedVersion],
+            cachedUrl = prefs[Keys.updateCachedUrl],
+            cachedNotes = prefs[Keys.updateCachedNotes],
+        )
+    }
+
+    suspend fun saveUpdateCheck(
+        checkedAtMs: Long,
+        etag: String?,
+        cachedVersion: String?,
+        cachedUrl: String?,
+        cachedNotes: String?,
+    ) {
+        dataStore.edit { prefs ->
+            prefs[Keys.updateLastCheckedAtMs] = checkedAtMs
+            if (etag.isNullOrBlank()) prefs.remove(Keys.updateEtag) else prefs[Keys.updateEtag] = etag
+            if (cachedVersion.isNullOrBlank() || cachedUrl.isNullOrBlank()) {
+                prefs.remove(Keys.updateCachedVersion)
+                prefs.remove(Keys.updateCachedUrl)
+                prefs.remove(Keys.updateCachedNotes)
+            } else {
+                prefs[Keys.updateCachedVersion] = cachedVersion
+                prefs[Keys.updateCachedUrl] = cachedUrl
+                prefs[Keys.updateCachedNotes] = cachedNotes.orEmpty()
+            }
+        }
+    }
+
+    suspend fun saveUpdateCheckedTime(checkedAtMs: Long, etag: String?) {
+        dataStore.edit { prefs ->
+            prefs[Keys.updateLastCheckedAtMs] = checkedAtMs
+            if (!etag.isNullOrBlank()) prefs[Keys.updateEtag] = etag
+        }
+    }
+
+    suspend fun setSkippedUpdateVersion(versionName: String?) {
+        dataStore.edit { prefs ->
+            if (versionName.isNullOrBlank()) {
+                prefs.remove(Keys.updateSkippedVersion)
+            } else {
+                prefs[Keys.updateSkippedVersion] = versionName
+            }
+        }
+    }
+
     private fun String.toQuality(): QualityLevel =
         QualityLevel.entries.firstOrNull { it.name == this } ?: QualityLevel.HIGH
 
@@ -165,5 +226,21 @@ class SettingsRepository @Inject constructor(
         val youtubeDownloadsAllowed = booleanPreferencesKey("youtube_downloads_allowed")
         val ytDownloadsNoticeSeen = booleanPreferencesKey("yt_downloads_notice_seen")
         val youtubeWebNoticeSeen = booleanPreferencesKey("youtube_web_notice_seen")
+        val checkForUpdates = booleanPreferencesKey("check_for_updates")
+        val updateLastCheckedAtMs = longPreferencesKey("update_last_checked_at_ms")
+        val updateEtag = stringPreferencesKey("update_etag")
+        val updateSkippedVersion = stringPreferencesKey("update_skipped_version")
+        val updateCachedVersion = stringPreferencesKey("update_cached_version")
+        val updateCachedUrl = stringPreferencesKey("update_cached_url")
+        val updateCachedNotes = stringPreferencesKey("update_cached_notes")
     }
 }
+
+data class UpdateCacheSnapshot(
+    val lastCheckedAtMs: Long = 0L,
+    val etag: String? = null,
+    val skippedVersion: String? = null,
+    val cachedVersion: String? = null,
+    val cachedUrl: String? = null,
+    val cachedNotes: String? = null,
+)

@@ -79,12 +79,14 @@ import app.sonvra.core.domain.HomeSection
 import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.HomeTrack
 import app.sonvra.core.domain.Track
+import app.sonvra.core.domain.UpdateState
 import app.sonvra.ui.art.ArtworkResolution
 import app.sonvra.ui.components.ExpressiveActionSheet
 import app.sonvra.ui.components.ExpressiveHeader
 import app.sonvra.ui.components.ExpressiveMenuAction
 import app.sonvra.ui.components.ExpressiveMoodTile
 import app.sonvra.ui.components.TonalCircleAction
+import app.sonvra.ui.components.UpdateAvailableCard
 import app.sonvra.ui.library.LibraryPermissionPrompt
 import app.sonvra.ui.library.LibraryUiState
 import app.sonvra.ui.player.TrackArtwork
@@ -109,6 +111,9 @@ fun HomeScreen(
     onOpenAlbum: (HomeAlbum) -> Unit,
     onOpenMoodQuery: (String) -> Unit,
     onShowAll: () -> Unit,
+    updateState: UpdateState = UpdateState(),
+    onDismissUpdate: () -> Unit = {},
+    onSkipUpdateVersion: (String) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         ExpressiveHeader(
@@ -183,6 +188,16 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = SonvraSpacing.Large),
             ) {
+                val pendingRelease = updateState.available
+                if (updateState.showHomeCard && pendingRelease != null) {
+                    item(key = "update-notice", contentType = "update-notice") {
+                        UpdateAvailableCard(
+                            release = pendingRelease,
+                            onDismiss = onDismissUpdate,
+                            onSkipVersion = onSkipUpdateVersion,
+                        )
+                    }
+                }
                 items(
                     items = feed.sections,
                     key = { it.id },

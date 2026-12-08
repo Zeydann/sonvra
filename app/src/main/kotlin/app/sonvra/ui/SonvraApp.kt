@@ -63,6 +63,7 @@ import app.sonvra.core.data.settings.ThemeMode
 import app.sonvra.core.domain.DeletedPlaylist
 import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.Track
+import app.sonvra.core.domain.UpdateState
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.ui.home.HomeScreen
 import app.sonvra.ui.home.HomeViewModel
@@ -137,6 +138,12 @@ fun SonvraApp(
     lyricsState: LyricsUiState,
     onRequestLyrics: (Track) -> Unit,
     onRetryLyrics: (Track) -> Unit,
+    updateState: UpdateState = UpdateState(),
+    onCheckForUpdatesChange: (Boolean) -> Unit = {},
+    onCheckForUpdatesNow: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
+    onSkipUpdateVersion: (String) -> Unit = {},
+    onSimulateUpdate: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -221,6 +228,12 @@ fun SonvraApp(
             onOpenAppSettings = openAppSettings,
             onExpandPlayer = { expanded = true },
             onAddToPlaylist = { track -> addToPlaylistTracks = listOf(track) },
+            updateState = updateState,
+            onCheckForUpdatesChange = onCheckForUpdatesChange,
+            onCheckForUpdatesNow = onCheckForUpdatesNow,
+            onDismissUpdate = onDismissUpdate,
+            onSkipUpdateVersion = onSkipUpdateVersion,
+            onSimulateUpdate = onSimulateUpdate,
         )
 
         AnimatedVisibility(
@@ -387,6 +400,12 @@ private fun MainScaffold(
     onOpenAppSettings: () -> Unit,
     onExpandPlayer: () -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    updateState: UpdateState = UpdateState(),
+    onCheckForUpdatesChange: (Boolean) -> Unit = {},
+    onCheckForUpdatesNow: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
+    onSkipUpdateVersion: (String) -> Unit = {},
+    onSimulateUpdate: (() -> Unit)? = null,
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -474,6 +493,9 @@ private fun MainScaffold(
                             libraryViewModel.onSearchQueryChange("")
                             navController.navigate(SearchRoute) { launchSingleTop = true }
                         },
+                        updateState = updateState,
+                        onDismissUpdate = onDismissUpdate,
+                        onSkipUpdateVersion = onSkipUpdateVersion,
                     )
                     }
                 }
@@ -695,6 +717,11 @@ private fun MainScaffold(
                         },
                         onDisconnectWebYouTube = youtubeAccountViewModel::signOutWeb,
                         onRefreshWebYouTube = youtubeAccountViewModel::refresh,
+                        updateState = updateState,
+                        onCheckForUpdatesChange = onCheckForUpdatesChange,
+                        onCheckForUpdatesNow = onCheckForUpdatesNow,
+                        onSkipUpdateVersion = onSkipUpdateVersion,
+                        onSimulateUpdate = onSimulateUpdate,
                     )
                     }
                 }

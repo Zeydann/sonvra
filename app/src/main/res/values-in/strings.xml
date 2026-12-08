@@ -475,4 +475,22 @@
     <string name="playlist_update_running">Memperbarui…</string>
     <string name="playlist_update_done">Diperbarui: ditambahkan %1$d, dihapus %2$d.</string>
     <string name="playlist_update_failed">Playlist ini tidak dapat diperbarui.</string>
+
+    <string name="settings_updates_section">Pembaruan</string>
+    <string name="settings_updates_toggle">Periksa pembaruan</string>
+    <string name="settings_updates_privacy_note">Memeriksa GitHub paling banyak sekali sehari. GitHub melihat alamat IP Anda dan User-Agent generik.</string>
+    <string name="settings_updates_check_now">Periksa pembaruan sekarang</string>
+    <string name="settings_updates_checking">Memeriksa GitHub…</string>
+    <string name="settings_updates_up_to_date">Anda sudah menggunakan versi terbaru.</string>
+    <string name="settings_updates_disabled_hint">Aktifkan pemeriksaan pembaruan untuk memeriksa manual.</string>
+    <string name="settings_updates_error_offline">Sedang offline. Coba lagi saat terhubung.</string>
+    <string name="settings_updates_error_rate_limited">Batas permintaan GitHub tercapai. Coba lagi nanti.</string>
+    <string name="settings_updates_error_unavailable">Pembaruan tidak dapat diperiksa saat ini.</string>
+    <string name="settings_updates_skipped">Versi v%1$s dilewati. Ketuk untuk memeriksa lagi.</string>
+    <string name="settings_updates_debug_simulate">Pratinjau kartu pembaruan (debug)</string>
+    <string name="settings_updates_debug_simulate_desc">Menampilkan rilis uji lokal di Beranda dan Pengaturan.</string>
+    <string name="update_available_title">Sonvra v%1$s tersedia</string>
+    <string name="update_download">Unduh</string>
+    <string name="update_skip_version">Lewati versi ini</string>
+    <string name="update_dismiss_cd">Tutup pemberitahuan pembaruan</string>
 </resources>
