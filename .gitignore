@@ -11,7 +11,10 @@ captures/
 *.aab
 *.jks
 *.keystore
+*.bks
+*.pkcs12
 keystore.properties
+release-out/
 .env
 .env.*
 *.p12
