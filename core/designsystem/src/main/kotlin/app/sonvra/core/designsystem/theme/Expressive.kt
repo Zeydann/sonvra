@@ -112,6 +112,25 @@ object SonvraShapes {
     val Stadium: Shape = RoundedCornerShape(50)
     val GroupOuter: Shape = Stadium
     val GroupInner: Shape = RoundedCornerShape(8.dp)
+
+    /**
+     * Sculpted Material 3 Expressive vertical list-group shapes: generous 24dp
+     * outer corners with tight 6dp inner seams separated by a 2dp hairline gap.
+     */
+    val GroupSingle: Shape = RoundedCornerShape(24.dp)
+    val GroupTop: Shape = RoundedCornerShape(
+        topStart = 24.dp,
+        topEnd = 24.dp,
+        bottomStart = 6.dp,
+        bottomEnd = 6.dp,
+    )
+    val GroupMiddle: Shape = RoundedCornerShape(6.dp)
+    val GroupBottom: Shape = RoundedCornerShape(
+        topStart = 6.dp,
+        topEnd = 6.dp,
+        bottomStart = 24.dp,
+        bottomEnd = 24.dp,
+    )
 }
 
 /** Material component shapes, so dialogs, sheets, chips and menus match the app. */
@@ -131,6 +150,14 @@ fun connectedShape(index: Int, count: Int): Shape = when {
     count <= 1 -> SonvraShapes.GroupOuter
     index == 0 || index == count - 1 -> SonvraShapes.GroupOuter
     else -> SonvraShapes.GroupInner
+}
+
+/** Shape for one row inside a Material 3 Expressive vertical grouped list. */
+fun groupedItemShape(index: Int, count: Int): Shape = when {
+    count <= 1 -> SonvraShapes.GroupSingle
+    index <= 0 -> SonvraShapes.GroupTop
+    index >= count - 1 -> SonvraShapes.GroupBottom
+    else -> SonvraShapes.GroupMiddle
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

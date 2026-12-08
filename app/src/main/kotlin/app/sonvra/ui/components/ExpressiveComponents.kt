@@ -1,6 +1,9 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package app.sonvra.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,18 +27,25 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButtonShapes
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -50,6 +60,7 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.effectsSpec
+import app.sonvra.core.designsystem.theme.spatialSpec
 
 /**
  * Big expressive screen title with an optional subtitle and trailing actions.
@@ -79,6 +90,7 @@ fun ExpressiveHeader(
                 start = SonvraSpacing.Large,
                 end = SonvraSpacing.Medium,
                 top = SonvraSpacing.Small,
+                bottom = SonvraSpacing.ExtraSmall,
             ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -110,7 +122,10 @@ fun ExpressiveHeader(
     }
 }
 
-/** 48dp circular tonal action used in every screen header. */
+/**
+ * 48dp circular tonal action with Material 3 Expressive circle -> rounded-square
+ * spring morph on press.
+ */
 @Composable
 fun TonalCircleAction(
     icon: ImageVector,
@@ -120,33 +135,36 @@ fun TonalCircleAction(
     enabled: Boolean = true,
     active: Boolean = false,
 ) {
-    Surface(
+    FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
-        color = if (active) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        contentColor = if (active) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
+        shapes = IconButtonShapes(
+            shape = CircleShape,
+            pressedShape = SonvraShapes.Small,
+        ),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = if (active) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
+            contentColor = if (active) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        ),
         modifier = modifier.size(SonvraSizes.TopBarAction),
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(24.dp),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 
-/** Circular back button plus title, for sub-screens only. */
+/** Circular press-morphing back button plus bold title, for sub-screens. */
 @Composable
 fun ExpressiveTopBar(
     title: String,
@@ -193,17 +211,19 @@ fun ExpressiveTopBar(
 }
 
 /**
- * One rounded card in a grouped column. Same radius and 2dp gap as the
- * library rows so settings and lists read as one family.
+ * One sculpted card in a grouped column. Callers pass [shape] from
+ * `groupedItemShape(index, count)` so outer rows get 24dp corners and inner
+ * seams stay a crisp 6dp across a 2dp gap.
  */
 @Composable
 fun SegmentedCard(
     modifier: Modifier = Modifier,
+    shape: Shape = SonvraShapes.Card,
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        shape = SonvraShapes.Card,
+        shape = shape,
         color = color,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -211,7 +231,7 @@ fun SegmentedCard(
     }
 }
 
-/** Rounded container used for a whole settings/results section. */
+/** Grouped container used for a settings or results section. */
 @Composable
 fun SegmentedGroup(
     modifier: Modifier = Modifier,
@@ -224,7 +244,10 @@ fun SegmentedGroup(
     )
 }
 
-/** Scrollable pill tabs with uppercase labels and a tonal selected state. */
+/**
+ * Expressive filter tabs: unselected chips stay structured rounded rectangles
+ * (14dp) and spring-morph into full circular pills when selected.
+ */
 @Composable
 fun PillTabRow(
     labels: List<String>,
@@ -241,11 +264,16 @@ fun PillTabRow(
     ) {
         labels.forEachIndexed { index, label ->
             val selected = index == selectedIndex
+            val cornerRadius by animateDpAsState(
+                targetValue = if (selected) 24.dp else 14.dp,
+                animationSpec = spatialSpec(),
+                label = "pillTabCorner",
+            )
             val container by animateColorAsState(
                 targetValue = if (selected) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainer
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 },
                 animationSpec = effectsSpec(),
                 label = "pillTabContainer",
@@ -262,7 +290,7 @@ fun PillTabRow(
             Box(
                 modifier = Modifier
                     .heightIn(min = SonvraSizes.TouchTarget)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(cornerRadius))
                     .background(container)
                     .selectable(
                         selected = selected,
@@ -273,7 +301,7 @@ fun PillTabRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = label.uppercase(),
+                    text = label,
                     style = MaterialTheme.typography.labelLargeEmphasized,
                     color = content,
                     maxLines = 1,
@@ -336,8 +364,8 @@ private fun TonalBadgeBox(
 }
 
 /**
- * Large tonal mood tile: title anchored top-start, oversized faded icon
- * bottom-end. The colour roles cycle so a grid reads as one expressive set.
+ * Expressive tonal mood tile with a distinct Material 3 Expressive geometric
+ * [badgeShape] holding the mood glyph in the bottom-end corner.
  */
 @Composable
 fun ExpressiveMoodTile(
@@ -347,7 +375,9 @@ fun ExpressiveMoodTile(
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    badgeIndex: Int = 0,
 ) {
+    val badgeShape = expressiveAccentShape(badgeIndex)
     Box(
         modifier = modifier
             .height(SonvraSizes.MoodTile)
@@ -364,15 +394,35 @@ fun ExpressiveMoodTile(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .fillMaxWidth(0.72f),
+                .fillMaxWidth(0.68f),
         )
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = contentColor.copy(alpha = 0.38f),
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .size(SonvraSizes.ExtraLarge),
-        )
+                .size(52.dp)
+                .clip(badgeShape)
+                .background(contentColor.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(26.dp),
+            )
+        }
     }
+}
+
+/** Cycles through signature Material 3 Expressive polygon shapes for focal badges. */
+@Composable
+fun expressiveAccentShape(index: Int): Shape = when (index.mod(8)) {
+    0 -> MaterialShapes.Cookie9Sided.toShape()
+    1 -> MaterialShapes.Clover4Leaf.toShape()
+    2 -> MaterialShapes.SoftBurst.toShape()
+    3 -> MaterialShapes.Sunny.toShape()
+    4 -> MaterialShapes.Flower.toShape()
+    5 -> MaterialShapes.Gem.toShape()
+    6 -> MaterialShapes.Arch.toShape()
+    else -> MaterialShapes.Puffy.toShape()
 }
