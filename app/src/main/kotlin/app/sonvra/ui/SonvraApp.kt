@@ -97,6 +97,7 @@ import app.sonvra.ui.sources.SourceBrowseScreen
 import app.sonvra.ui.sources.SourcesScreen
 import app.sonvra.ui.sources.SourcesViewModel
 import app.sonvra.core.domain.BrowseKind
+import app.sonvra.core.domain.ImportSource
 import app.sonvra.core.designsystem.theme.effectsSpec
 import app.sonvra.core.designsystem.theme.spatialSpec
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -510,6 +511,11 @@ private fun MainScaffold(
                     )
                 }
                 composable<LibraryRoute> {
+                    val ytMusicPlaylists by playlistViewModel.ytMusicPlaylists
+                        .collectAsStateWithLifecycle()
+                    val webLoginFromLibrary = rememberLauncherForActivityResult(
+                        ActivityResultContracts.StartActivityForResult(),
+                    ) { playlistViewModel.onWebSignedIn() }
                     LibraryScreen(
                         state = libraryState,
                         playlists = playlists,
@@ -541,10 +547,30 @@ private fun MainScaffold(
                         },
                         onUndoDeletePlaylist = playlistViewModel::undoDelete,
                         onDismissUndoDelete = playlistViewModel::dismissUndo,
-                        onImportPlaylists = { navController.navigate(YouTubeImportRoute) },
+                        onImportPlaylists = { navController.navigate(YouTubeImportRoute()) },
                         downloads = downloads,
                         downloadActions = downloadActions,
                         currentTrack = playbackState.current,
+                        ytMusicPlaylists = ytMusicPlaylists,
+                        onLoadYtMusicPlaylists = {
+                            playlistViewModel.loadYouTubeMusicPlaylists(force = false)
+                        },
+                        onRefreshYtMusicPlaylists = {
+                            playlistViewModel.loadYouTubeMusicPlaylists(force = true)
+                        },
+                        onImportYtMusicPlaylist = { summary ->
+                            navController.navigate(
+                                YouTubeImportRoute(
+                                    playlistId = summary.id,
+                                    importSource = ImportSource.YOUTUBE_MUSIC_WEB.name,
+                                ),
+                            )
+                        },
+                        onSignInYtMusic = {
+                            webLoginFromLibrary.launch(
+                                Intent(context, YouTubeLoginActivity::class.java),
+                            )
+                        },
                     )
                 }
                 composable<AlbumDetailRoute> { entry ->
@@ -634,10 +660,12 @@ private fun MainScaffold(
                 composable<SettingsRoute> {
                     val youtubeAccountViewModel: YouTubeAccountViewModel = hiltViewModel()
                     val accountState by youtubeAccountViewModel.state.collectAsStateWithLifecycle()
-                    val webSignedIn by youtubeAccountViewModel.webSignedIn.collectAsStateWithLifecycle()
+                    val webSessionState by youtubeAccountViewModel.webSessionState
+                        .collectAsStateWithLifecycle()
                     val webLogin = rememberLauncherForActivityResult(
                         ActivityResultContracts.StartActivityForResult(),
-                    ) { youtubeAccountViewModel.refresh() }
+                    ) { youtubeAccountViewModel.onWebSignedIn() }
+                    LaunchedEffect(Unit) { youtubeAccountViewModel.onShown() }
                     SettingsScreen(
                         settings = settings,
                         onThemeModeChange = onThemeModeChange,
@@ -660,21 +688,32 @@ private fun MainScaffold(
                         },
                         onDisconnectYouTube = youtubeAccountViewModel::signOut,
                         onRefreshYouTube = youtubeAccountViewModel::refresh,
-                        onOpenYouTubeImport = { navController.navigate(YouTubeImportRoute) },
-                        webSignedIn = webSignedIn,
+                        onOpenYouTubeImport = { navController.navigate(YouTubeImportRoute()) },
+                        webSessionState = webSessionState,
                         onConnectWebYouTube = {
                             webLogin.launch(
                                 Intent(context, YouTubeLoginActivity::class.java),
                             )
                         },
                         onDisconnectWebYouTube = youtubeAccountViewModel::signOutWeb,
+                        onRefreshWebYouTube = youtubeAccountViewModel::refresh,
                     )
                 }
-                composable<YouTubeImportRoute> {
+                composable<YouTubeImportRoute> { entry ->
+                    val route = entry.toRoute<YouTubeImportRoute>()
                     val importViewModel: YouTubeImportViewModel = hiltViewModel()
                     val importState by importViewModel.state.collectAsStateWithLifecycle()
                     val accountState by importViewModel.accountState.collectAsStateWithLifecycle()
-                    LaunchedEffect(Unit) { importViewModel.refreshAccount() }
+                    val webLoginFromImport = rememberLauncherForActivityResult(
+                        ActivityResultContracts.StartActivityForResult(),
+                    ) { importViewModel.refreshAccount() }
+                    LaunchedEffect(route.playlistId, route.importSource) {
+                        if (!route.playlistId.isNullOrBlank()) {
+                            importViewModel.startDirectReview(route.importSource, route.playlistId)
+                        } else {
+                            importViewModel.refreshAccount()
+                        }
+                    }
                     YouTubeImportScreen(
                         state = importState,
                         accountState = accountState,
@@ -695,7 +734,14 @@ private fun MainScaffold(
                             }
                         },
                         onSignIn = {
-                            importViewModel.signInIntent()?.let(context::startActivity)
+                            val oauthIntent = importViewModel.signInIntent()
+                            if (oauthIntent != null) {
+                                context.startActivity(oauthIntent)
+                            } else {
+                                webLoginFromImport.launch(
+                                    Intent(context, YouTubeLoginActivity::class.java),
+                                )
+                            }
                         },
                     )
                 }

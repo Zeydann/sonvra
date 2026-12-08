@@ -419,6 +419,15 @@
     <string name="youtube_web_disconnect_title">Sign out of YouTube Music?</string>
     <string name="youtube_web_disconnect_body">Sonvra wipes the session and every cookie it kept. Imported playlists stay on this device.</string>
     <string name="youtube_web_disconnect_action">Sign out</string>
+    <string name="youtube_web_needs_reauth_body">Your YouTube Music session expired. Sign in again to keep reading your library.</string>
+    <string name="youtube_web_signed_in_as">Signed in as %1$s (read-only).</string>
+    <string name="youtube_web_sign_in_action">Sign in</string>
+    <string name="library_ytmusic_section">YouTube Music</string>
+    <string name="library_ytmusic_empty">No YouTube Music playlists found.</string>
+    <string name="library_ytmusic_error">Could not load your YouTube Music playlists.</string>
+    <string name="library_ytmusic_import">Import</string>
+    <string name="library_ytmusic_import_cd">Import %1$s</string>
+    <string name="library_ytmusic_read_only_note">Read-only. Importing copies songs into a local Sonvra playlist.</string>
 
     <string name="youtube_import_title">Import from YouTube</string>
     <string name="youtube_import_tab_account">My playlists</string>

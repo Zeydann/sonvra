@@ -294,4 +294,186 @@ class InnerTubeParsersTest {
         )
         assertEquals(InnerTubeParsers.AccountMenuResult.LoggedOut, loggedOut)
     }
+
+    @Test
+    fun parsesLibraryPlaylistsFromGridAndNormalizesLikedMusicId() {
+        val fixture = """
+            {
+              "contents": {
+                "singleColumnBrowseResultsRenderer": {
+                  "tabs": [{
+                    "tabRenderer": {
+                      "content": {
+                        "sectionListRenderer": {
+                          "contents": [{
+                            "gridRenderer": {
+                              "items": [
+                                {
+                                  "musicTwoRowItemRenderer": {
+                                    "title": { "runs": [{ "text": "Liked Music" }] },
+                                    "subtitle": { "runs": [{ "text": "Auto playlist • 42 songs" }] },
+                                    "navigationEndpoint": {
+                                      "browseEndpoint": { "browseId": "VLLM" }
+                                    },
+                                    "thumbnailRenderer": {
+                                      "musicThumbnailRenderer": {
+                                        "thumbnail": {
+                                          "thumbnails": [
+                                            { "url": "https://lh3.googleusercontent.com/liked=w544-h544", "width": 544, "height": 544 }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "musicTwoRowItemRenderer": {
+                                    "title": { "runs": [{ "text": "Synth Focus" }] },
+                                    "subtitle": { "runs": [{ "text": "Playlist • 15 songs" }] },
+                                    "navigationEndpoint": {
+                                      "browseEndpoint": {
+                                        "browseId": "VLPL_synth_001",
+                                        "browseEndpointContextSupportedConfigs": {
+                                          "browseEndpointContextMusicConfig": {
+                                            "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "unknownTileRenderer": { "id": "new-playlist-button" }
+                                }
+                              ]
+                            }
+                          }]
+                        }
+                      }
+                    }
+                  }]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val playlists = InnerTubeParsers.parseLibraryPlaylists(
+            root = json.parseToJsonElement(fixture).jsonObject,
+            sourceId = "ytmusic",
+        )
+        assertEquals(2, playlists.size)
+        assertEquals("LM", playlists[0].id)
+        assertEquals("Liked Music", playlists[0].title)
+        assertEquals(42, playlists[0].trackCount)
+        assertEquals("PL_synth_001", playlists[1].id)
+        assertEquals("Synth Focus", playlists[1].title)
+        assertEquals(15, playlists[1].trackCount)
+    }
+
+    @Test
+    fun parsesPlaylistPageWithUnavailableDeletedPodcastAndContinuation() {
+        val fixture = """
+            {
+              "contents": {
+                "twoColumnBrowseResultsRenderer": {
+                  "tabs": [{
+                    "tabRenderer": {
+                      "content": {
+                        "sectionListRenderer": {
+                          "contents": [{
+                            "musicResponsiveHeaderRenderer": {
+                              "title": { "runs": [{ "text": "Synth Focus" }] }
+                            }
+                          }]
+                        }
+                      }
+                    }
+                  }],
+                  "secondaryContents": {
+                    "sectionListRenderer": {
+                      "contents": [{
+                        "musicPlaylistShelfRenderer": {
+                          "contents": [
+                            {
+                              "musicResponsiveListItemRenderer": {
+                                "playlistItemData": { "videoId": "vid_music_1" },
+                                "flexColumns": [
+                                  { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Starlight Pulse" }] } } },
+                                  { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Neon Coast" }] } } }
+                                ],
+                                "fixedColumns": [
+                                  { "musicResponsiveListItemFixedColumnRenderer": { "text": { "runs": [{ "text": "4:05" }] } } }
+                                ]
+                              }
+                            },
+                            {
+                              "musicResponsiveListItemRenderer": {
+                                "musicItemRendererDisplayPolicy": "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
+                                "flexColumns": [
+                                  { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Region Blocked Track" }] } } },
+                                  { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Unknown" }] } } }
+                                ]
+                              }
+                            },
+                            {
+                              "musicResponsiveListItemRenderer": {
+                                "playlistItemData": { "videoId": "vid_pod_1" },
+                                "overlay": {
+                                  "musicItemThumbnailOverlayRenderer": {
+                                    "content": {
+                                      "musicPlayButtonRenderer": {
+                                        "playNavigationEndpoint": {
+                                          "watchEndpoint": {
+                                            "videoId": "vid_pod_1",
+                                            "watchEndpointMusicSupportedConfigs": {
+                                              "watchEndpointMusicConfig": {
+                                                "musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "flexColumns": [
+                                  { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Episode 12: Talk Show" }] } } },
+                                  { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Podcast Host" }] } } }
+                                ]
+                              }
+                            },
+                            {
+                              "continuationItemRenderer": {
+                                "continuationEndpoint": {
+                                  "continuationCommand": { "token": "CONT_TOKEN_2" }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }]
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val page = InnerTubeParsers.parsePlaylistPage(
+            root = json.parseToJsonElement(fixture).jsonObject,
+            sourceId = "ytmusic",
+        )
+        assertEquals("Synth Focus", page.title)
+        assertEquals("CONT_TOKEN_2", page.continuation)
+        assertEquals(3, page.items.size)
+
+        assertTrue(page.items[0].isAvailable)
+        assertEquals("vid_music_1", page.items[0].videoId)
+        assertEquals(245_000L, page.items[0].durationMs)
+
+        assertFalse(page.items[1].isAvailable)
+        assertNull(page.items[1].videoId)
+
+        assertTrue(page.items[2].isNonMusic)
+    }
 }

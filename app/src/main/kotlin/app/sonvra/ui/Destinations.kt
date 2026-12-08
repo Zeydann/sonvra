@@ -35,7 +35,10 @@ data class ArtistDetailRoute(val artistName: String)
 data class PlaylistDetailRoute(val playlistId: Long)
 
 @Serializable
-data object YouTubeImportRoute
+data class YouTubeImportRoute(
+    val playlistId: String? = null,
+    val importSource: String? = null,
+)
 
 @Serializable
 data object SourcesRoute

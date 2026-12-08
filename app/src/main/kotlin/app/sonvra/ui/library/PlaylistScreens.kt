@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +68,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.sonvra.R
+import app.sonvra.core.designsystem.component.skeleton
 import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
@@ -73,8 +76,10 @@ import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.domain.DeletedPlaylist
 import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.PlaylistTrack
+import app.sonvra.core.domain.RemotePlaylistSummary
 import app.sonvra.core.domain.ResyncMode
 import app.sonvra.core.domain.Track
+import app.sonvra.core.domain.YouTubeWebSessionState
 import app.sonvra.core.playback.QueueDrag
 import app.sonvra.ui.components.ExpressiveTopBar
 import app.sonvra.ui.components.TonalCircleAction
@@ -98,6 +103,11 @@ fun PlaylistsTabContent(
     onUndoDelete: () -> Unit,
     onDismissUndo: () -> Unit,
     onImport: () -> Unit,
+    ytMusicState: YouTubeMusicPlaylistsUiState = YouTubeMusicPlaylistsUiState(),
+    onLoadYtMusic: () -> Unit = {},
+    onRefreshYtMusic: () -> Unit = {},
+    onImportYtMusicPlaylist: (RemotePlaylistSummary) -> Unit = {},
+    onSignInYtMusic: () -> Unit = {},
 ) {
     var dialog by remember { mutableStateOf<PlaylistNameDialog?>(null) }
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
@@ -106,6 +116,12 @@ fun PlaylistsTabContent(
         stringResource(R.string.playlist_deleted_named, it.name)
     }
     val undoLabel = stringResource(R.string.action_undo)
+
+    LaunchedEffect(ytMusicState.sessionState, ytMusicState.ytMusicEnabled) {
+        if (ytMusicState.ytMusicEnabled && ytMusicState.sessionState is YouTubeWebSessionState.SignedIn) {
+            onLoadYtMusic()
+        }
+    }
 
     if (recentlyDeleted != null && deletedMessage != null) {
         LaunchedEffect(recentlyDeleted) {
@@ -116,6 +132,9 @@ fun PlaylistsTabContent(
             if (result == SnackbarResult.ActionPerformed) onUndoDelete() else onDismissUndo()
         }
     }
+
+    val showYtMusicSection = ytMusicState.ytMusicEnabled &&
+        ytMusicState.sessionState != YouTubeWebSessionState.SignedOut
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -158,7 +177,7 @@ fun PlaylistsTabContent(
                 )
             }
 
-            if (playlists.isEmpty()) {
+            if (playlists.isEmpty() && !showYtMusicSection) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     LibraryMessage(
                         title = stringResource(R.string.library_playlists_empty_title),
@@ -175,13 +194,106 @@ fun PlaylistsTabContent(
                     ),
                     verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
                 ) {
-                    items(playlists, key = { it.id }) { playlist ->
-                        PlaylistRow(
-                            playlist = playlist,
-                            onClick = { onOpenPlaylist(playlist) },
-                            onRename = { renameTarget = playlist },
-                            onDelete = { onDelete(playlist) },
-                        )
+                    if (playlists.isEmpty()) {
+                        item(key = "local-empty") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = SonvraSpacing.Medium),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                LibraryMessage(
+                                    title = stringResource(R.string.library_playlists_empty_title),
+                                    body = stringResource(R.string.library_playlists_empty_body),
+                                )
+                            }
+                        }
+                    } else {
+                        items(playlists, key = { it.id }) { playlist ->
+                            PlaylistRow(
+                                playlist = playlist,
+                                onClick = { onOpenPlaylist(playlist) },
+                                onRename = { renameTarget = playlist },
+                                onDelete = { onDelete(playlist) },
+                            )
+                        }
+                    }
+
+                    if (showYtMusicSection) {
+                        item(key = "ytmusic-header") {
+                            YouTubeMusicSectionHeader(
+                                showRefresh = ytMusicState.sessionState is YouTubeWebSessionState.SignedIn &&
+                                    !ytMusicState.loading,
+                                onRefresh = onRefreshYtMusic,
+                            )
+                        }
+                        when (ytMusicState.sessionState) {
+                            YouTubeWebSessionState.NeedsReauth -> {
+                                item(key = "ytmusic-reauth") {
+                                    YouTubeMusicStatusCard(
+                                        title = stringResource(R.string.youtube_account_needs_reauth_title),
+                                        body = stringResource(R.string.youtube_web_needs_reauth_body),
+                                        actionLabel = stringResource(R.string.youtube_web_sign_in_action),
+                                        onAction = onSignInYtMusic,
+                                    )
+                                }
+                            }
+                            YouTubeWebSessionState.Offline -> {
+                                item(key = "ytmusic-offline") {
+                                    YouTubeMusicStatusCard(
+                                        title = stringResource(R.string.youtube_account_offline_title),
+                                        body = stringResource(R.string.youtube_account_offline_body),
+                                        actionLabel = stringResource(R.string.action_retry),
+                                        onAction = onRefreshYtMusic,
+                                    )
+                                }
+                            }
+                            is YouTubeWebSessionState.SignedIn -> {
+                                when {
+                                    ytMusicState.loading -> {
+                                        items(skeletonRemotePlaylists, key = { "skel-${it.id}" }) { summary ->
+                                            YouTubeMusicPlaylistRow(
+                                                summary = summary,
+                                                onImport = {},
+                                                skeleton = true,
+                                            )
+                                        }
+                                    }
+                                    ytMusicState.error != null -> {
+                                        item(key = "ytmusic-error") {
+                                            YouTubeMusicStatusCard(
+                                                title = stringResource(R.string.library_ytmusic_section),
+                                                body = stringResource(R.string.library_ytmusic_error),
+                                                actionLabel = stringResource(R.string.action_retry),
+                                                onAction = onRefreshYtMusic,
+                                            )
+                                        }
+                                    }
+                                    ytMusicState.playlists.isEmpty() -> {
+                                        item(key = "ytmusic-empty") {
+                                            Text(
+                                                text = stringResource(R.string.library_ytmusic_empty),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(SonvraSpacing.Medium),
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        items(
+                                            ytMusicState.playlists,
+                                            key = { "ytm-${it.id}" },
+                                        ) { summary ->
+                                            YouTubeMusicPlaylistRow(
+                                                summary = summary,
+                                                onImport = { onImportYtMusicPlaylist(summary) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            YouTubeWebSessionState.SignedOut -> Unit
+                        }
                     }
                 }
             }
@@ -293,6 +405,165 @@ private fun PlaylistRow(
             }
         }
     }
+}
+
+@Composable
+private fun YouTubeMusicSectionHeader(
+    showRefresh: Boolean,
+    onRefresh: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = SonvraSpacing.Small,
+                end = SonvraSpacing.Small,
+                top = SonvraSpacing.Large,
+                bottom = SonvraSpacing.ExtraSmall,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.library_ytmusic_section),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            if (showRefresh) {
+                IconButton(
+                    onClick = onRefresh,
+                    modifier = Modifier.size(SonvraSizes.TouchTarget),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = stringResource(R.string.action_refresh),
+                    )
+                }
+            }
+        }
+        Text(
+            text = stringResource(R.string.library_ytmusic_read_only_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun YouTubeMusicPlaylistRow(
+    summary: RemotePlaylistSummary,
+    onImport: () -> Unit,
+    skeleton: Boolean = false,
+) {
+    val importCd = stringResource(R.string.library_ytmusic_import_cd, summary.title)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SonvraSizes.Large)
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(enabled = !skeleton, onClick = onImport)
+            .padding(
+                horizontal = SonvraSpacing.Small,
+                vertical = SonvraSpacing.Small,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TrackArtwork(
+            artworkUri = summary.artworkUri,
+            modifier = Modifier
+                .size(SonvraSizes.Large)
+                .skeleton(skeleton, SonvraShapes.Small),
+            shape = SonvraShapes.Small,
+            contentDescription = if (skeleton) null else summary.title,
+        )
+        Spacer(Modifier.width(SonvraSpacing.Medium))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = summary.title,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
+            )
+            if (summary.trackCount > 0 || skeleton) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.library_song_count,
+                        summary.trackCount.coerceAtLeast(1),
+                        summary.trackCount.coerceAtLeast(1),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.skeleton(skeleton, SonvraShapes.Small),
+                )
+            }
+        }
+        Spacer(Modifier.width(SonvraSpacing.Small))
+        FilledTonalButton(
+            onClick = onImport,
+            enabled = !skeleton,
+            modifier = Modifier
+                .heightIn(min = SonvraSizes.TouchTarget)
+                .skeleton(skeleton, SonvraShapes.Stadium)
+                .semantics { contentDescription = importCd },
+            shape = SonvraShapes.Stadium,
+        ) {
+            Text(stringResource(R.string.library_ytmusic_import))
+        }
+    }
+}
+
+@Composable
+private fun YouTubeMusicStatusCard(
+    title: String,
+    body: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SonvraShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Small,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmallEmphasized,
+            )
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = SonvraSpacing.Hairline),
+            )
+        }
+        TextButton(
+            onClick = onAction,
+            modifier = Modifier.heightIn(min = SonvraSizes.TouchTarget),
+        ) {
+            Text(actionLabel)
+        }
+    }
+}
+
+private val skeletonRemotePlaylists = List(3) { index ->
+    RemotePlaylistSummary(
+        id = "skeleton-$index",
+        title = "YouTube Music playlist",
+        trackCount = 12,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -934,6 +1205,81 @@ private fun PlaylistsTabPreview() {
             onUndoDelete = {},
             onDismissUndo = {},
             onImport = {},
+        )
+    }
+}
+
+private val previewRemotePlaylists = listOf(
+    RemotePlaylistSummary(id = "LM", title = "Liked Music", trackCount = 42),
+    RemotePlaylistSummary(id = "PL_synth_1", title = "Night Synth Mix", trackCount = 18),
+)
+
+@Preview(name = "YouTube Music playlists light", showBackground = true)
+@Composable
+private fun PlaylistsYouTubeMusicLightPreview() {
+    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
+        PlaylistsTabContent(
+            playlists = previewPlaylists,
+            recentlyDeleted = null,
+            onOpenPlaylist = {},
+            onCreate = {},
+            onRename = { _, _ -> },
+            onDelete = {},
+            onUndoDelete = {},
+            onDismissUndo = {},
+            onImport = {},
+            ytMusicState = YouTubeMusicPlaylistsUiState(
+                sessionState = YouTubeWebSessionState.SignedIn("Synthetic Listener"),
+                ytMusicEnabled = true,
+                loaded = true,
+                playlists = previewRemotePlaylists,
+            ),
+        )
+    }
+}
+
+@Preview(name = "YouTube Music playlists dark", showBackground = true)
+@Composable
+private fun PlaylistsYouTubeMusicDarkPreview() {
+    SonvraTheme(darkTheme = true, dynamicColor = false, amoled = false) {
+        PlaylistsTabContent(
+            playlists = previewPlaylists,
+            recentlyDeleted = null,
+            onOpenPlaylist = {},
+            onCreate = {},
+            onRename = { _, _ -> },
+            onDelete = {},
+            onUndoDelete = {},
+            onDismissUndo = {},
+            onImport = {},
+            ytMusicState = YouTubeMusicPlaylistsUiState(
+                sessionState = YouTubeWebSessionState.SignedIn("Synthetic Listener"),
+                ytMusicEnabled = true,
+                loaded = true,
+                playlists = previewRemotePlaylists,
+            ),
+        )
+    }
+}
+
+@Preview(name = "YouTube Music playlists 200%", showBackground = true, fontScale = 2f)
+@Composable
+private fun PlaylistsYouTubeMusicLargeFontPreview() {
+    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
+        PlaylistsTabContent(
+            playlists = previewPlaylists,
+            recentlyDeleted = null,
+            onOpenPlaylist = {},
+            onCreate = {},
+            onRename = { _, _ -> },
+            onDelete = {},
+            onUndoDelete = {},
+            onDismissUndo = {},
+            onImport = {},
+            ytMusicState = YouTubeMusicPlaylistsUiState(
+                sessionState = YouTubeWebSessionState.NeedsReauth,
+                ytMusicEnabled = true,
+            ),
         )
     }
 }

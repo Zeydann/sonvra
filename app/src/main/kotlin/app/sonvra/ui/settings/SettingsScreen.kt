@@ -67,6 +67,7 @@ import app.sonvra.core.domain.DownloadStorage
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.YouTubeAccountState
 import app.sonvra.core.domain.YouTubeChannel
+import app.sonvra.core.domain.YouTubeWebSessionState
 import app.sonvra.ui.components.ExpressiveHeader
 import app.sonvra.ui.components.SegmentedCard
 import app.sonvra.ui.components.SegmentedGroup
@@ -96,9 +97,10 @@ fun SettingsScreen(
     onDisconnectYouTube: () -> Unit,
     onRefreshYouTube: () -> Unit,
     onOpenYouTubeImport: () -> Unit,
-    webSignedIn: Boolean,
+    webSessionState: YouTubeWebSessionState,
     onConnectWebYouTube: () -> Unit,
     onDisconnectWebYouTube: () -> Unit,
+    onRefreshWebYouTube: () -> Unit,
 ) {
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val snackbarHostState = remember { SnackbarHostState() }
@@ -400,29 +402,11 @@ fun SettingsScreen(
                             onDisconnect = { confirmDisconnect = true },
                             onRefresh = onRefreshYouTube,
                         )
-                        ActionSetting(
-                            icon = Icons.Filled.Cloud,
-                            title = stringResource(
-                                if (webSignedIn) {
-                                    R.string.youtube_web_signed_in_title
-                                } else {
-                                    R.string.youtube_web_sign_in_title
-                                },
-                            ),
-                            description = stringResource(
-                                if (webSignedIn) {
-                                    R.string.youtube_web_signed_in_desc
-                                } else {
-                                    R.string.youtube_web_sign_in_desc
-                                },
-                            ),
-                            onClick = {
-                                if (webSignedIn) {
-                                    confirmWebDisconnect = true
-                                } else {
-                                    onConnectWebYouTube()
-                                }
-                            },
+                        YouTubeWebAccountCard(
+                            state = webSessionState,
+                            onConnect = onConnectWebYouTube,
+                            onDisconnect = { confirmWebDisconnect = true },
+                            onRetry = onRefreshWebYouTube,
                         )
                         ActionSetting(
                             icon = Icons.Filled.Download,
@@ -736,6 +720,84 @@ private fun YouTubeAccountCard(
 }
 
 @Composable
+private fun YouTubeWebAccountCard(
+    state: YouTubeWebSessionState,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val title: String
+    val body: String
+    val actionLabel: String
+    val onAction: () -> Unit
+    when (state) {
+        YouTubeWebSessionState.SignedOut -> {
+            title = stringResource(R.string.youtube_web_sign_in_title)
+            body = stringResource(R.string.youtube_web_sign_in_desc)
+            actionLabel = stringResource(R.string.youtube_web_sign_in_action)
+            onAction = onConnect
+        }
+        is YouTubeWebSessionState.SignedIn -> {
+            val name = state.accountName?.takeIf { it.isNotBlank() }
+            title = name ?: stringResource(R.string.youtube_web_signed_in_title)
+            body = if (name != null) {
+                stringResource(R.string.youtube_web_signed_in_as, name)
+            } else {
+                stringResource(R.string.youtube_web_signed_in_desc)
+            }
+            actionLabel = stringResource(R.string.youtube_web_disconnect_action)
+            onAction = onDisconnect
+        }
+        YouTubeWebSessionState.NeedsReauth -> {
+            title = stringResource(R.string.youtube_account_needs_reauth_title)
+            body = stringResource(R.string.youtube_web_needs_reauth_body)
+            actionLabel = stringResource(R.string.youtube_web_sign_in_action)
+            onAction = onConnect
+        }
+        YouTubeWebSessionState.Offline -> {
+            title = stringResource(R.string.youtube_account_offline_title)
+            body = stringResource(R.string.youtube_account_offline_body)
+            actionLabel = stringResource(R.string.youtube_account_retry)
+            onAction = onRetry
+        }
+    }
+    SegmentedCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = SonvraSizes.Large)
+                .padding(
+                    horizontal = SonvraSpacing.Medium,
+                    vertical = SonvraSpacing.Small,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TonalIconBadge(
+                icon = Icons.Filled.Cloud,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Spacer(Modifier.width(SonvraSpacing.Medium))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = SonvraSpacing.Hairline),
+                )
+            }
+            AccountAction(label = actionLabel, onClick = onAction)
+        }
+    }
+}
+
+@Composable
 private fun AccountAction(label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
@@ -812,7 +874,11 @@ private fun ThemeMode.labelRes(): Int = when (this) {
 }
 
 @Composable
-private fun SettingsScreenPreviewContent(accountState: YouTubeAccountState, dark: Boolean) {
+private fun SettingsScreenPreviewContent(
+    accountState: YouTubeAccountState,
+    dark: Boolean,
+    webSessionState: YouTubeWebSessionState = YouTubeWebSessionState.SignedOut,
+) {
     SonvraTheme(darkTheme = dark, dynamicColor = false, amoled = false) {
         SettingsScreen(
             settings = AppSettings(),
@@ -835,9 +901,10 @@ private fun SettingsScreenPreviewContent(accountState: YouTubeAccountState, dark
             onDisconnectYouTube = {},
             onRefreshYouTube = {},
             onOpenYouTubeImport = {},
-            webSignedIn = false,
+            webSessionState = webSessionState,
             onConnectWebYouTube = {},
             onDisconnectWebYouTube = {},
+            onRefreshWebYouTube = {},
         )
     }
 }
@@ -879,4 +946,34 @@ private fun SettingsAccountOfflineDarkPreview() {
 @Composable
 private fun SettingsAccountQuotaLargeTextPreview() {
     SettingsScreenPreviewContent(accountState = YouTubeAccountState.QuotaExceeded, dark = false)
+}
+
+@Preview(name = "Web session signed in light", showBackground = true)
+@Composable
+private fun SettingsWebSignedInLightPreview() {
+    SettingsScreenPreviewContent(
+        accountState = YouTubeAccountState.NotConfigured,
+        dark = false,
+        webSessionState = YouTubeWebSessionState.SignedIn("Synthetic Listener"),
+    )
+}
+
+@Preview(name = "Web session signed in dark", showBackground = true)
+@Composable
+private fun SettingsWebSignedInDarkPreview() {
+    SettingsScreenPreviewContent(
+        accountState = YouTubeAccountState.NotConfigured,
+        dark = true,
+        webSessionState = YouTubeWebSessionState.SignedIn("Synthetic Listener"),
+    )
+}
+
+@Preview(name = "Web session needs reauth 200%", showBackground = true, fontScale = 2f)
+@Composable
+private fun SettingsWebNeedsReauthLargeTextPreview() {
+    SettingsScreenPreviewContent(
+        accountState = YouTubeAccountState.NotConfigured,
+        dark = false,
+        webSessionState = YouTubeWebSessionState.NeedsReauth,
+    )
 }

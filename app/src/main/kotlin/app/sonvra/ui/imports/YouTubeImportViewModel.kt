@@ -14,15 +14,23 @@ import app.sonvra.core.domain.RemotePlaylistSummary
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
 import app.sonvra.core.domain.YouTubeAccountState
+import app.sonvra.core.domain.YouTubeChannel
 import app.sonvra.core.domain.YouTubePlaylistLinks
+import app.sonvra.core.domain.YouTubeWebSessionController
+import app.sonvra.core.domain.YouTubeWebSessionState
 import app.sonvra.imports.PlaylistImportDispatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Optional
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -53,29 +61,67 @@ data class YouTubeImportUiState(
 )
 
 /**
- * Drives one import at a time. Both routes share the review and write steps, so
- * the screen only has to render a phase. A running import is a plain coroutine
- * job: leaving the screen or cancelling stops it at the next network boundary.
+ * Drives one import at a time. All routes (OAuth account, unofficial YouTube
+ * Music web session, and public link) share the same M7 review and write steps,
+ * so the screen only has to render a phase.
  */
 @HiltViewModel
 class YouTubeImportViewModel @Inject constructor(
     private val dispatcher: PlaylistImportDispatcher,
     private val accounts: YouTubeAccountRepository,
+    webSessionController: Optional<YouTubeWebSessionController>,
 ) : ViewModel() {
+
+    private val webSessions: YouTubeWebSessionController? = webSessionController.orElse(null)
 
     private val _state = MutableStateFlow(YouTubeImportUiState())
     val state: StateFlow<YouTubeImportUiState> = _state.asStateFlow()
 
-    val accountState: StateFlow<YouTubeAccountState> = accounts.state
+    val accountState: StateFlow<YouTubeAccountState> = combine(
+        accounts.state,
+        webSessions?.state ?: flowOf(YouTubeWebSessionState.SignedOut),
+    ) { oauth, web ->
+        if (oauth is YouTubeAccountState.SignedIn) {
+            oauth
+        } else {
+            when (web) {
+                is YouTubeWebSessionState.SignedIn -> YouTubeAccountState.SignedIn(
+                    YouTubeChannel(title = web.accountName.orEmpty()),
+                )
+                YouTubeWebSessionState.NeedsReauth -> YouTubeAccountState.NeedsReauth
+                YouTubeWebSessionState.Offline -> YouTubeAccountState.Offline
+                YouTubeWebSessionState.SignedOut -> oauth
+            }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = accounts.state.value,
+    )
 
     private var job: Job? = null
+    private var directReviewStarted = false
 
     init {
-        // A disconnect mid-import must stop the work, not fail later on a
-        // refresh that can never succeed.
         viewModelScope.launch {
             accounts.signOuts.collect { cancelWork() }
         }
+        webSessions?.let { controller ->
+            viewModelScope.launch {
+                controller.state.collect { session ->
+                    if (session == YouTubeWebSessionState.SignedOut) cancelWork()
+                }
+            }
+        }
+    }
+
+    /** Launches straight into the M7 review sheet when opened from Library > Playlists. */
+    fun startDirectReview(sourceName: String?, remotePlaylistId: String?) {
+        if (directReviewStarted || remotePlaylistId.isNullOrBlank()) return
+        val kind = sourceName?.let { runCatching { ImportSource.valueOf(it) }.getOrNull() }
+            ?: ImportSource.YOUTUBE_MUSIC_WEB
+        directReviewStarted = true
+        review(kind, remotePlaylistId)
     }
 
     fun selectTab(tab: ImportTab) {
@@ -102,11 +148,15 @@ class YouTubeImportViewModel @Inject constructor(
         _state.update { it.copy(name = name) }
     }
 
-    /** Refreshes the channel once, then lists if the tab is already open. */
+    /** Refreshes the active account session once, then lists if the tab is open. */
     fun refreshAccount() {
         viewModelScope.launch {
             accounts.refreshChannel()
-            if (_state.value.tab == ImportTab.ACCOUNT && _state.value.phase == ImportPhase.IDLE) {
+            webSessions?.validate(force = false)
+            if (_state.value.tab == ImportTab.ACCOUNT &&
+                _state.value.phase == ImportPhase.IDLE &&
+                accountState.value is YouTubeAccountState.SignedIn
+            ) {
                 listAccountPlaylists()
             }
         }
@@ -115,7 +165,8 @@ class YouTubeImportViewModel @Inject constructor(
     fun signInIntent(): Intent? = (accounts.signInIntent() as? GoogleSignInLaunch.Ready)?.intent
 
     fun listAccountPlaylists() {
-        val importer = dispatcher.importer(ImportSource.YOUTUBE_ACCOUNT) ?: return
+        val kind = activeAccountImportSource()
+        val importer = dispatcher.importer(kind) ?: return
         start {
             _state.update {
                 it.copy(phase = ImportPhase.LISTING, error = null, playlists = emptyList())
@@ -131,7 +182,7 @@ class YouTubeImportViewModel @Inject constructor(
     }
 
     fun reviewPlaylist(summary: RemotePlaylistSummary) {
-        review(ImportSource.YOUTUBE_ACCOUNT, summary.id)
+        review(activeAccountImportSource(), summary.id)
     }
 
     fun reviewLink() {
@@ -184,6 +235,13 @@ class YouTubeImportViewModel @Inject constructor(
             YouTubeImportUiState(tab = it.tab, link = it.link)
         }
     }
+
+    private fun activeAccountImportSource(): ImportSource =
+        if (accounts.state.value is YouTubeAccountState.SignedIn) {
+            ImportSource.YOUTUBE_ACCOUNT
+        } else {
+            ImportSource.YOUTUBE_MUSIC_WEB
+        }
 
     private fun review(kind: ImportSource, remoteId: String) {
         val importer = importerFor(kind) ?: return

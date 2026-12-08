@@ -4,6 +4,7 @@ import app.sonvra.core.domain.HomeAlbum
 import app.sonvra.core.domain.HomeSection
 import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.HomeTrack
+import app.sonvra.core.domain.RemotePlaylistSummary
 import app.sonvra.core.domain.SourceArtwork
 import app.sonvra.core.domain.Track
 import kotlinx.serialization.json.JsonArray
@@ -37,6 +38,378 @@ object InnerTubeParsers {
     sealed interface AccountMenuResult {
         data class SignedIn(val accountName: String?) : AccountMenuResult
         data object LoggedOut : AccountMenuResult
+    }
+
+    data class InnerTubePlaylistTrack(
+        val position: Int,
+        val videoId: String?,
+        val title: String,
+        val artist: String,
+        val album: String? = null,
+        val durationMs: Long = 0L,
+        val artworkUri: String? = null,
+        val isAvailable: Boolean = true,
+        val isPrivate: Boolean = false,
+        val isDeleted: Boolean = false,
+        val isNonMusic: Boolean = false,
+    )
+
+    data class ParsedPlaylistPage(
+        val title: String? = null,
+        val artworkUri: String? = null,
+        val items: List<InnerTubePlaylistTrack> = emptyList(),
+        val continuation: String? = null,
+    )
+
+    /**
+     * Parses `FEmusic_liked_playlists` into the user's YouTube Music playlists
+     * (including Liked Music `LM` when returned by YouTube).
+     */
+    fun parseLibraryPlaylists(
+        root: JsonObject,
+        sourceId: String,
+    ): List<RemotePlaylistSummary> {
+        val playlists = mutableListOf<RemotePlaylistSummary>()
+        val seenIds = mutableSetOf<String>()
+
+        fun addSummary(summary: RemotePlaylistSummary?) {
+            if (summary != null && summary.id.isNotBlank() && summary.title.isNotBlank() && seenIds.add(summary.id)) {
+                playlists += summary
+            }
+        }
+
+        val sections = collectSectionRenderers(root)
+        sections.forEach { section ->
+            val obj = section.asObject() ?: return@forEach
+            obj["gridRenderer"]?.asObject()?.arr("items")?.forEach { item ->
+                item.asObject()?.obj("musicTwoRowItemRenderer")?.let { card ->
+                    addSummary(parsePlaylistSummaryFromTwoRow(card, sourceId))
+                }
+            }
+            obj["musicShelfRenderer"]?.asObject()?.arr("contents")?.forEach { item ->
+                item.asObject()?.obj("musicResponsiveListItemRenderer")?.let { row ->
+                    addSummary(parsePlaylistSummaryFromResponsive(row, sourceId))
+                }
+            }
+            obj["musicCarouselShelfRenderer"]?.asObject()?.arr("contents")?.forEach { item ->
+                item.asObject()?.obj("musicTwoRowItemRenderer")?.let { card ->
+                    addSummary(parsePlaylistSummaryFromTwoRow(card, sourceId))
+                }
+            }
+        }
+
+        root.obj("continuationContents")
+            ?.obj("gridContinuation")
+            ?.arr("items")
+            ?.forEach { item ->
+                item.asObject()?.obj("musicTwoRowItemRenderer")?.let { card ->
+                    addSummary(parsePlaylistSummaryFromTwoRow(card, sourceId))
+                }
+            }
+
+        return playlists
+    }
+
+    /**
+     * Parses one page (initial or continuation) of a YouTube Music playlist
+     * (`VL<id>`, `VLLM`, or `FEmusic_liked_videos`) for one-way import.
+     */
+    fun parsePlaylistPage(
+        root: JsonObject,
+        sourceId: String,
+        startPosition: Int = 0,
+    ): ParsedPlaylistPage {
+        val headerObj = extractPlaylistHeader(root)
+        val headerTitle = headerObj?.obj("title")?.runsText()?.trim()?.takeIf { it.isNotEmpty() }
+        val headerArtwork = headerObj?.let(::extractThumbnailUrl)
+            ?.takeIf(InnerTubeConfig::artworkHostAllowed)
+            ?.let { SourceArtwork.uri(sourceId, it) }
+
+        val rawItems = mutableListOf<JsonElement>()
+        var continuation: String? = null
+
+        fun captureShelf(shelf: JsonObject?) {
+            if (shelf == null) return
+            shelf.arr("contents")?.let { rawItems.addAll(it) }
+            if (continuation == null) {
+                continuation = extractContinuationToken(shelf)
+            }
+        }
+
+        // Single-column layout (mobile/web)
+        collectSectionRenderers(root).forEach { section ->
+            val obj = section.asObject() ?: return@forEach
+            captureShelf(obj["musicPlaylistShelfRenderer"]?.asObject())
+            captureShelf(obj["musicShelfRenderer"]?.asObject())
+            if (continuation == null) {
+                continuation = extractContinuationToken(obj)
+            }
+        }
+
+        // Two-column layout (desktop WEB_REMIX playlists & VLLM)
+        val twoColumn = root.obj("contents")?.obj("twoColumnBrowseResultsRenderer")
+        twoColumn?.obj("secondaryContents")
+            ?.obj("sectionListRenderer")
+            ?.arr("contents")
+            ?.forEach { section ->
+                val obj = section.asObject() ?: return@forEach
+                captureShelf(obj["musicPlaylistShelfRenderer"]?.asObject())
+                captureShelf(obj["musicShelfRenderer"]?.asObject())
+            }
+        if (continuation == null) {
+            continuation = twoColumn?.obj("secondaryContents")
+                ?.obj("sectionListRenderer")
+                ?.let(::extractContinuationToken)
+        }
+
+        // Continuation responses
+        val contContents = root.obj("continuationContents")
+        captureShelf(contContents?.obj("musicPlaylistShelfContinuation"))
+        captureShelf(contContents?.obj("musicShelfContinuation"))
+        root.arr("onResponseReceivedActions")?.forEach { action ->
+            val append = action.asObject()?.obj("appendContinuationItemsAction")
+            append?.arr("continuationItems")?.let { rawItems.addAll(it) }
+        }
+
+        val parsedTracks = mutableListOf<InnerTubePlaylistTrack>()
+        var nextPos = startPosition
+        rawItems.forEach { element ->
+            val obj = element.asObject() ?: return@forEach
+            obj["continuationItemRenderer"]?.asObject()?.let { contItem ->
+                if (continuation == null) {
+                    continuation = contItem.obj("continuationEndpoint")
+                        ?.obj("continuationCommand")
+                        ?.str("token")
+                }
+                return@forEach
+            }
+            val row = obj["musicResponsiveListItemRenderer"]?.asObject() ?: return@forEach
+            val parsed = parsePlaylistTrack(row, sourceId, nextPos) ?: return@forEach
+            parsedTracks += parsed
+            nextPos += 1
+        }
+
+        return ParsedPlaylistPage(
+            title = headerTitle,
+            artworkUri = headerArtwork,
+            items = parsedTracks,
+            continuation = continuation,
+        )
+    }
+
+    private fun extractPlaylistHeader(root: JsonObject): JsonObject? {
+        val directHeader = root.obj("header")
+        val fromDirect = directHeader?.obj("musicDetailHeaderRenderer")
+            ?: directHeader?.obj("musicResponsiveHeaderRenderer")
+            ?: directHeader?.obj("musicEditablePlaylistDetailHeaderRenderer")
+                ?.obj("header")
+                ?.let { it.obj("musicDetailHeaderRenderer") ?: it.obj("musicResponsiveHeaderRenderer") }
+        if (fromDirect != null) return fromDirect
+
+        val tabs = root.obj("contents")
+            ?.obj("twoColumnBrowseResultsRenderer")
+            ?.arr("tabs")
+        tabs?.forEach { tab ->
+            val sections = tab.asObject()
+                ?.obj("tabRenderer")
+                ?.obj("content")
+                ?.obj("sectionListRenderer")
+                ?.arr("contents")
+            sections?.forEach { section ->
+                val obj = section.asObject() ?: return@forEach
+                val header = obj["musicResponsiveHeaderRenderer"]?.asObject()
+                    ?: obj["musicDetailHeaderRenderer"]?.asObject()
+                    ?: obj["musicEditablePlaylistDetailHeaderRenderer"]
+                        ?.asObject()
+                        ?.obj("header")
+                        ?.let { it.obj("musicResponsiveHeaderRenderer") ?: it.obj("musicDetailHeaderRenderer") }
+                if (header != null) return header
+            }
+        }
+        return null
+    }
+
+    private fun extractContinuationToken(container: JsonObject): String? {
+        container.arr("continuations")?.forEach { entry ->
+            val token = entry.asObject()
+                ?.obj("nextContinuationData")
+                ?.str("continuation")
+                ?.takeIf { it.isNotBlank() }
+            if (token != null) return token
+        }
+        return null
+    }
+
+    private fun parsePlaylistSummaryFromTwoRow(
+        renderer: JsonObject,
+        sourceId: String,
+    ): RemotePlaylistSummary? {
+        val browseEndpoint = renderer.obj("navigationEndpoint")?.obj("browseEndpoint") ?: return null
+        val rawBrowseId = browseEndpoint.str("browseId")?.takeIf { it.isNotBlank() } ?: return null
+        val pageType = browseEndpoint
+            .obj("browseEndpointContextSupportedConfigs")
+            ?.obj("browseEndpointContextMusicConfig")
+            ?.str("pageType")
+        val normalizedId = normalizePlaylistId(rawBrowseId, pageType) ?: return null
+        val title = renderer.obj("title")?.runsText()?.trim().orEmpty()
+        if (title.isBlank()) return null
+
+        val subtitleText = renderer.obj("subtitle")?.runsText().orEmpty()
+        val trackCount = parseTrackCount(subtitleText)
+        val artwork = extractThumbnailUrl(renderer)
+            ?.takeIf(InnerTubeConfig::artworkHostAllowed)
+            ?.let { SourceArtwork.uri(sourceId, it) }
+
+        return RemotePlaylistSummary(
+            id = normalizedId,
+            title = title,
+            trackCount = trackCount,
+            artworkUri = artwork,
+        )
+    }
+
+    private fun parsePlaylistSummaryFromResponsive(
+        renderer: JsonObject,
+        sourceId: String,
+    ): RemotePlaylistSummary? {
+        val browseEndpoint = renderer.obj("navigationEndpoint")?.obj("browseEndpoint") ?: return null
+        val rawBrowseId = browseEndpoint.str("browseId")?.takeIf { it.isNotBlank() } ?: return null
+        val pageType = browseEndpoint
+            .obj("browseEndpointContextSupportedConfigs")
+            ?.obj("browseEndpointContextMusicConfig")
+            ?.str("pageType")
+        val normalizedId = normalizePlaylistId(rawBrowseId, pageType) ?: return null
+
+        val columns = renderer.arr("flexColumns") ?: return null
+        val title = columns.getOrNull(0)
+            ?.asObject()
+            ?.obj("musicResponsiveListItemFlexColumnRenderer")
+            ?.obj("text")
+            ?.runsText()
+            ?.trim()
+            .orEmpty()
+        if (title.isBlank()) return null
+
+        val subtitle = columns.getOrNull(1)
+            ?.asObject()
+            ?.obj("musicResponsiveListItemFlexColumnRenderer")
+            ?.obj("text")
+            ?.runsText()
+            .orEmpty()
+        val artwork = extractThumbnailUrl(renderer)
+            ?.takeIf(InnerTubeConfig::artworkHostAllowed)
+            ?.let { SourceArtwork.uri(sourceId, it) }
+
+        return RemotePlaylistSummary(
+            id = normalizedId,
+            title = title,
+            trackCount = parseTrackCount(subtitle),
+            artworkUri = artwork,
+        )
+    }
+
+    internal fun normalizePlaylistId(rawBrowseId: String, pageType: String?): String? {
+        val trimmed = rawBrowseId.trim()
+        if (trimmed == InnerTubeConfig.BROWSE_LIKED_MUSIC_PLAYLIST || trimmed == "LM") return "LM"
+        if (trimmed == InnerTubeConfig.BROWSE_LIKED_VIDEOS) return "LM"
+        if (trimmed.startsWith("VL") && trimmed.length > 2) return trimmed.removePrefix("VL")
+        if (pageType == PAGE_TYPE_PLAYLIST && trimmed.isNotBlank()) return trimmed
+        if (trimmed.startsWith("PL") || trimmed.startsWith("RDCLAK") || trimmed.startsWith("OLAK5uy_")) {
+            return trimmed
+        }
+        return null
+    }
+
+    private fun parseTrackCount(subtitle: String): Int {
+        val match = TRACK_COUNT_REGEX.find(subtitle) ?: return 0
+        return match.groupValues[1].replace(",", "").replace(".", "").toIntOrNull() ?: 0
+    }
+
+    private fun parsePlaylistTrack(
+        renderer: JsonObject,
+        sourceId: String,
+        position: Int,
+    ): InnerTubePlaylistTrack? {
+        val columns = renderer.arr("flexColumns") ?: return null
+        val title = columns.getOrNull(0)
+            ?.asObject()
+            ?.obj("musicResponsiveListItemFlexColumnRenderer")
+            ?.obj("text")
+            ?.runsText()
+            ?.trim()
+            .orEmpty()
+        val subtitleRuns = columns.getOrNull(1)
+            ?.asObject()
+            ?.obj("musicResponsiveListItemFlexColumnRenderer")
+            ?.obj("text")
+            ?.arr("runs")
+            .orEmpty()
+
+        val (artist, album, durationFromSubtitle) = parseMetadataRuns(subtitleRuns)
+        val durationFromFixed = renderer.arr("fixedColumns")
+            ?.firstOrNull()
+            ?.asObject()
+            ?.obj("musicResponsiveListItemFixedColumnRenderer")
+            ?.obj("text")
+            ?.runsText()
+            ?.let(::parseDurationMs)
+            ?: 0L
+
+        val videoId = extractVideoId(renderer)
+        val displayPolicy = renderer.str("musicItemRendererDisplayPolicy")
+        val greyedOut = displayPolicy == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"
+        val lowerTitle = title.lowercase()
+        val isDeleted = lowerTitle == "[deleted video]" || lowerTitle == "deleted video"
+        val isPrivate = lowerTitle == "[private video]" || lowerTitle == "private video"
+        val videoType = extractMusicVideoType(renderer)
+        val isNonMusic = videoType in NON_MUSIC_VIDEO_TYPES
+        val isAvailable = !greyedOut && !isDeleted && !isPrivate && !videoId.isNullOrBlank()
+
+        if (title.isBlank() && videoId.isNullOrBlank()) return null
+
+        val artworkUrl = extractThumbnailUrl(renderer)
+            ?.takeIf(InnerTubeConfig::artworkHostAllowed)
+            ?.let { SourceArtwork.uri(sourceId, it) }
+
+        return InnerTubePlaylistTrack(
+            position = position,
+            videoId = videoId,
+            title = title.ifBlank { "Unavailable track" },
+            artist = artist,
+            album = album,
+            durationMs = if (durationFromFixed > 0L) durationFromFixed else durationFromSubtitle,
+            artworkUri = artworkUrl,
+            isAvailable = isAvailable,
+            isPrivate = isPrivate,
+            isDeleted = isDeleted,
+            isNonMusic = isNonMusic,
+        )
+    }
+
+    private fun extractMusicVideoType(renderer: JsonObject): String? {
+        val fromOverlay = renderer.obj("overlay")
+            ?.obj("musicItemThumbnailOverlayRenderer")
+            ?.obj("content")
+            ?.obj("musicPlayButtonRenderer")
+            ?.obj("playNavigationEndpoint")
+            ?.obj("watchEndpoint")
+            ?.obj("watchEndpointMusicSupportedConfigs")
+            ?.obj("watchEndpointMusicConfig")
+            ?.str("musicVideoType")
+        if (!fromOverlay.isNullOrBlank()) return fromOverlay
+        return renderer.arr("flexColumns")
+            ?.firstOrNull()
+            ?.asObject()
+            ?.obj("musicResponsiveListItemFlexColumnRenderer")
+            ?.obj("text")
+            ?.arr("runs")
+            ?.firstOrNull()
+            ?.asObject()
+            ?.obj("navigationEndpoint")
+            ?.obj("watchEndpoint")
+            ?.obj("watchEndpointMusicSupportedConfigs")
+            ?.obj("watchEndpointMusicConfig")
+            ?.str("musicVideoType")
     }
 
     /**
@@ -447,8 +820,14 @@ object InnerTubeParsers {
 
     private val RELEASE_TYPES = setOf("album", "single", "ep")
     private val YEAR_REGEX = Regex("^\\d{4}$")
+    private val TRACK_COUNT_REGEX = Regex("([\\d,.]+)\\s+(?:songs?|tracks?|videos?|lagu)", RegexOption.IGNORE_CASE)
+    private val NON_MUSIC_VIDEO_TYPES = setOf(
+        "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+        "MUSIC_VIDEO_TYPE_AUDIOBOOK_CHAPTER",
+    )
     private const val UNKNOWN_ARTIST = "Unknown artist"
     private const val PAGE_TYPE_ALBUM = "MUSIC_PAGE_TYPE_ALBUM"
     private const val PAGE_TYPE_ARTIST = "MUSIC_PAGE_TYPE_ARTIST"
     private const val PAGE_TYPE_USER_CHANNEL = "MUSIC_PAGE_TYPE_USER_CHANNEL"
+    private const val PAGE_TYPE_PLAYLIST = "MUSIC_PAGE_TYPE_PLAYLIST"
 }

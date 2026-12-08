@@ -4,6 +4,7 @@ package app.sonvra.core.domain
 enum class ImportSource {
     YOUTUBE_ACCOUNT,
     YOUTUBE_PUBLIC_LINK,
+    YOUTUBE_MUSIC_WEB,
 }
 
 /** One playlist the user can pick, without its tracks. */

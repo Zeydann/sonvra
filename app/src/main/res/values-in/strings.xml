@@ -413,6 +413,15 @@
     <string name="youtube_web_disconnect_title">Keluar dari YouTube Music?</string>
     <string name="youtube_web_disconnect_body">Sonvra menghapus sesi dan semua cookie yang disimpan. Playlist yang sudah diimpor tetap ada di perangkat ini.</string>
     <string name="youtube_web_disconnect_action">Keluar</string>
+    <string name="youtube_web_needs_reauth_body">Sesi YouTube Music Anda telah kedaluwarsa. Masuk lagi untuk terus membaca pustaka Anda.</string>
+    <string name="youtube_web_signed_in_as">Masuk sebagai %1$s (hanya baca).</string>
+    <string name="youtube_web_sign_in_action">Masuk</string>
+    <string name="library_ytmusic_section">YouTube Music</string>
+    <string name="library_ytmusic_empty">Tidak ada playlist YouTube Music.</string>
+    <string name="library_ytmusic_error">Tidak dapat memuat playlist YouTube Music Anda.</string>
+    <string name="library_ytmusic_import">Impor</string>
+    <string name="library_ytmusic_import_cd">Impor %1$s</string>
+    <string name="library_ytmusic_read_only_note">Hanya baca. Impor menyalin lagu ke playlist Sonvra lokal.</string>
 
     <string name="youtube_import_title">Impor dari YouTube</string>
     <string name="youtube_import_tab_account">Playlist saya</string>

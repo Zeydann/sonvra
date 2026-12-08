@@ -5,30 +5,41 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.sonvra.account.google.GoogleSignInLaunch
 import app.sonvra.account.google.YouTubeAccountRepository
-import app.sonvra.account.google.YouTubeWebSessionStore
 import app.sonvra.core.domain.YouTubeAccountState
+import app.sonvra.core.domain.YouTubeWebSessionController
+import app.sonvra.core.domain.YouTubeWebSessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Optional
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Thin account surface for Settings; the repository owns all token handling. */
+/** Thin account surface for Settings; the repositories own all token and cookie handling. */
 @HiltViewModel
 class YouTubeAccountViewModel @Inject constructor(
     private val accounts: YouTubeAccountRepository,
-    private val webSessions: YouTubeWebSessionStore,
+    webSessionController: Optional<YouTubeWebSessionController>,
 ) : ViewModel() {
+
+    private val webSessions: YouTubeWebSessionController? = webSessionController.orElse(null)
 
     val state: StateFlow<YouTubeAccountState> = accounts.state
 
-    private val _webSignedIn = MutableStateFlow(webSessions.isSignedIn())
-    val webSignedIn: StateFlow<Boolean> = _webSignedIn.asStateFlow()
+    val webSessionState: StateFlow<YouTubeWebSessionState> =
+        webSessions?.state ?: MutableStateFlow(YouTubeWebSessionState.SignedOut)
+
+    fun onShown() {
+        viewModelScope.launch { webSessions?.validate(force = false) }
+    }
 
     fun refresh() {
         viewModelScope.launch { accounts.refreshChannel() }
-        _webSignedIn.value = webSessions.isSignedIn()
+        viewModelScope.launch { webSessions?.validate(force = true) }
+    }
+
+    fun onWebSignedIn() {
+        viewModelScope.launch { webSessions?.onSignedIn() }
     }
 
     fun signInIntent(): Intent? = (accounts.signInIntent() as? GoogleSignInLaunch.Ready)?.intent
@@ -42,7 +53,6 @@ class YouTubeAccountViewModel @Inject constructor(
     }
 
     fun signOutWeb() {
-        webSessions.clear()
-        _webSignedIn.value = false
+        viewModelScope.launch { webSessions?.signOut() }
     }
 }

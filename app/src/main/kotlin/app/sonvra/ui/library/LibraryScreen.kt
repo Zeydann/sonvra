@@ -43,6 +43,7 @@ import app.sonvra.core.domain.LibraryFilter
 import app.sonvra.core.domain.LibrarySortField
 import app.sonvra.core.domain.LibrarySurface
 import app.sonvra.core.domain.Playlist
+import app.sonvra.core.domain.RemotePlaylistSummary
 import app.sonvra.core.domain.Track
 import app.sonvra.ui.components.ExpressiveHeader
 import app.sonvra.ui.components.PillTabRow
@@ -87,6 +88,11 @@ fun LibraryScreen(
     downloads: DownloadsUiState,
     downloadActions: DownloadActions,
     currentTrack: Track? = null,
+    ytMusicPlaylists: YouTubeMusicPlaylistsUiState = YouTubeMusicPlaylistsUiState(),
+    onLoadYtMusicPlaylists: () -> Unit = {},
+    onRefreshYtMusicPlaylists: () -> Unit = {},
+    onImportYtMusicPlaylist: (RemotePlaylistSummary) -> Unit = {},
+    onSignInYtMusic: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.SONGS) }
 
@@ -147,7 +153,7 @@ fun LibraryScreen(
                 ),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                if (!state.permissionGranted && tab != LibraryTab.DOWNLOADS) {
+                if (!state.permissionGranted && tab != LibraryTab.DOWNLOADS && tab != LibraryTab.PLAYLISTS) {
                     Box(
                         modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.Center,
@@ -248,6 +254,11 @@ fun LibraryScreen(
                             onUndoDelete = onUndoDeletePlaylist,
                             onDismissUndo = onDismissUndoDelete,
                             onImport = onImportPlaylists,
+                            ytMusicState = ytMusicPlaylists,
+                            onLoadYtMusic = onLoadYtMusicPlaylists,
+                            onRefreshYtMusic = onRefreshYtMusicPlaylists,
+                            onImportYtMusicPlaylist = onImportYtMusicPlaylist,
+                            onSignInYtMusic = onSignInYtMusic,
                         )
                     }
                 }
