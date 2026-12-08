@@ -71,7 +71,6 @@ object LrcParser {
                 .substring(contentStart)
                 .replace(wordTimingRegex, "")
                 .trim()
-            if (lyricText.isEmpty()) continue
 
             matches.forEach { match ->
                 val minutes = match.groupValues[1].toLongOrNull() ?: return@forEach
@@ -93,10 +92,11 @@ object LrcParser {
             return Result(emptyList(), metadata, offsetMs, plain)
         }
 
-        val lines = timed
+        val sorted = timed
             .map { (time, content) -> LyricLine((time + offsetMs).coerceAtLeast(0L), content) }
             .sortedBy { it.timeMs }
             .distinctBy { it.timeMs to it.text }
+        val lines = retainInterludeMarkers(sorted)
 
         // A mixed file can contain timestamped junk and no lyric text. In that
         // case there is still plain-looking content worth showing.
@@ -104,8 +104,39 @@ object LrcParser {
         return Result(lines, metadata, offsetMs, plain)
     }
 
+    /**
+     * Keeps blank timestamped lines only when they mark a real musical break
+     * between two sung lines (at least [EXPLICIT_INTERLUDE_MIN_MS] long).
+     * Leading, trailing, duplicate, and short empty timestamps are dropped.
+     */
+    private fun retainInterludeMarkers(sorted: List<LyricLine>): List<LyricLine> {
+        val firstSung = sorted.indexOfFirst { it.text.isNotBlank() }
+        val lastSung = sorted.indexOfLast { it.text.isNotBlank() }
+        if (firstSung < 0 || lastSung < firstSung) return emptyList()
+
+        val result = ArrayList<LyricLine>(lastSung - firstSung + 1)
+        for (i in firstSung..lastSung) {
+            val line = sorted[i]
+            if (line.text.isNotBlank()) {
+                result += line
+                continue
+            }
+            if (result.lastOrNull()?.text?.isBlank() == true) continue
+            val nextSungTime = (i + 1..lastSung)
+                .firstOrNull { sorted[it].text.isNotBlank() }
+                ?.let { sorted[it].timeMs }
+                ?: continue
+            if (nextSungTime - line.timeMs >= EXPLICIT_INTERLUDE_MIN_MS) {
+                result += line
+            }
+        }
+        return result
+    }
+
     private fun parseOffset(value: String): Long {
         val normalized = value.replace("+", "").trim()
         return normalized.toLongOrNull() ?: 0L
     }
+
+    private const val EXPLICIT_INTERLUDE_MIN_MS = 2_500L
 }

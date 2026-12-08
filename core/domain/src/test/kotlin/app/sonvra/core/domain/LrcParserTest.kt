@@ -120,4 +120,23 @@ class LrcParserTest {
         assertEquals(2, result.lines.size)
         assertEquals("One", result.lines[0].text)
     }
+
+    @Test
+    fun `retains explicit blank interlude markers between sung lines`() {
+        val result = LrcParser.parse(
+            """
+            [00:01.00]
+            [01:20.00]Salahkah 'tuk menanti?
+            [01:24.50]
+            [01:26.00]
+            [01:36.00]Takkan lelah aku menanti
+            [01:42.00]
+            """.trimIndent(),
+        )
+
+        assertEquals(3, result.lines.size)
+        assertEquals(80_000L to "Salahkah 'tuk menanti?", result.lines[0].timeMs to result.lines[0].text)
+        assertEquals(84_500L to "", result.lines[1].timeMs to result.lines[1].text)
+        assertEquals(96_000L to "Takkan lelah aku menanti", result.lines[2].timeMs to result.lines[2].text)
+    }
 }

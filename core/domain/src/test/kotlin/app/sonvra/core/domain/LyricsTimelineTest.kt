@@ -177,4 +177,92 @@ class LyricsTimelineTest {
             LyricsMatcher.cleanArtist("Nova Echo - Topic"),
         )
     }
+
+    @Test
+    fun `buildEntries adds intro interlude when first vocal starts after threshold`() {
+        val trackLines = listOf(
+            LyricLine(12_000L, "First line"),
+            LyricLine(16_000L, "Second line"),
+        )
+        val entries = LyricsTimeline.buildEntries(trackLines)
+
+        assertEquals(3, entries.size)
+        val intro = entries[0] as LyricsEntry.Interlude
+        assertTrue(intro.isIntro)
+        assertEquals(0L, intro.timeMs)
+        assertEquals(12_000L, intro.endTimeMs)
+        assertEquals(0, LyricsTimeline.activeEntryIndex(entries, 0L))
+        assertEquals(0.5f, LyricsTimeline.entryProgress(intro, 6_000L), 0.001f)
+        assertEquals(1, LyricsTimeline.activeEntryIndex(entries, 11_850L, lookAheadMs = 180L))
+    }
+
+    @Test
+    fun `buildEntries omits intro when vocals start immediately`() {
+        val trackLines = listOf(
+            LyricLine(500L, "Immediate start"),
+            LyricLine(4_500L, "Next line"),
+        )
+        val entries = LyricsTimeline.buildEntries(trackLines)
+
+        assertEquals(2, entries.size)
+        assertTrue(entries[0] is LyricsEntry.Line)
+        assertTrue(entries[1] is LyricsEntry.Line)
+    }
+
+    @Test
+    fun `buildEntries turns explicit blank markers into mid-song interludes`() {
+        val trackLines = listOf(
+            LyricLine(80_000L, "Salahkah 'tuk menanti?"),
+            LyricLine(84_500L, ""),
+            LyricLine(96_000L, "Takkan lelah aku menanti"),
+        )
+        val entries = LyricsTimeline.buildEntries(trackLines)
+
+        assertEquals(4, entries.size)
+        assertTrue((entries[0] as LyricsEntry.Interlude).isIntro)
+        assertEquals(84_500L, entries[1].endTimeMs)
+        val mid = entries[2] as LyricsEntry.Interlude
+        assertTrue(!mid.isIntro)
+        assertEquals(84_500L, mid.timeMs)
+        assertEquals(96_000L, mid.endTimeMs)
+        assertEquals(2, LyricsTimeline.activeEntryIndex(entries, 86_000L))
+    }
+
+    @Test
+    fun `buildEntries inserts implicit interlude on long musical breaks only`() {
+        val trackLines = listOf(
+            LyricLine(1_000L, "Short verse"),
+            LyricLine(5_500L, "Back to back line"),
+            LyricLine(21_000L, "After the guitar solo"),
+        )
+        val entries = LyricsTimeline.buildEntries(trackLines)
+
+        // No intro (1s < 2s), no interlude between line 0 and line 1 (4.5s gap),
+        // one implicit interlude between line 1 (5.5s) and line 2 (21.0s).
+        assertEquals(4, entries.size)
+        assertTrue(entries[0] is LyricsEntry.Line)
+        assertTrue(entries[1] is LyricsEntry.Line)
+        val interlude = entries[2] as LyricsEntry.Interlude
+        assertTrue(!interlude.isIntro)
+        assertTrue(interlude.timeMs > 5_500L && interlude.timeMs < 21_000L)
+        assertEquals(21_000L, interlude.endTimeMs)
+        assertTrue(entries[3] is LyricsEntry.Line)
+    }
+
+    @Test
+    fun `dotProgress fills three dots sequentially`() {
+        assertEquals(listOf(0f, 0f, 0f), LyricsTimeline.dotProgress(0f))
+        val firstHalf = LyricsTimeline.dotProgress(1f / 6f)
+        assertEquals(0.5f, firstHalf[0], 0.01f)
+        assertEquals(0f, firstHalf[1], 0.01f)
+        assertEquals(0f, firstHalf[2], 0.01f)
+
+        val mid = LyricsTimeline.dotProgress(0.5f)
+        assertEquals(1f, mid[0], 0.01f)
+        assertEquals(0.5f, mid[1], 0.01f)
+        assertEquals(0f, mid[2], 0.01f)
+
+        val done = LyricsTimeline.dotProgress(1f)
+        assertEquals(listOf(1f, 1f, 1f), done)
+    }
 }

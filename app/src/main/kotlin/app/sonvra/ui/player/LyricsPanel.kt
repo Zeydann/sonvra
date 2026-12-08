@@ -1,13 +1,23 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package app.sonvra.ui.player
 
 import android.animation.ValueAnimator
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -25,10 +36,10 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MusicNote
-import app.sonvra.core.designsystem.component.skeleton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,8 +54,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,26 +72,40 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.component.skeleton
 import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.effectsSpec
+import app.sonvra.core.designsystem.theme.spatialSpec
 import app.sonvra.core.domain.LyricLine
+import app.sonvra.core.domain.LyricsEntry
 import app.sonvra.core.domain.LyricsTimeline
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 import kotlinx.coroutines.flow.collect
 
-private const val LOOK_AHEAD_MS = 0L
+/**
+ * Small visual lead so the M3E focus spring and scroll arrive right as the
+ * singer hits the first syllable rather than lagging behind audio output.
+ */
+private const val SYNC_LEAD_MS = 180L
 private const val MAX_FRAME_INTERPOLATION_MS = 250L
 
+/** Active item top, as a fraction of the viewport height. */
+private const val ACTIVE_LINE_ANCHOR = 0.34f
+private const val LINE_ITEM_OFFSET = 1
+
 /**
- * Lyrics surface for Now Playing. Timed lyrics highlight the active line in
- * lockstep with audio playback, sweep sequentially across wrapped lines, and
- * scroll the active line into the upper third. A manual drag pauses auto-scroll.
+ * Lyrics surface for Now Playing. Expressive Material 3 typography, smooth
+ * spring focus/opacity, top and bottom fading edges (no glass or blur), and
+ * a three-dot (`. . .`) musical intro / interlude progress indicator.
  */
 @Composable
 fun LyricsPanel(
@@ -133,17 +167,17 @@ private fun LoadingLyrics() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 24.dp)
+            .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Large)
             .clearAndSetSemantics { contentDescription = loadingDescription },
-        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Medium),
+        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Large),
     ) {
-        repeat(4) { index ->
+        repeat(5) { index ->
             Text(
                 text = "Placeholder lyric line that is long enough to wrap like a real one",
-                style = MaterialTheme.typography.headlineSmallEmphasized,
+                style = MaterialTheme.typography.headlineMediumEmphasized,
                 maxLines = 1,
                 modifier = Modifier
-                    .fillMaxWidth(if (index % 2 == 0) 1f else 0.72f)
+                    .fillMaxWidth(if (index % 2 == 0) 0.92f else 0.68f)
                     .skeleton(true, SonvraShapes.Small),
             )
         }
@@ -158,21 +192,23 @@ private fun SyncedLyrics(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val entries = remember(lines) { LyricsTimeline.buildEntries(lines) }
     val listState = rememberLazyListState()
     var autoScroll by rememberSaveable { mutableStateOf(true) }
     val reducedMotion = rememberReducedMotion()
     val currentLineDescription = stringResource(R.string.lyrics_current_line)
+    val introDescription = stringResource(R.string.lyrics_intro_cd)
+    val interludeDescription = stringResource(R.string.lyrics_interlude_cd)
     val position = rememberUpdatedState(positionMs)
 
-    // Frame-synced clock anchored to each ExoPlayer sample so the active line
-    // and sequential line wipe stay locked to audio with zero tween delay.
+    // Frame-synced clock anchored to ExoPlayer's position updates so transitions
+    // and interlude dot progress stay locked to audio at display refresh rate.
     var livePositionMs by remember(lines) { mutableLongStateOf(position.value()) }
     LaunchedEffect(lines, isPlaying, reducedMotion) {
         var lastSample = position.value()
         var lastSampleWallMs = SystemClock.elapsedRealtime()
         livePositionMs = lastSample
         if (!isPlaying) {
-            // While paused, still follow seeks immediately.
             while (true) {
                 withFrameNanos { }
                 val sample = position.value()
@@ -194,15 +230,12 @@ private fun SyncedLyrics(
         }
     }
 
-    val activeIndex by remember(lines) {
-        derivedStateOf { LyricsTimeline.activeIndex(lines, livePositionMs, LOOK_AHEAD_MS) }
+    val activeIndex by remember(entries) {
+        derivedStateOf { LyricsTimeline.activeEntryIndex(entries, livePositionMs, SYNC_LEAD_MS) }
     }
 
-    // A new set of lines (new track) always resumes following the playback.
     LaunchedEffect(lines) { autoScroll = true }
 
-    // Programmatic scroll does not emit drag interactions, so any drag start
-    // here is a real finger movement and must pause the follow.
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect { interaction ->
             if (interaction is DragInteraction.Start) autoScroll = false
@@ -211,42 +244,56 @@ private fun SyncedLyrics(
 
     LaunchedEffect(activeIndex, autoScroll, reducedMotion) {
         if (!autoScroll || activeIndex < 0) return@LaunchedEffect
-        // Wait for the first layout so the viewport has real metrics.
         withFrameNanos { }
         withFrameNanos { }
         scrollToActiveLine(listState, activeIndex + LINE_ITEM_OFFSET, reducedMotion)
     }
 
     BoxWithConstraints(modifier = modifier) {
-        // The active line sits in the upper third instead of dead centre, so
-        // the next lines stay readable while the current one is sung. The
-        // spacers are sized for that same anchor so first and last lines can
-        // reach it too.
         val topPadding = maxHeight * ACTIVE_LINE_ANCHOR
         val bottomPadding = maxHeight * (1f - ACTIVE_LINE_ANCHOR)
+
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = SonvraSpacing.Small),
+            modifier = Modifier
+                .fillMaxSize()
+                .lyricsEdgeFade(),
         ) {
-            item { Spacer(Modifier.height(topPadding)) }
+            item(key = "top-spacer") { Spacer(Modifier.height(topPadding)) }
             itemsIndexed(
-                items = lines,
-                key = { index, line -> "$index:${line.timeMs}" },
-            ) { index, line ->
-                LyricLineRow(
-                    line = line,
-                    active = index == activeIndex,
-                    fill = {
-                        LyricsTimeline.fillFraction(lines, index, livePositionMs)
-                    },
-                    currentLineDescription = currentLineDescription,
-                    onClick = {
-                        autoScroll = true
-                        onSeek(line.timeMs)
-                    },
-                )
+                items = entries,
+                key = { index, entry ->
+                    when (entry) {
+                        is LyricsEntry.Line -> "line:$index:${entry.timeMs}"
+                        is LyricsEntry.Interlude -> "gap:$index:${entry.timeMs}"
+                    }
+                },
+            ) { index, entry ->
+                when (entry) {
+                    is LyricsEntry.Line -> LyricLineRow(
+                        line = entry,
+                        active = index == activeIndex,
+                        distance = if (activeIndex < 0) 1 else abs(index - activeIndex),
+                        isPast = activeIndex >= 0 && index < activeIndex,
+                        browsing = !autoScroll,
+                        reducedMotion = reducedMotion,
+                        currentLineDescription = currentLineDescription,
+                        onClick = {
+                            autoScroll = true
+                            onSeek(entry.timeMs)
+                        },
+                    )
+
+                    is LyricsEntry.Interlude -> InterludeDotsRow(
+                        active = index == activeIndex,
+                        progress = { LyricsTimeline.entryProgress(entry, livePositionMs) },
+                        reducedMotion = reducedMotion,
+                        contentDescription = if (entry.isIntro) introDescription else interludeDescription,
+                    )
+                }
             }
-            item { Spacer(Modifier.height(bottomPadding)) }
+            item(key = "bottom-spacer") { Spacer(Modifier.height(bottomPadding)) }
         }
 
         if (!autoScroll) {
@@ -254,7 +301,7 @@ private fun SyncedLyrics(
                 onClick = { autoScroll = true },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp)
+                    .padding(bottom = SonvraSpacing.Small)
                     .heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.lyrics_back_to_current))
@@ -264,84 +311,199 @@ private fun SyncedLyrics(
 }
 
 /**
- * One lyric line. Inactive lines stay dim; the active line is revealed
- * sequentially line-by-line (never top and bottom lines simultaneously) using
- * exact [TextLayoutResult] metrics and a hard clip over a second copy of the
- * text. Reading [fill] inside [drawWithContent] keeps updates smooth at 60 fps
- * without recomposing or adding animation lag.
+ * Pure alpha-gradient fade at the top and bottom of the lyrics viewport so
+ * lines dissolve cleanly into the M3E surface without hard cuts or blur.
+ */
+private fun Modifier.lyricsEdgeFade(): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val topFadePx = 56.dp.toPx().coerceAtMost(size.height * 0.22f)
+        val bottomFadePx = 76.dp.toPx().coerceAtMost(size.height * 0.26f)
+        if (topFadePx > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black),
+                    startY = 0f,
+                    endY = topFadePx,
+                ),
+                size = Size(size.width, topFadePx),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (bottomFadePx > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Black, Color.Transparent),
+                    startY = size.height - bottomFadePx,
+                    endY = size.height,
+                ),
+                topLeft = Offset(0f, size.height - bottomFadePx),
+                size = Size(size.width, bottomFadePx),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
+
+/**
+ * Expressive M3E lyric row: active line springs into full scale and crisp high
+ * contrast while surrounding lines step down smoothly in scale and opacity.
+ * Keeping [FontWeight.Bold] fixed avoids line-wrap reflow jitter on transition.
  */
 @Composable
 private fun LyricLineRow(
-    line: LyricLine,
+    line: LyricsEntry.Line,
     active: Boolean,
-    fill: () -> Float,
+    distance: Int,
+    isPast: Boolean,
+    browsing: Boolean,
+    reducedMotion: Boolean,
     currentLineDescription: String,
     onClick: () -> Unit,
 ) {
-    val display = line.text.ifBlank { "\u00A0" }
-    val style = MaterialTheme.typography.headlineSmallEmphasized
-    val weight = if (active) FontWeight.Bold else FontWeight.SemiBold
-    val baseColor = MaterialTheme.colorScheme.onSurface.copy(
-        alpha = if (active) 0.55f else 0.38f,
+    val targetAlpha = when {
+        active -> 1f
+        browsing -> 0.56f
+        isPast -> when (distance) {
+            1 -> 0.34f
+            2 -> 0.24f
+            else -> 0.16f
+        }
+        else -> when (distance) {
+            1 -> 0.44f
+            2 -> 0.30f
+            else -> 0.18f
+        }
+    }
+    val targetScale = if (active) 1f else 0.92f
+
+    val animatedAlpha by animateFloatAsState(
+        targetValue = targetAlpha,
+        animationSpec = effectsSpec(),
+        label = "lyricAlpha",
     )
-    var textLayout by remember(display) { mutableStateOf<TextLayoutResult?>(null) }
+    val animatedScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = spatialSpec(),
+        label = "lyricScale",
+    )
+    val alpha = if (reducedMotion) targetAlpha else animatedAlpha
+    val scale = if (reducedMotion) targetScale else animatedScale
+
+    val textColor = if (active) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .padding(horizontal = SonvraSpacing.Small)
+            .clip(SonvraShapes.Card)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 10.dp)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = SonvraSpacing.Medium, vertical = 12.dp)
             .semantics { if (active) stateDescription = currentLineDescription },
     ) {
         Text(
-            text = display,
-            style = style,
-            fontWeight = weight,
-            color = baseColor,
+            text = line.text,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            fontWeight = FontWeight.Bold,
+            color = textColor,
             textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    this.alpha = alpha
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                },
         )
-        if (active) {
-            Text(
-                text = display,
-                style = style,
-                fontWeight = weight,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Start,
-                onTextLayout = { textLayout = it },
+    }
+}
+
+/**
+ * Three-dot (`. . .`) musical intro / interlude indicator. Appears smoothly
+ * during the active gap and fills its three dots sequentially in lockstep with
+ * real gap progress, never spinning endlessly.
+ */
+@Composable
+private fun InterludeDotsRow(
+    active: Boolean,
+    progress: () -> Float,
+    reducedMotion: Boolean,
+    contentDescription: String,
+) {
+    val activeColor = MaterialTheme.colorScheme.primary
+    val restingColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    AnimatedVisibility(
+        visible = active,
+        enter = if (reducedMotion) {
+            fadeIn()
+        } else {
+            expandVertically(
+                animationSpec = spatialSpec(),
+                expandFrom = Alignment.CenterVertically,
+            ) + fadeIn(animationSpec = effectsSpec())
+        },
+        exit = if (reducedMotion) {
+            fadeOut()
+        } else {
+            shrinkVertically(
+                animationSpec = spatialSpec(),
+                shrinkTowards = Alignment.CenterVertically,
+            ) + fadeOut(animationSpec = effectsSpec())
+        },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = SonvraSpacing.Large)
+                .semantics(mergeDescendants = true) {
+                    this.contentDescription = contentDescription
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Canvas(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .drawWithContent {
-                        val progress = fill().coerceIn(0f, 1f)
-                        val layout = textLayout
-                        if (layout == null || layout.lineCount <= 1) {
-                            clipRect(right = size.width * progress) {
-                                this@drawWithContent.drawContent()
-                            }
-                        } else {
-                            val widths = List(layout.lineCount) { i ->
-                                (layout.getLineRight(i) - layout.getLineLeft(i)).coerceAtLeast(0f)
-                            }
-                            val fills = LyricsTimeline.lineFillWidths(widths, progress)
-                            for (i in 0 until layout.lineCount) {
-                                val filledWidth = fills[i]
-                                if (filledWidth > 0f) {
-                                    val left = layout.getLineLeft(i)
-                                    val right = (left + filledWidth).coerceAtMost(layout.getLineRight(i))
-                                    clipRect(
-                                        left = left,
-                                        top = layout.getLineTop(i),
-                                        right = right,
-                                        bottom = layout.getLineBottom(i),
-                                    ) {
-                                        this@drawWithContent.drawContent()
-                                    }
-                                }
-                            }
-                        }
-                    },
-            )
+                    .width(64.dp)
+                    .height(20.dp),
+            ) {
+                val p = progress().coerceIn(0f, 1f)
+                val dots = LyricsTimeline.dotProgress(p, count = 3)
+                val baseRadius = 5.5.dp.toPx()
+                val spacing = 22.dp.toPx()
+                val cy = size.height / 2f
+                // Subtle breath right before the next vocal enters.
+                val cueFactor = if (!reducedMotion && p > 0.90f) {
+                    val tail = ((p - 0.90f) / 0.10f).coerceIn(0f, 1f)
+                    1f - 0.12f * tail
+                } else {
+                    1f
+                }
+
+                for (i in 0 until 3) {
+                    val fill = dots[i]
+                    val cx = baseRadius + i * spacing
+                    val radiusScale = if (reducedMotion) {
+                        0.85f + 0.15f * fill
+                    } else {
+                        val swell = 0.10f * sin(fill * PI).toFloat()
+                        (0.76f + 0.24f * fill + swell) * cueFactor
+                    }
+                    val dotAlpha = 0.24f + 0.76f * fill
+                    val dotColor = lerp(restingColor, activeColor, fill).copy(alpha = dotAlpha)
+                    drawCircle(
+                        color = dotColor,
+                        radius = baseRadius * radiusScale,
+                        center = Offset(cx, cy),
+                    )
+                }
+            }
         }
     }
 }
@@ -349,15 +511,19 @@ private fun LyricLineRow(
 @Composable
 private fun PlainLyrics(text: String) {
     SelectionContainer {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .lyricsEdgeFade(),
+        ) {
             item {
                 Text(
                     text = text,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                        .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Large),
                 )
             }
         }
@@ -375,7 +541,7 @@ private fun LyricsMessage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
+            .padding(horizontal = SonvraSpacing.ExtraLarge),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -387,7 +553,7 @@ private fun LyricsMessage(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
         Text(
             text = body,
             style = MaterialTheme.typography.bodyMedium,
@@ -395,7 +561,7 @@ private fun LyricsMessage(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(SonvraSpacing.Medium))
             FilledTonalButton(
                 onClick = onAction,
                 modifier = Modifier.heightIn(min = 48.dp),
@@ -434,7 +600,6 @@ private suspend fun scrollToActiveLine(
         ?: 0
     val targetTop = if (viewport > 0) {
         val anchored = viewport * ACTIVE_LINE_ANCHOR
-        // Keep a tall line fully visible instead of pinning it by the third.
         anchored.coerceAtMost((viewport - itemHeight).coerceAtLeast(0) * 0.5f)
     } else {
         0f
@@ -443,26 +608,87 @@ private suspend fun scrollToActiveLine(
     if (reducedMotion) {
         listState.scrollToItem(index, offset)
     } else {
-        // Compose's item scroll animates with a spring internally.
         listState.animateScrollToItem(index, offset)
     }
 }
 
-/** Active line top, as a fraction of the viewport height. */
-private const val ACTIVE_LINE_ANCHOR = 0.38f
-private const val LINE_ITEM_OFFSET = 1
-
 @Preview(showBackground = true)
 @Composable
-private fun LyricsSyncedPreview() {
+private fun LyricsSyncedLightPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
-        LyricsPanel(
-            state = LyricsUiState.Synced(previewLines),
-            positionMs = { 61_000L },
-            onSeek = {},
-            onRetry = {},
-            modifier = Modifier.height(480.dp),
-        )
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            LyricsPanel(
+                state = LyricsUiState.Synced(previewLines),
+                positionMs = { 49_000L },
+                onSeek = {},
+                onRetry = {},
+                modifier = Modifier.height(520.dp),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF131318)
+@Composable
+private fun LyricsSyncedDarkPreview() {
+    SonvraTheme(darkTheme = true, dynamicColor = false, amoled = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            LyricsPanel(
+                state = LyricsUiState.Synced(previewLines),
+                positionMs = { 49_000L },
+                onSeek = {},
+                onRetry = {},
+                modifier = Modifier.height(520.dp),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF131318)
+@Composable
+private fun LyricsIntroDotsPreview() {
+    SonvraTheme(darkTheme = true, dynamicColor = false, amoled = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            LyricsPanel(
+                state = LyricsUiState.Synced(previewLinesWithGaps),
+                positionMs = { 6_000L },
+                onSeek = {},
+                onRetry = {},
+                modifier = Modifier.height(520.dp),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF131318)
+@Composable
+private fun LyricsInterludeDotsPreview() {
+    SonvraTheme(darkTheme = true, dynamicColor = false, amoled = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            LyricsPanel(
+                state = LyricsUiState.Synced(previewLinesWithGaps),
+                positionMs = { 26_000L },
+                onSeek = {},
+                onRetry = {},
+                modifier = Modifier.height(520.dp),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, fontScale = 2f)
+@Composable
+private fun LyricsSyncedLargeFontPreview() {
+    SonvraTheme(darkTheme = true, dynamicColor = false, amoled = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            LyricsPanel(
+                state = LyricsUiState.Synced(previewLines),
+                positionMs = { 49_000L },
+                onSeek = {},
+                onRetry = {},
+                modifier = Modifier.height(520.dp),
+            )
+        }
     }
 }
 
@@ -498,20 +724,6 @@ private fun LyricsEmptyPreview() {
 
 @Preview(showBackground = true)
 @Composable
-private fun LyricsErrorPreview() {
-    SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
-        LyricsPanel(
-            state = LyricsUiState.Error("timeout"),
-            positionMs = { 0L },
-            onSeek = {},
-            onRetry = {},
-            modifier = Modifier.height(480.dp),
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
 private fun LyricsLoadingPreview() {
     SonvraTheme(darkTheme = false, dynamicColor = false, amoled = false) {
         LyricsPanel(
@@ -534,4 +746,11 @@ private val previewLines = listOf(
     LyricLine(48_000L, "The night is long but we are here"),
     LyricLine(56_000L, "Say it once more"),
     LyricLine(64_000L, "Say it like the first time"),
+)
+
+private val previewLinesWithGaps = listOf(
+    LyricLine(12_000L, "Salahkah 'tuk menanti?"),
+    LyricLine(18_000L, ""),
+    LyricLine(32_000L, "Takkan lelah aku menanti"),
+    LyricLine(38_000L, "Takkan hilang cintaku ini"),
 )

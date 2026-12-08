@@ -47,6 +47,8 @@
     <string name="lyrics_loading">Mencari lirik…</string>
     <string name="lyrics_current_line">Baris saat ini</string>
     <string name="lyrics_back_to_current">Kembali ke baris saat ini</string>
+    <string name="lyrics_intro_cd">Intro musik</string>
+    <string name="lyrics_interlude_cd">Jeda instrumental</string>
     <string name="lyrics_instrumental_title">Instrumental</string>
     <string name="lyrics_instrumental_body">Lagu ini tidak memiliki vokal.</string>
     <string name="lyrics_not_found_title">Lirik tidak ditemukan</string>

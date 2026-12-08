@@ -47,6 +47,8 @@
     <string name="lyrics_loading">Looking for lyrics…</string>
     <string name="lyrics_current_line">Current line</string>
     <string name="lyrics_back_to_current">Back to current line</string>
+    <string name="lyrics_intro_cd">Musical intro</string>
+    <string name="lyrics_interlude_cd">Instrumental break</string>
     <string name="lyrics_instrumental_title">Instrumental</string>
     <string name="lyrics_instrumental_body">This track has no vocals.</string>
     <string name="lyrics_not_found_title">No lyrics found</string>
