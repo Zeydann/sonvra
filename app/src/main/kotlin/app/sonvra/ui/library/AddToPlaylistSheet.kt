@@ -1,22 +1,32 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package app.sonvra.ui.library
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,19 +43,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraSizes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.Playlist
 import app.sonvra.core.domain.PlaylistAddResult
 import app.sonvra.core.domain.Track
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToPlaylistSheet(
     tracks: List<Track>,
@@ -77,44 +90,71 @@ fun AddToPlaylistSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
         Box(modifier = Modifier.fillMaxHeight(0.75f)) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.playlist_choose_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    modifier = Modifier.padding(
+                        start = SonvraSpacing.Large,
+                        end = SonvraSpacing.Large,
+                        top = SonvraSpacing.ExtraSmall,
+                        bottom = SonvraSpacing.Medium,
+                    ),
                 )
-                Row(
+                FilledTonalButton(
+                    onClick = { newPlaylistDialog = true },
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .clickable { newPlaylistDialog = true }
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = SonvraSpacing.Medium)
+                        .heightIn(min = 52.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Add,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
                     )
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(SonvraSpacing.Small))
                     Text(
                         text = stringResource(R.string.playlist_new_option),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleSmallEmphasized,
                     )
                 }
+                Spacer(Modifier.height(SonvraSpacing.Medium))
                 if (playlists.isEmpty()) {
                     Text(
                         text = stringResource(R.string.library_playlists_empty_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                        modifier = Modifier.padding(
+                            horizontal = SonvraSpacing.Large,
+                            vertical = SonvraSpacing.Medium,
+                        ),
                     )
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                        items(playlists, key = { it.id }) { playlist ->
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(
+                            start = SonvraSpacing.Medium,
+                            end = SonvraSpacing.Medium,
+                            bottom = SonvraSpacing.Large,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
+                    ) {
+                        itemsIndexed(
+                            items = playlists,
+                            key = { _, playlist -> playlist.id },
+                            contentType = { _, _ -> "playlist" },
+                        ) { index, playlist ->
                             val addedMessage = stringResource(
                                 R.string.playlist_added_to,
                                 playlist.name,
@@ -126,7 +166,9 @@ fun AddToPlaylistSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 64.dp)
+                                    .heightIn(min = SonvraSizes.ExtraLarge)
+                                    .clip(groupedItemShape(index, playlists.size))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .clickable {
                                         scope.launch {
                                             val result = onAdd(playlist.id, tracks)
@@ -139,19 +181,22 @@ fun AddToPlaylistSheet(
                                             )
                                         }
                                     }
-                                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                                    .padding(
+                                        horizontal = SonvraSpacing.Medium,
+                                        vertical = SonvraSpacing.Small,
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 PlaylistCover(
                                     artworkUris = playlist.coverArtworkUris,
                                     modifier = Modifier.size(48.dp),
-                                    cornerRadius = 8.dp,
+                                    cornerRadius = 12.dp,
                                 )
-                                Spacer(Modifier.width(16.dp))
+                                Spacer(Modifier.width(SonvraSpacing.Medium))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = playlist.name,
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        style = MaterialTheme.typography.titleMediumEmphasized,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -179,7 +224,7 @@ fun AddToPlaylistSheet(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(16.dp),
+                    .padding(SonvraSpacing.Medium),
             )
         }
     }

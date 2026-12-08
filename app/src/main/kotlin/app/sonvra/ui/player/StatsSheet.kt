@@ -1,29 +1,52 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package app.sonvra.ui.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.sonvra.R
+import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.playback.PlaybackStats
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsForNerdsSheet(
     stats: PlaybackStats,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
         StatsContent(stats)
     }
 }
@@ -31,53 +54,84 @@ fun StatsForNerdsSheet(
 @Composable
 private fun StatsContent(stats: PlaybackStats) {
     val notReported = stringResource(R.string.stats_not_reported)
+    val codecValue = stats.codec?.takeIf { it.isNotBlank() }
+        ?: stats.mimeType?.takeIf { it.isNotBlank() }
+        ?: notReported
+    val sampleRateValue = stats.sampleRateHz?.let { "${it / 1000.0} kHz" }
+    val streamLabel = stringResource(
+        if (stats.transcoded) R.string.stats_transcoded else R.string.stats_original,
+    )
+    val rows = listOf(
+        stringResource(R.string.stats_source) to stats.sourceName.ifBlank { notReported },
+        stringResource(R.string.stats_codec) to codecValue,
+        stringResource(R.string.stats_bitrate) to (stats.bitrateKbps?.let { "$it kbps" } ?: notReported),
+        stringResource(R.string.stats_sample_rate) to (sampleRateValue ?: notReported),
+        stringResource(R.string.stats_bit_depth) to (stats.bitDepth?.let { "$it bit" } ?: notReported),
+        stringResource(R.string.stats_stream) to streamLabel,
+        stringResource(R.string.stats_lossless) to stringResource(
+            if (stats.lossless) R.string.stats_yes else R.string.stats_no,
+        ),
+    )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+            .navigationBarsPadding()
+            .padding(
+                start = SonvraSpacing.Large,
+                end = SonvraSpacing.Large,
+                bottom = SonvraSpacing.Large,
+            ),
     ) {
         Text(
             text = stringResource(R.string.stats_title),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
         )
         Text(
             text = stringResource(R.string.stats_subtitle),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 16.dp),
+            modifier = Modifier.padding(top = 2.dp),
         )
-        StatsRow(
-            label = stringResource(R.string.stats_source),
-            value = stats.sourceName.ifBlank { notReported },
-        )
-        StatsRow(
-            label = stringResource(R.string.stats_codec),
-            value = stats.codec?.takeIf { it.isNotBlank() }
-                ?: stats.mimeType?.takeIf { it.isNotBlank() }
-                ?: notReported,
-        )
-        StatsRow(
-            label = stringResource(R.string.stats_bitrate),
-            value = stats.bitrateKbps?.let { "$it kbps" } ?: notReported,
-        )
-        StatsRow(
-            label = stringResource(R.string.stats_sample_rate),
-            value = stats.sampleRateHz?.let { "${it / 1000.0} kHz" } ?: notReported,
-        )
-        StatsRow(
-            label = stringResource(R.string.stats_bit_depth),
-            value = stats.bitDepth?.let { "$it bit" } ?: notReported,
-        )
-        StatsRow(
-            label = stringResource(R.string.stats_stream),
-            value = stringResource(
-                if (stats.transcoded) R.string.stats_transcoded else R.string.stats_original,
-            ),
-        )
-        StatsRow(
-            label = stringResource(R.string.stats_lossless),
-            value = stringResource(if (stats.lossless) R.string.stats_yes else R.string.stats_no),
-        )
+        Spacer(Modifier.height(SonvraSpacing.Medium))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (codecValue != notReported) {
+                StatPill(
+                    text = codecValue,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            if (sampleRateValue != null) {
+                StatPill(
+                    text = sampleRateValue,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            StatPill(
+                text = if (stats.lossless) {
+                    stringResource(R.string.stats_lossless)
+                } else {
+                    streamLabel
+                },
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+        }
+        Spacer(Modifier.height(SonvraSpacing.Medium))
+        Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline)) {
+            rows.forEachIndexed { index, (label, value) ->
+                StatsRow(
+                    label = label,
+                    value = value,
+                    shape = groupedItemShape(index, rows.size),
+                )
+            }
+        }
         Text(
             text = stringResource(
                 if (stats.fromPlayer) {
@@ -88,14 +142,46 @@ private fun StatsContent(stats: PlaybackStats) {
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = SonvraSpacing.Medium),
         )
     }
 }
 
 @Composable
-private fun StatsRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+private fun StatPill(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    Surface(
+        shape = SonvraShapes.Pill,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLargeEmphasized,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun StatsRow(
+    label: String,
+    value: String,
+    shape: Shape,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = SonvraSpacing.Medium, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
@@ -104,7 +190,8 @@ private fun StatsRow(label: String, value: String) {
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleSmallEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
