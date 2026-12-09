@@ -539,9 +539,10 @@ private fun RecentsPager(
         state = pagerState,
         contentPadding = PaddingValues(
             start = SonvraSpacing.Medium,
-            end = SonvraSizes.Medium,
+            end = SonvraSpacing.Medium,
         ),
-        pageSpacing = SonvraSpacing.Small,
+        pageSpacing = SonvraSpacing.Medium,
+        verticalAlignment = Alignment.Top,
     ) { page ->
         val start = page * RECENTS_ROWS
         val slice = pageSlices.getOrNull(page).orEmpty()
