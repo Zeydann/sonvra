@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="assets/branding/play-store-icon-512.png" alt="Sonvra" width="128" height="128">
-</p>
+![Sonvra](assets/branding/release-banner.png)
 
 # Sonvra
 
