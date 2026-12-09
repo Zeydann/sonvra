@@ -3,8 +3,10 @@ package app.sonvra
 import app.sonvra.account.google.YouTubePlaylistImporter
 import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.source.SourceRegistry
+import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.PlaylistImporter
 import app.sonvra.core.domain.PlaylistRepository
+import app.sonvra.imports.SpotifyPlaylistImporter
 import app.sonvra.source.ytmusic.YouTubeLinkPlaylistImporter
 import dagger.Module
 import dagger.Provides
@@ -38,6 +40,19 @@ object AppImportModule {
         client = client,
         registry = registry,
         settings = settings,
+        repository = repository,
+    )
+
+    @Provides
+    @IntoSet
+    @Singleton
+    fun spotifyLinkImporter(
+        client: OkHttpClient,
+        musicRepository: MusicRepository,
+        repository: PlaylistRepository,
+    ): PlaylistImporter = SpotifyPlaylistImporter(
+        client = client,
+        musicRepository = musicRepository,
         repository = repository,
     )
 }

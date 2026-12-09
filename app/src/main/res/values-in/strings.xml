@@ -426,13 +426,13 @@
     <string name="library_ytmusic_import_cd">Impor %1$s</string>
     <string name="library_ytmusic_read_only_note">Hanya baca. Impor menyalin lagu ke playlist Sonvra lokal.</string>
 
-    <string name="youtube_import_title">Impor dari YouTube</string>
+    <string name="youtube_import_title">Impor playlist</string>
     <string name="youtube_import_tab_account">Playlist saya</string>
     <string name="youtube_import_tab_link">Tempel tautan</string>
     <string name="youtube_import_link_label">Tautan playlist</string>
-    <string name="youtube_import_link_hint">https://music.youtube.com/playlist?list=…</string>
+    <string name="youtube_import_link_hint">https://music.youtube.com/playlist?list=… atau https://open.spotify.com/playlist/…</string>
     <string name="youtube_import_link_action">Tinjau playlist</string>
-    <string name="youtube_import_bad_link">Itu bukan tautan playlist YouTube publik.</string>
+    <string name="youtube_import_bad_link">Itu bukan tautan playlist YouTube Music atau Spotify publik.</string>
     <string name="youtube_import_sign_in_required">Hubungkan YouTube di Pengaturan untuk melihat playlist Anda, atau tempel tautan publik.</string>
     <string name="youtube_import_listing">Memuat playlist Anda…</string>
     <string name="youtube_import_picker_empty">Tidak ada playlist di kanal ini.</string>
@@ -466,7 +466,7 @@
     <string name="youtube_import_reason_deleted">Dihapus</string>
     <string name="youtube_import_reason_malformed">Detail tidak lengkap</string>
 
-    <string name="playlist_update_remote">Perbarui dari YouTube</string>
+    <string name="playlist_update_remote">Perbarui dari sumber</string>
     <string name="playlist_update_title">Perbarui dari YouTube?</string>
     <string name="playlist_update_body">Playlist ini hasil impor. Pilih mana yang menang jika berbeda.</string>
     <string name="playlist_update_keep">Pertahankan urutan saya</string>

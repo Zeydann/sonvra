@@ -13,6 +13,7 @@ import app.sonvra.core.domain.PlaylistImporter
 import app.sonvra.core.domain.RemotePlaylistSummary
 import app.sonvra.core.domain.SourceError
 import app.sonvra.core.domain.SourceResult
+import app.sonvra.core.domain.SpotifyPlaylistLinks
 import app.sonvra.core.domain.YouTubeAccountState
 import app.sonvra.core.domain.YouTubeChannel
 import app.sonvra.core.domain.YouTubePlaylistLinks
@@ -187,6 +188,11 @@ class YouTubeImportViewModel @Inject constructor(
 
     fun reviewLink() {
         val link = _state.value.link
+        val spotifyId = SpotifyPlaylistLinks.parseId(link)
+        if (spotifyId != null) {
+            review(ImportSource.SPOTIFY_LINK, spotifyId)
+            return
+        }
         val id = YouTubePlaylistLinks.parseId(link)
         if (id == null) {
             _state.update { it.copy(linkError = true) }

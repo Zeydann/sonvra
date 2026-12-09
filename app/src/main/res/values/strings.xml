@@ -432,13 +432,13 @@
     <string name="library_ytmusic_import_cd">Import %1$s</string>
     <string name="library_ytmusic_read_only_note">Read-only. Importing copies songs into a local Sonvra playlist.</string>
 
-    <string name="youtube_import_title">Import from YouTube</string>
+    <string name="youtube_import_title">Import a playlist</string>
     <string name="youtube_import_tab_account">My playlists</string>
     <string name="youtube_import_tab_link">Paste a link</string>
     <string name="youtube_import_link_label">Playlist link</string>
-    <string name="youtube_import_link_hint">https://music.youtube.com/playlist?list=…</string>
+    <string name="youtube_import_link_hint">https://music.youtube.com/playlist?list=… or https://open.spotify.com/playlist/…</string>
     <string name="youtube_import_link_action">Review playlist</string>
-    <string name="youtube_import_bad_link">That is not a public YouTube playlist link.</string>
+    <string name="youtube_import_bad_link">That is not a public YouTube Music or Spotify playlist link.</string>
     <string name="youtube_import_sign_in_required">Connect YouTube in Settings to list your playlists, or paste a public link.</string>
     <string name="youtube_import_listing">Loading your playlists…</string>
     <string name="youtube_import_picker_empty">No playlists were found on this channel.</string>
@@ -475,7 +475,7 @@
     <string name="youtube_import_reason_deleted">Deleted</string>
     <string name="youtube_import_reason_malformed">Missing details</string>
 
-    <string name="playlist_update_remote">Update from YouTube</string>
+    <string name="playlist_update_remote">Update from source</string>
     <string name="playlist_update_title">Update from YouTube?</string>
     <string name="playlist_update_body">This playlist was imported. Choose what wins where they differ.</string>
     <string name="playlist_update_keep">Keep my order</string>
