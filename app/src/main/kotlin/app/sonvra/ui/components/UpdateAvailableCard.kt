@@ -100,7 +100,7 @@ fun UpdateAvailableCard(
                     text = release.notes,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 4,
+                    maxLines = 10,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -136,7 +136,7 @@ fun UpdateAvailableCard(
 private val previewRelease = ReleaseInfo(
     version = SemanticVersion(0, 2, 0),
     htmlUrl = "${UpdateConfig.RELEASE_PAGE_PREFIX}tag/v0.2.0",
-    notes = "Sonvra v0.2.0\nChanges\nfix(player): smoother seekbar\nfeat(ui): M3E update notice",
+    notes = "Player: Add interactive wavy seekbar to floating mini player\nSettings: Add equalizer with tone presets",
 )
 
 @Preview(showBackground = true)

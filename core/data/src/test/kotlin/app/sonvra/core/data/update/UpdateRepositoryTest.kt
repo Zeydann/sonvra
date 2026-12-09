@@ -89,6 +89,7 @@ class UpdateRepositoryTest {
         assertEquals(SemanticVersion(0, 10, 0), valid!!.version)
         assertEquals("https://github.com/Zeydann/sonvra/releases/tag/v0.10.0", valid.htmlUrl)
         assertFalse(valid.notes.contains("SHA-256"))
+        assertEquals("fix(player): smoother seek", valid.notes)
 
         // Prerelease flag
         assertNull(
@@ -121,6 +122,56 @@ class UpdateRepositoryTest {
         )
         // Malformed JSON
         assertNull(GitHubReleaseParser.parse("{not-json"))
+    }
+
+    @Test
+    fun parsesNewMarkdownReleaseBodyToCleanPlainTextLines() {
+        val body = """
+            ![Sonvra](https://raw.githubusercontent.com/Zeydann/sonvra/main/assets/branding/release-banner.png)
+
+            ## Sonvra v0.2.0
+
+            **Download:** `sonvra-v0.2.0.apk`
+            **SHA-256:** `deadbeef`
+
+            ### Changes
+            - **Downloads:** Resume ranged downloads onto a `.part` file
+            - **Player:** Fix the [seekbar](https://example.com) jumping to the end
+            - **Settings:** Add an equalizer with tone presets
+
+            **Full changelog:** https://github.com/Zeydann/sonvra/compare/v0.1.0...v0.2.0
+        """.trimIndent()
+
+        val notes = GitHubReleaseParser.summarizeNotes(body)
+        assertEquals(
+            "Downloads: Resume ranged downloads onto a .part file\n" +
+                "Player: Fix the seekbar jumping to the end\n" +
+                "Settings: Add an equalizer with tone presets",
+            notes,
+        )
+    }
+
+    @Test
+    fun capsParsedReleaseNotesAtTenLinesAndHandlesLegacyAndMalformedBodies() {
+        val twelveBullets = buildString {
+            appendLine("### Changes")
+            for (i in 1..12) appendLine("- **Item$i:** Change number $i")
+        }
+        val capped = GitHubReleaseParser.summarizeNotes(twelveBullets).lines()
+        assertEquals(10, capped.size)
+        assertEquals("Item1: Change number 1", capped.first())
+        assertEquals("Item10: Change number 10", capped.last())
+
+        val legacy = "Sonvra v0.1.0\nsonvra-v0.1.0.apk  SHA-256: abc123\nChanges\nfeat(home): initial feed\nfix(player): seekbar"
+        assertEquals(
+            "feat(home): initial feed\nfix(player): seekbar",
+            GitHubReleaseParser.summarizeNotes(legacy),
+        )
+
+        // Malformed / image-only / missing Changes section -> empty notes (card shows version only).
+        assertEquals("", GitHubReleaseParser.summarizeNotes("![Sonvra](https://example.com/banner.png)\n## Sonvra v0.2.0"))
+        assertEquals("", GitHubReleaseParser.summarizeNotes("### Changes\n![img](https://example.com/a.png)\n**Full changelog:** https://github.com/Zeydann/sonvra/compare/v0.1.0...v0.2.0"))
+        assertEquals("", GitHubReleaseParser.summarizeNotes(""))
     }
 
     @Test

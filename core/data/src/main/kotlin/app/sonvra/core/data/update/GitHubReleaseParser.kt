@@ -17,8 +17,15 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object GitHubReleaseParser {
 
-    private const val MAX_NOTE_LINES = 4
-    private const val MAX_NOTE_CHARS = 240
+    private const val MAX_NOTE_LINES = 10
+
+    private val IMAGE_PATTERN = Regex("!\\[[^\\]]*]\\([^)]*\\)")
+    private val LINK_PATTERN = Regex("\\[([^\\]]+)]\\([^)]*\\)")
+    private val BOLD_PATTERN = Regex("(\\*\\*|__)(.*?)\\1")
+    private val CODE_PATTERN = Regex("`([^`]*)`")
+    private val HEADING_PREFIX = Regex("^#{1,6}\\s*")
+    private val BULLET_PREFIX = Regex("^[-*•]\\s+")
+    private val CHANGES_HEADING = Regex("^(?:#{1,6}\\s*)?changes\\s*:?$", RegexOption.IGNORE_CASE)
 
     fun parse(body: String): ReleaseInfo? {
         val root: JsonObject = runCatching {
@@ -43,19 +50,48 @@ object GitHubReleaseParser {
         )
     }
 
+    /**
+     * Extracts plain-text change lines under the "Changes" section (supporting both
+     * the Markdown bullet format and the legacy v0.1.0 plain-line format). Returns
+     * empty when nothing parses so the update card falls back to showing only the version.
+     */
     internal fun summarizeNotes(rawBody: String): String {
-        val lines = rawBody.lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .filterNot { it.startsWith("SHA-256:", ignoreCase = true) || it.contains("SHA-256:") }
-            .take(MAX_NOTE_LINES)
-            .toList()
-        if (lines.isEmpty()) return ""
-        val joined = lines.joinToString("\n")
-        return if (joined.length <= MAX_NOTE_CHARS) {
-            joined
-        } else {
-            joined.take(MAX_NOTE_CHARS - 1).trimEnd() + "…"
+        val rawLines = rawBody.lineSequence().map { it.trim() }.toList()
+        val changesIndex = rawLines.indexOfFirst { CHANGES_HEADING.matches(it) }
+        if (changesIndex < 0) return ""
+
+        val parsed = mutableListOf<String>()
+        for (index in (changesIndex + 1) until rawLines.size) {
+            val line = rawLines[index]
+            if (line.isEmpty()) continue
+            // Stop at the next section heading or metadata footer.
+            if (line.startsWith("#")) break
+            val stripped = stripMarkdown(line)
+            if (stripped.isEmpty()) continue
+            if (isFooterOrMetadata(stripped)) continue
+            parsed.add(stripped)
+            if (parsed.size >= MAX_NOTE_LINES) break
         }
+        return parsed.joinToString("\n")
+    }
+
+    private fun stripMarkdown(raw: String): String {
+        var text = raw.trim()
+        // Drop standalone images and links before stripping inline formatting.
+        text = IMAGE_PATTERN.replace(text, "").trim()
+        text = HEADING_PREFIX.replace(text, "").trim()
+        text = BULLET_PREFIX.replace(text, "").trim()
+        text = LINK_PATTERN.replace(text, "$1")
+        text = BOLD_PATTERN.replace(text, "$2")
+        text = CODE_PATTERN.replace(text, "$1")
+        return text.replace(Regex("\\s{2,}"), " ").trim()
+    }
+
+    private fun isFooterOrMetadata(line: String): Boolean {
+        val lower = line.lowercase()
+        return lower.startsWith("full changelog:") ||
+            lower.startsWith("sha-256:") ||
+            lower.startsWith("download:") ||
+            lower.contains("sha-256:")
     }
 }
