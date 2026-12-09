@@ -213,7 +213,12 @@ fun LibraryTrackRow(
                 )
             }
         }
-        if (!skeleton && (onAddToPlaylist != null || (downloadAction != null && onDownloadAction != null))) {
+        if (!skeleton && (
+                showFavorite ||
+                    onAddToPlaylist != null ||
+                    (downloadAction != null && onDownloadAction != null)
+                )
+        ) {
             var menuOpen by remember { mutableStateOf(false) }
             IconButton(onClick = { menuOpen = true }) {
                 Icon(
@@ -224,6 +229,25 @@ fun LibraryTrackRow(
             }
             if (menuOpen) {
                 val actions = buildList {
+                    if (showFavorite) {
+                        add(
+                            ExpressiveMenuAction(
+                                label = stringResource(
+                                    if (track.isFavorite) {
+                                        R.string.library_favorite_remove
+                                    } else {
+                                        R.string.library_favorite_add
+                                    },
+                                ),
+                                icon = if (track.isFavorite) {
+                                    Icons.Filled.Favorite
+                                } else {
+                                    Icons.Outlined.FavoriteBorder
+                                },
+                                onClick = onToggleFavorite,
+                            ),
+                        )
+                    }
                     if (downloadAction != null && onDownloadAction != null) {
                         add(
                             ExpressiveMenuAction(
