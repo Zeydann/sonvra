@@ -66,6 +66,7 @@
     <string name="player_shuffle">Shuffle</string>
     <string name="player_repeat">Repeat</string>
     <string name="player_collapse">Collapse player</string>
+<string name="player_dismiss">Dismiss player</string>
     <string name="player_state_on">On</string>
     <string name="player_state_off">Off</string>
     <string name="player_repeat_all">All</string>

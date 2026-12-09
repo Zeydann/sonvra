@@ -2,12 +2,18 @@
 
 package app.sonvra.ui.player
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -26,14 +32,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
@@ -43,10 +58,14 @@ import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.designsystem.theme.animatedPlayPauseShape
+import app.sonvra.core.designsystem.theme.spatialSpec
 import app.sonvra.core.domain.Track
 import app.sonvra.core.playback.PlaybackProgress
 import app.sonvra.core.playback.PlaybackUiState
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 @Composable
 fun MiniPlayer(
@@ -58,11 +77,44 @@ fun MiniPlayer(
 ) {
     val current = state.current ?: state.loadingTrack ?: return
     val loadingDescription = stringResource(R.string.player_loading_track, current.title)
+    val dismissDescription = stringResource(R.string.player_dismiss)
+    val scope = rememberCoroutineScope()
+    val settleSpec = spatialSpec<Float>()
+    var widthPx by remember { mutableFloatStateOf(0f) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val fadeSpan = widthPx.coerceAtLeast(1f)
 
     Surface(
         onClick = onExpand,
         modifier = modifier
             .fillMaxWidth()
+            .onSizeChanged { widthPx = it.width.toFloat() }
+            .offset { IntOffset(dragX.roundToInt(), 0) }
+            .graphicsLayer { alpha = (1f - abs(dragX) / fadeSpan).coerceIn(0f, 1f) }
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(dismissDescription) {
+                        actions.onDismiss()
+                        true
+                    },
+                )
+            }
+            .draggable(
+                orientation = Orientation.Horizontal,
+                state = rememberDraggableState { delta -> dragX += delta },
+                onDragStopped = { velocity ->
+                    scope.launch {
+                        if (MiniPlayerSwipe.shouldDismiss(dragX, widthPx, velocity)) {
+                            val exit = MiniPlayerSwipe.exitOffsetPx(dragX, widthPx, velocity)
+                            Animatable(dragX).animateTo(exit, tween(180)) { dragX = value }
+                            actions.onDismiss()
+                            dragX = 0f
+                        } else {
+                            Animatable(dragX).animateTo(0f, settleSpec) { dragX = value }
+                        }
+                    }
+                },
+            )
             .padding(
                 start = SonvraSpacing.Medium,
                 end = SonvraSpacing.Medium,

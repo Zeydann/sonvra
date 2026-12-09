@@ -548,6 +548,28 @@ class PlaybackManager @Inject constructor(
         _state.value = _state.value.copy(issue = null)
     }
 
+    /**
+     * Swiping the mini player away ends the session: playlist playback stops,
+     * the queue is cleared, and the player chrome disappears.
+     */
+    fun dismiss() {
+        ++playGeneration
+        queueFillJob?.cancel()
+        radioJob?.cancel()
+        lastPlayRequest = null
+        autoRetriedKey = null
+        pendingPlay = null
+        pendingRecorded = false
+        pendingPositionMs = 0L
+        handles.clear()
+        controllerFlow.value?.let { controller ->
+            controller.stop()
+            controller.clearMediaItems()
+        }
+        _state.value = PlaybackUiState()
+        _progress.value = PlaybackProgress()
+    }
+
     private suspend fun awaitController(): MediaController? = withTimeoutOrNull(5_000L) {
         controllerFlow.filterNotNull().first()
     }

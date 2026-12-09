@@ -66,6 +66,7 @@
     <string name="player_shuffle">Acak</string>
     <string name="player_repeat">Ulangi</string>
     <string name="player_collapse">Tutup pemutar</string>
+<string name="player_dismiss">Tutup pemutar</string>
     <string name="player_state_on">Aktif</string>
     <string name="player_state_off">Mati</string>
     <string name="player_repeat_all">Semua</string>

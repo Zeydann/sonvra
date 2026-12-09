@@ -37,6 +37,7 @@ class PlaybackViewModel @Inject constructor(
         },
         onRetryPlayback = playbackManager::retry,
         onDismissIssue = playbackManager::dismissIssue,
+        onDismiss = playbackManager::dismiss,
     )
 
     fun play(tracks: List<Track>, index: Int) {

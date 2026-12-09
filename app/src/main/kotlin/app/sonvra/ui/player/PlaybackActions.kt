@@ -16,4 +16,5 @@ data class PlaybackActions(
     val onPlayTracks: (List<Track>, Int) -> Unit = { _, _ -> },
     val onRetryPlayback: () -> Unit = {},
     val onDismissIssue: () -> Unit = {},
+    val onDismiss: () -> Unit = {},
 )
