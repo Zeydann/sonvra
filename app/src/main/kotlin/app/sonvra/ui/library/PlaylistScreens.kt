@@ -687,6 +687,15 @@ fun PlaylistDetailScreen(
                 title = playlist?.name ?: stringResource(R.string.library_playlists),
                 subtitle = playlist?.let { playlistCountDuration(it) },
                 actions = buildList {
+                    if (available.any { downloads.stateOf(it).canDownload }) {
+                        add(
+                            ExpressiveMenuAction(
+                                label = stringResource(R.string.download_all),
+                                icon = Icons.Filled.Download,
+                                onClick = { downloads.onDownloadAll(available) },
+                            ),
+                        )
+                    }
                     if (playlist?.remote != null) {
                         add(
                             ExpressiveMenuAction(
