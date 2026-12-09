@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/branding/play-store-icon-512.png" alt="Sonvra" width="128" height="128">
+</p>
+
 # Sonvra
 
 Sonvra is an Android music player written in Kotlin and Jetpack Compose with Material 3. It plays local audio, Subsonic and OpenSubsonic servers, and public YouTube Music tracks through isolated source modules. It has no ads, analytics, or tracking SDKs.
