@@ -12,6 +12,7 @@ class AppVersionTest {
     fun derivesMonotonicVersionCodeFromSemver() {
         assertEquals(100, SemanticVersion.versionCode("0.1.0"))
         assertEquals(101, SemanticVersion.versionCode("0.1.1"))
+        assertEquals(200, SemanticVersion.versionCode("0.2.0"))
         assertEquals(1_000, SemanticVersion.versionCode("0.10.0"))
         assertEquals(10_203, SemanticVersion.versionCode("1.2.3"))
         assertEquals(20_000, SemanticVersion.versionCode("2.0.0"))
@@ -19,8 +20,8 @@ class AppVersionTest {
 
     @Test
     fun buildConfigMatchesSingleVersionSourceAndDerivedCode() {
-        assertEquals("0.1.0", BuildConfig.VERSION_NAME)
-        assertEquals(100, BuildConfig.VERSION_CODE)
+        val parsed = SemanticVersion.parseOrNull(BuildConfig.VERSION_NAME)
+        assertTrue("Expected valid semver BuildConfig.VERSION_NAME", parsed != null)
         assertEquals(
             SemanticVersion.versionCode(BuildConfig.VERSION_NAME),
             BuildConfig.VERSION_CODE,
