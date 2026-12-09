@@ -64,6 +64,7 @@ $AllowedPermissions = @(
     'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
     'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
     'android.permission.WAKE_LOCK',
+    'android.permission.MODIFY_AUDIO_SETTINGS',
     'android.permission.RECEIVE_BOOT_COMPLETED',
     'app.sonvra.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 )
