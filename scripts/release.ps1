@@ -285,6 +285,7 @@ function Resolve-CommitLabel([string]$Type, [string]$Scope) {
 }
 
 function Format-ReleaseNotesMarkdown {
+    [CmdletBinding()]
     param(
         [string]$ReleaseVersion,
         [string]$Hash,
@@ -310,7 +311,15 @@ function Format-ReleaseNotesMarkdown {
 
         if ($DropTypes -contains $type) { continue }
         if ($KeepTypes -notcontains $type) { continue }
-        if ($scope -and ($DocsScopes -contains $scope.ToLowerInvariant())) { continue }
+        if ($scope -and ($DocsScopes -contains $scope.ToLowerInvariant() -or $scope.ToLowerInvariant() -eq 'release')) { continue }
+        if ($message -match '(?i)\b(release[- ]notes?|release[- ]tooling|release[- ]script)\b') { continue }
+        if ($files.Count -gt 0) {
+            $nonTooling = @($files | Where-Object {
+                $n = ($_ -replace '\\', '/').Trim()
+                (-not (Test-IsDocsOrMetadataPath $n)) -and (-not ($n -like 'scripts/*'))
+            })
+            if ($nonTooling.Count -eq 0) { continue }
+        }
 
         $label = Resolve-CommitLabel -Type $type -Scope $scope
         $formattedMsg = Format-SentenceStart $message
@@ -320,6 +329,8 @@ function Format-ReleaseNotesMarkdown {
         $candidates += [PSCustomObject]@{
             Order    = $order
             Priority = $priority
+            Label    = $label
+            Message  = $formattedMsg
             Bullet   = "- **$($label):** $formattedMsg"
         }
         $order++
@@ -334,6 +345,19 @@ function Format-ReleaseNotesMarkdown {
         $candidates
     }
 
+    $seenPrefixes = @{}
+    foreach ($item in $chosen) {
+        $words = @($item.Message -split '\s+' | Where-Object { $_ -ne '' })
+        if ($words.Count -ge 2) {
+            $prefixKey = ($item.Label.ToLowerInvariant() + '|' + $words[0].ToLowerInvariant() + ' ' + $words[1].ToLowerInvariant())
+            if ($seenPrefixes.ContainsKey($prefixKey)) {
+                Write-Warning "Possible near-duplicate release note bullets for '$($item.Label)' starting with '$($words[0]) $($words[1])':`n  1) $($seenPrefixes[$prefixKey])`n  2) $($item.Bullet)"
+            } else {
+                $seenPrefixes[$prefixKey] = $item.Bullet
+            }
+        }
+    }
+
     $hashDisplay = if ($Hash) { $Hash } else { '<pending-build>' }
     $lines = @(
         "![Sonvra]($BannerUrl)",
@@ -341,6 +365,7 @@ function Format-ReleaseNotesMarkdown {
         "## Sonvra v$ReleaseVersion",
         '',
         "**Download:** ``sonvra-v$ReleaseVersion.apk``",
+        '',
         "**SHA-256:** ``$hashDisplay``",
         '',
         '### Changes'
@@ -411,6 +436,9 @@ if ($Command -eq 'selftest') {
         [PSCustomObject]@{ Subject = 'build(gradle): update wrapper'; Files = @('gradle/wrapper/gradle-wrapper.properties') },
         [PSCustomObject]@{ Subject = 'ci: skip'; Files = @('scripts/release.ps1') },
         [PSCustomObject]@{ Subject = 'style(ui): format'; Files = @('app/A.kt') },
+        [PSCustomObject]@{ Subject = 'feat(update): parse markdown and legacy release notes cleanly'; Files = @('core/data/Parser.kt') },
+        [PSCustomObject]@{ Subject = 'feat(release): add publish helper'; Files = @('scripts/release.ps1') },
+        [PSCustomObject]@{ Subject = 'fix(tools): tweak helper'; Files = @('scripts/release.ps1') },
         [PSCustomObject]@{ Subject = 'feat(ytmusic): browse charts in Indonesia.'; Files = @('innertube/Browse.kt') },
         [PSCustomObject]@{ Subject = 'fix(playback): fix the seekbar jumping to the end.'; Files = @('app/NowPlaying.kt') },
         [PSCustomObject]@{ Subject = 'perf(downloads): speed up chunked Range transfers'; Files = @('core/data/Downloader.kt') },
@@ -424,6 +452,7 @@ if ($Command -eq 'selftest') {
         '## Sonvra v0.2.0',
         '',
         '**Download:** `sonvra-v0.2.0.apk`',
+        '',
         '**SHA-256:** `abc123`',
         '',
         '### Changes',
@@ -444,25 +473,36 @@ if ($Command -eq 'selftest') {
         Fail 'selftest failed: basic filtering/formatting mismatch.'
     }
 
+    # Test near-duplicate warning when two bullets share the same label and first two words.
+    $dupCommits = @(
+        [PSCustomObject]@{ Subject = 'feat(library): like songs from home'; Files = @('app/Home.kt') },
+        [PSCustomObject]@{ Subject = 'feat(library): like songs from track menu'; Files = @('app/Menu.kt') }
+    )
+    $dupWarnings = $null
+    $null = Format-ReleaseNotesMarkdown -ReleaseVersion '0.2.0' -Hash 'abc123' -PrevTag 'v0.1.0' -Commits $dupCommits -WarningVariable dupWarnings -WarningAction SilentlyContinue
+    if (-not $dupWarnings -or $dupWarnings.Count -lt 1) {
+        Fail 'selftest failed: expected near-duplicate warning when two bullets share label and first two words.'
+    }
+
     # Test first release omits Full changelog and caps >10 prioritizing feat/perf while preserving newest-first order.
     $many = @()
     for ($i = 1; $i -le 12; $i++) {
         $t = if ($i -le 6) { 'fix' } else { 'feat' }
-        $many += [PSCustomObject]@{ Subject = "${t}(nav): change $i"; Files = @("app/F$i.kt") }
+        $many += [PSCustomObject]@{ Subject = "${t}(nav): item${i} change"; Files = @("app/F$i.kt") }
     }
     $capped = Format-ReleaseNotesMarkdown -ReleaseVersion '0.1.0' -Hash 'deadbeef' -PrevTag '' -Commits $many
     if ($capped -match 'Full changelog:') { Fail 'selftest failed: first release must omit Full changelog.' }
     $bulletLines = @($capped -split "`n" | Where-Object { $_ -like '- **Navigation:** *' })
     if ($bulletLines.Count -ne 10) { Fail "selftest failed: expected 10 bullets, got $($bulletLines.Count)." }
     # All 6 feat commits (7..12) plus the newest 4 fix commits (1..4), ordered newest-first (1,2,3,4,7,8,9,10,11,12).
-    $expectedOrder = @('1','2','3','4','7','8','9','10','11','12') | ForEach-Object { "- **Navigation:** Change $_" }
+    $expectedOrder = @('1','2','3','4','7','8','9','10','11','12') | ForEach-Object { "- **Navigation:** Item$_ change" }
     for ($k = 0; $k -lt 10; $k++) {
         if ($bulletLines[$k] -ne $expectedOrder[$k]) {
             Fail "selftest failed at index ${k}: expected '$($expectedOrder[$k])', got '$($bulletLines[$k])'."
         }
     }
 
-    Write-Host 'selftest PASSED (filtering, docs exclusion, scope labels, priority cap, first-release format).'
+    Write-Host 'selftest PASSED (filtering, docs/tooling exclusion, duplicate warning, scope labels, priority cap, first-release format).'
     exit 0
 }
 
