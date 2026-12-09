@@ -23,16 +23,14 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButtonShapes
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -41,7 +39,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -54,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
 import app.sonvra.core.designsystem.component.SonvraLoadingIndicator
 import app.sonvra.core.designsystem.theme.SonvraShapes
@@ -79,6 +75,8 @@ fun MiniPlayer(
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    @Suppress("UNUSED_VARIABLE")
+    val unusedProgress = progress
     val current = state.current ?: state.loadingTrack ?: return
     val loadingDescription = stringResource(R.string.player_loading_track, current.title)
     val dismissDescription = stringResource(R.string.player_dismiss)
@@ -87,6 +85,7 @@ fun MiniPlayer(
     var widthPx by remember { mutableFloatStateOf(0f) }
     var dragX by remember { mutableFloatStateOf(0f) }
     val fadeSpan = widthPx.coerceAtLeast(1f)
+    val artworkShape = MaterialShapes.Cookie9Sided.toShape()
 
     Surface(
         onClick = onExpand,
@@ -118,133 +117,99 @@ fun MiniPlayer(
                         }
                     }
                 },
-            ),
-        shape = RectangleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp,
-    ) {
-        Column {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
             )
-            Row(
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Small,
+            ),
+        shape = SonvraShapes.Pill,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = SonvraSpacing.Small,
+                    vertical = SonvraSpacing.Small,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall),
+        ) {
+            TrackArtwork(
+                artworkUri = current.artworkUri,
+                modifier = Modifier.size(SonvraSizes.Medium),
+                shape = artworkShape,
+                contentDescription = "${current.title} by ${current.artist}",
+            )
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = SonvraSpacing.Medium,
-                        end = SonvraSpacing.Medium,
-                        top = SonvraSpacing.Small,
-                        bottom = SonvraSpacing.ExtraSmall,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall),
+                    .weight(1f)
+                    .padding(horizontal = SonvraSpacing.Small),
             ) {
-                TrackArtwork(
-                    artworkUri = current.artworkUri,
-                    modifier = Modifier.size(SonvraSizes.Medium),
-                    shape = SonvraShapes.Small,
-                    contentDescription = "${current.title} by ${current.artist}",
+                Text(
+                    text = current.title,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = SonvraSpacing.Small),
-                ) {
-                    Text(
-                        text = current.title,
-                        style = MaterialTheme.typography.titleMediumEmphasized,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = current.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                MiniTransportAction(
-                    icon = Icons.Filled.SkipPrevious,
-                    contentDescription = stringResource(R.string.player_previous),
-                    onClick = actions.onPrevious,
-                )
-                if (state.loading) {
-                    Box(
-                        modifier = Modifier
-                            .size(SonvraSizes.MiniPlay)
-                            .semantics { contentDescription = loadingDescription },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SonvraLoadingIndicator(modifier = Modifier.size(SonvraSizes.ExtraSmall))
-                    }
-                } else {
-                    FilledIconButton(
-                        onClick = actions.onTogglePlayPause,
-                        shapes = IconButtonShapes(
-                            shape = animatedPlayPauseShape(state.isPlaying, SonvraSizes.MiniPlay),
-                            pressedShape = SonvraShapes.Small,
-                        ),
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                        modifier = Modifier.size(SonvraSizes.MiniPlay),
-                    ) {
-                        Icon(
-                            imageVector = if (state.isPlaying) {
-                                Icons.Filled.Pause
-                            } else {
-                                Icons.Filled.PlayArrow
-                            },
-                            contentDescription = stringResource(
-                                if (state.isPlaying) R.string.player_pause else R.string.player_play,
-                            ),
-                            modifier = Modifier.size(SonvraSizes.GlyphLarge),
-                        )
-                    }
-                }
-                MiniTransportAction(
-                    icon = Icons.Filled.SkipNext,
-                    contentDescription = stringResource(R.string.player_next),
-                    onClick = actions.onNext,
+                Text(
+                    text = current.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            MiniPlayerProgressBar(
-                progress = progress,
-                loading = state.loading,
+            MiniTransportAction(
+                icon = Icons.Filled.SkipPrevious,
+                contentDescription = stringResource(R.string.player_previous),
+                onClick = actions.onPrevious,
+            )
+            if (state.loading) {
+                Box(
+                    modifier = Modifier
+                        .size(SonvraSizes.Medium)
+                        .semantics { contentDescription = loadingDescription },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SonvraLoadingIndicator(modifier = Modifier.size(SonvraSizes.ExtraSmall))
+                }
+            } else {
+                FilledIconButton(
+                    onClick = actions.onTogglePlayPause,
+                    shapes = IconButtonShapes(
+                        shape = animatedPlayPauseShape(state.isPlaying, SonvraSizes.Medium),
+                        pressedShape = SonvraShapes.Small,
+                    ),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier.size(SonvraSizes.Medium),
+                ) {
+                    Icon(
+                        imageVector = if (state.isPlaying) {
+                            Icons.Filled.Pause
+                        } else {
+                            Icons.Filled.PlayArrow
+                        },
+                        contentDescription = stringResource(
+                            if (state.isPlaying) R.string.player_pause else R.string.player_play,
+                        ),
+                        modifier = Modifier.size(SonvraSizes.GlyphLarge),
+                    )
+                }
+            }
+            MiniTransportAction(
+                icon = Icons.Filled.SkipNext,
+                contentDescription = stringResource(R.string.player_next),
+                onClick = actions.onNext,
             )
         }
     }
-}
-
-/** Isolates 100ms progress ticks so the MiniPlayer row never recomposes while playing. */
-@Composable
-private fun MiniPlayerProgressBar(
-    progress: StateFlow<PlaybackProgress>,
-    loading: Boolean,
-) {
-    if (loading) {
-        LinearWavyProgressIndicator(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SonvraSpacing.Small),
-        )
-        return
-    }
-    val playbackProgress by progress.collectAsStateWithLifecycle()
-    val fraction = if (playbackProgress.durationMs > 0L) {
-        (playbackProgress.positionMs.toFloat() / playbackProgress.durationMs).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    LinearWavyProgressIndicator(
-        progress = { fraction },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(SonvraSpacing.Small),
-    )
 }
 
 @Composable
@@ -260,7 +225,7 @@ private fun MiniTransportAction(
             pressedShape = SonvraShapes.Small,
         ),
         colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.14f),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
         modifier = Modifier.size(SonvraSizes.MiniTransport),

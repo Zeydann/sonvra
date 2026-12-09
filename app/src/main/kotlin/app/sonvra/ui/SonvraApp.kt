@@ -478,11 +478,10 @@ private fun MainScaffold(
         val playerVisible = playbackState.current != null || playbackState.loading
         val navAnimations = remember { ValueAnimator.areAnimatorsEnabled() }
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Column(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
                 startDestination = HomeRoute,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 enterTransition = { enter(navAnimations) },
                 exitTransition = { exit(navAnimations) },
                 popEnterTransition = { popEnter(navAnimations) },
@@ -860,6 +859,7 @@ private fun MainScaffold(
                 visible = playerVisible,
                 enter = PlayerTransitions.miniPlayerEnter(navAnimations),
                 exit = PlayerTransitions.miniPlayerExit(navAnimations),
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
                 label = "mini-player",
             ) {
                 MiniPlayer(
@@ -869,12 +869,11 @@ private fun MainScaffold(
                     onExpand = onExpandPlayer,
                 )
             }
-            }
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(androidx.compose.ui.Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = if (playerVisible) 88.dp else 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = if (playerVisible) 96.dp else 16.dp),
             )
         }
     }
