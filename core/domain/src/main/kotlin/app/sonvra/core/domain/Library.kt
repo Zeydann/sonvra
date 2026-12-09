@@ -54,6 +54,13 @@ interface LibraryRepository {
     suspend fun searchNow(query: String, limit: Int): List<Track>
     suspend fun setFavorite(trackId: String, favorite: Boolean)
 
+    /**
+     * Likes or unlikes any track. Device library rows flip their stored flag;
+     * a remote track is remembered as a favorite snapshot so the Liked list can
+     * replay it later.
+     */
+    suspend fun setFavorite(track: Track, favorite: Boolean)
+
     /** Re-reads MediaStore. Always performs a scan. */
     suspend fun scan(): LibraryScanResult
 

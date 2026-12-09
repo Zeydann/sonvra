@@ -22,8 +22,9 @@ import app.sonvra.core.data.source.SourceTrackEntity
         SourceTrackEntity::class,
         HomeCacheEntity::class,
         DownloadEntity::class,
+        FavoriteTrackEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class SonvraDatabase : RoomDatabase() {
@@ -35,4 +36,5 @@ abstract class SonvraDatabase : RoomDatabase() {
     abstract fun sourceTrackDao(): SourceTrackDao
     abstract fun homeCacheDao(): HomeCacheDao
     abstract fun downloadDao(): DownloadDao
+    abstract fun favoriteTrackDao(): FavoriteTrackDao
 }

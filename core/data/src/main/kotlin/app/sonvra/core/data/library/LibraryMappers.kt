@@ -53,6 +53,31 @@ internal fun ArtistRow.toDomain(): Artist = Artist(
     trackCount = trackCount,
 )
 
+internal fun FavoriteTrackEntity.toDomain(): Track = Track(
+    id = trackId,
+    title = title,
+    artist = artist,
+    album = album,
+    durationMs = durationMs,
+    artworkUri = artworkUri,
+    mimeType = mimeType,
+    sourceId = sourceId,
+    isFavorite = true,
+)
+
+internal fun Track.toFavoriteEntity(addedAtMs: Long): FavoriteTrackEntity =
+    FavoriteTrackEntity(
+        sourceId = sourceId,
+        trackId = id,
+        title = title,
+        artist = artist,
+        album = album,
+        durationMs = durationMs,
+        artworkUri = artworkUri,
+        mimeType = mimeType,
+        addedAtMs = addedAtMs,
+    )
+
 internal fun ScannedTrack.toEntity(scanToken: Long, isFavorite: Boolean): LibraryTrackEntity =
     LibraryTrackEntity(
         id = id,

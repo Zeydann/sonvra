@@ -259,4 +259,23 @@ object SonvraMigrations {
             )
         }
     }
+
+    /** v10 stores liked songs from remote sources, which have no library row. */
+    val MIGRATION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `favorite_tracks` (" +
+                    "`sourceId` TEXT NOT NULL, " +
+                    "`trackId` TEXT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`artist` TEXT NOT NULL, " +
+                    "`album` TEXT, " +
+                    "`durationMs` INTEGER NOT NULL, " +
+                    "`artworkUri` TEXT, " +
+                    "`mimeType` TEXT, " +
+                    "`addedAtMs` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`sourceId`, `trackId`))",
+            )
+        }
+    }
 }

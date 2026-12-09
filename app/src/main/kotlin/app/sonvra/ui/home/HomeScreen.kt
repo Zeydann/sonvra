@@ -26,9 +26,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -108,6 +110,7 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
     onOpenAlbum: (HomeAlbum) -> Unit,
     onOpenMoodQuery: (String) -> Unit,
     onShowAll: () -> Unit,
@@ -208,6 +211,7 @@ fun HomeScreen(
                         useQuickPicksPager = section.id == firstDenseAuthId,
                         onPlayTracks = onPlayTracks,
                         onAddToPlaylist = onAddToPlaylist,
+                        onToggleFavorite = onToggleFavorite,
                         onOpenAlbum = onOpenAlbum,
                         onMoodQuery = onOpenMoodQuery,
                         onShowAll = onShowAll,
@@ -241,6 +245,7 @@ private fun HomeSectionView(
     useQuickPicksPager: Boolean,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
     onOpenAlbum: (HomeAlbum) -> Unit,
     onMoodQuery: (String) -> Unit,
     onShowAll: () -> Unit,
@@ -262,7 +267,7 @@ private fun HomeSectionView(
                 section.tracks.isNotEmpty() -> {
                     SectionHeader(title = heading)
                     if (useQuickPicksPager) {
-                        RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist)
+                        RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist, onToggleFavorite)
                     } else {
                         TrackCardRow(section.tracks, onPlayTracks)
                     }
@@ -297,7 +302,7 @@ private fun HomeSectionView(
 
         HomeSectionType.RECENTS -> if (section.tracks.isNotEmpty()) {
             SectionHeader(title = stringResource(R.string.home_recents_title))
-            RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist)
+            RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist, onToggleFavorite)
         }
 
         HomeSectionType.ALBUMS -> if (section.albums.isNotEmpty()) {
@@ -525,6 +530,7 @@ private fun RecentsPager(
     tracks: List<HomeTrack>,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
 ) {
     val domainTracks = remember(tracks) { tracks.map { it.track } }
     val pageSlices = remember(tracks) { tracks.chunked(RECENTS_ROWS) }
@@ -549,6 +555,7 @@ private fun RecentsPager(
                     onPlayTracks = onPlayTracks,
                     tracks = domainTracks,
                     onAddToPlaylist = onAddToPlaylist,
+                    onToggleFavorite = onToggleFavorite,
                     shape = groupedItemShape(localIndex, slice.size),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -566,6 +573,7 @@ private fun RecentCell(
     tracks: List<Track>,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
     shape: androidx.compose.ui.graphics.Shape = SonvraShapes.Card,
     modifier: Modifier = Modifier,
 ) {
@@ -598,12 +606,20 @@ private fun RecentCell(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        TrackOverflow(track = track, onAddToPlaylist = onAddToPlaylist)
+        TrackOverflow(
+            track = track,
+            onAddToPlaylist = onAddToPlaylist,
+            onToggleFavorite = onToggleFavorite,
+        )
     }
 }
 
 @Composable
-private fun TrackOverflow(track: Track, onAddToPlaylist: (Track) -> Unit) {
+private fun TrackOverflow(
+    track: Track,
+    onAddToPlaylist: (Track) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     IconButton(
         onClick = { open = true },
@@ -621,6 +637,21 @@ private fun TrackOverflow(track: Track, onAddToPlaylist: (Track) -> Unit) {
             title = track.title,
             subtitle = track.artist,
             actions = listOf(
+                ExpressiveMenuAction(
+                    label = stringResource(
+                        if (track.isFavorite) {
+                            R.string.library_favorite_remove
+                        } else {
+                            R.string.library_favorite_add
+                        },
+                    ),
+                    icon = if (track.isFavorite) {
+                        Icons.Filled.Favorite
+                    } else {
+                        Icons.Outlined.FavoriteBorder
+                    },
+                    onClick = { onToggleFavorite(track) },
+                ),
                 ExpressiveMenuAction(
                     label = stringResource(R.string.playlist_add_to),
                     icon = Icons.AutoMirrored.Filled.PlaylistAdd,
@@ -1021,6 +1052,7 @@ private fun HomeScreenPreview() {
             onRefresh = {},
             onPlayTracks = { _, _ -> },
             onAddToPlaylist = {},
+            onToggleFavorite = {},
             onOpenAlbum = {},
             onOpenMoodQuery = {},
             onShowAll = {},
@@ -1044,6 +1076,7 @@ private fun HomePermissionPreview() {    SonvraTheme(darkTheme = false, dynamicC
             onRefresh = {},
             onPlayTracks = { _, _ -> },
             onAddToPlaylist = {},
+            onToggleFavorite = {},
             onOpenAlbum = {},
             onOpenMoodQuery = {},
             onShowAll = {},
@@ -1107,6 +1140,7 @@ private fun HomeAuthenticatedPreviewContent(dark: Boolean) {
             onRefresh = {},
             onPlayTracks = { _, _ -> },
             onAddToPlaylist = {},
+            onToggleFavorite = {},
             onOpenAlbum = {},
             onOpenMoodQuery = {},
             onShowAll = {},

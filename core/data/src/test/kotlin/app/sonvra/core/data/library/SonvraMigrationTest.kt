@@ -1,10 +1,11 @@
-package app.sonvra.core.data.library
+﻿package app.sonvra.core.data.library
 
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.sonvra.core.data.download.DownloadEntity
 import app.sonvra.core.data.source.SourceEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -80,6 +81,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
                 SonvraMigrations.MIGRATION_8_9,
+                SonvraMigrations.MIGRATION_9_10,
             )
             .allowMainThreadQueries()
             .build()
@@ -262,6 +264,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
                 SonvraMigrations.MIGRATION_8_9,
+                SonvraMigrations.MIGRATION_9_10,
             )
             .allowMainThreadQueries()
             .build()
@@ -475,6 +478,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
                 SonvraMigrations.MIGRATION_8_9,
+                SonvraMigrations.MIGRATION_9_10,
             )
             .allowMainThreadQueries()
             .build()
@@ -717,6 +721,7 @@ class SonvraMigrationTest {
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
                 SonvraMigrations.MIGRATION_8_9,
+                SonvraMigrations.MIGRATION_9_10,
             )
             .allowMainThreadQueries()
             .build()
@@ -751,6 +756,22 @@ class SonvraMigrationTest {
         val info = db.playlistDao().playlistById(imported)
         assertEquals("YOUTUBE_ACCOUNT", info?.remoteSource)
         assertEquals("PL1", info?.remotePlaylistId)
+
+        // v10 adds the remote favorites table; it is writable after migrating.
+        db.favoriteTrackDao().upsert(
+            FavoriteTrackEntity(
+                sourceId = "ytmusic",
+                trackId = "vid-1",
+                title = "Remote Song",
+                artist = "Artist",
+                album = "Album",
+                durationMs = 2_000L,
+                artworkUri = null,
+                mimeType = null,
+                addedAtMs = 30L,
+            ),
+        )
+        assertEquals(1, db.favoriteTrackDao().observeAll().first().size)
 
         db.close()
         context.deleteDatabase(name)

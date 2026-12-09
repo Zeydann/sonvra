@@ -48,6 +48,7 @@ object LibraryDatabaseModule {
                 SonvraMigrations.MIGRATION_6_7,
                 SonvraMigrations.MIGRATION_7_8,
                 SonvraMigrations.MIGRATION_8_9,
+                SonvraMigrations.MIGRATION_9_10,
             )
             .build()
 
@@ -74,6 +75,10 @@ object LibraryDatabaseModule {
 
     @Provides
     fun provideDownloadDao(database: SonvraDatabase): DownloadDao = database.downloadDao()
+
+    @Provides
+    fun provideFavoriteTrackDao(database: SonvraDatabase): FavoriteTrackDao =
+        database.favoriteTrackDao()
 }
 
 @Module

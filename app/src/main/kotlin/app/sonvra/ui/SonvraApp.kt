@@ -480,6 +480,7 @@ private fun MainScaffold(
                         onRefresh = homeViewModel::refresh,
                         onPlayTracks = actions.onPlayTracks,
                         onAddToPlaylist = onAddToPlaylist,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
                         onOpenAlbum = { album ->
                             navController.navigate(
                                 RemoteAlbumRoute(album.sourceId, album.id),

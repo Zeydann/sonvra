@@ -310,6 +310,7 @@ class DefaultHomeFeedRepositoryTest {
         override suspend fun track(id: String): Track? = null
         override suspend fun searchNow(query: String, limit: Int): List<Track> = emptyList()
         override suspend fun setFavorite(trackId: String, favorite: Boolean) = Unit
+        override suspend fun setFavorite(track: Track, favorite: Boolean) = Unit
         override suspend fun scan(): LibraryScanResult = LibraryScanResult(permissionGranted = true)
         override suspend fun ensureFresh() = Unit
     }

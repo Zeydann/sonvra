@@ -1,4 +1,4 @@
-package app.sonvra.core.data.home
+﻿package app.sonvra.core.data.home
 
 import android.content.Context
 import androidx.room.Room
@@ -40,7 +40,7 @@ class HomeCacheIsolationTest {
         v8.close()
 
         val db = Room.databaseBuilder(context, SonvraDatabase::class.java, name)
-            .addMigrations(SonvraMigrations.MIGRATION_8_9)
+            .addMigrations(SonvraMigrations.MIGRATION_8_9, SonvraMigrations.MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
 

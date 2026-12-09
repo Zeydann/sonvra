@@ -254,7 +254,7 @@ class LibraryViewModel @Inject constructor(
 
     fun toggleFavorite(track: Track) {
         viewModelScope.launch {
-            repository.setFavorite(track.id, !track.isFavorite)
+            repository.setFavorite(track, !track.isFavorite)
         }
     }
 

@@ -7,11 +7,13 @@ import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.LibraryRepository
 import app.sonvra.core.domain.LibraryScanResult
 import app.sonvra.core.domain.LibraryView
+import app.sonvra.core.domain.LOCAL_SOURCE_ID
 import app.sonvra.core.domain.Track
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -24,6 +26,7 @@ class DefaultLibraryRepository @Inject constructor(
     private val scanner: LibraryScanner,
     private val playDao: TrackPlayDao,
     private val homeCacheDao: HomeCacheDao,
+    private val favoriteDao: FavoriteTrackDao,
 ) : LibraryRepository {
 
     private val scanMutex = Mutex()
@@ -50,8 +53,12 @@ class DefaultLibraryRepository @Inject constructor(
             LibraryViewLogic.artists(rows.map { it.toDomain() }, view)
         }
 
-    override fun favoriteTracks(): Flow<List<Track>> =
-        dao.observeFavorites().map { rows -> rows.map { it.toDomain() } }
+    override fun favoriteTracks(): Flow<List<Track>> = combine(
+        dao.observeFavorites().map { rows -> rows.map { it.toDomain() } },
+        favoriteDao.observeAll().map { rows -> rows.map { it.toDomain() } },
+    ) { local, remote ->
+        (local + remote).sortedBy { it.title.lowercase() }
+    }
 
     override fun downloadedTracks(): Flow<List<Track>> =
         dao.observeDownloads().map { rows -> rows.map { it.toDomain() } }
@@ -102,6 +109,16 @@ class DefaultLibraryRepository @Inject constructor(
 
     override suspend fun setFavorite(trackId: String, favorite: Boolean) {
         scanMutex.withLock { dao.setFavorite(trackId, favorite) }
+    }
+
+    override suspend fun setFavorite(track: Track, favorite: Boolean) {
+        if (track.sourceId == LOCAL_SOURCE_ID || track.sourceId.isBlank()) {
+            scanMutex.withLock { dao.setFavorite(track.id, favorite) }
+        } else if (favorite) {
+            favoriteDao.upsert(track.toFavoriteEntity(System.currentTimeMillis()))
+        } else {
+            favoriteDao.delete(track.sourceId, track.id)
+        }
     }
 
     override suspend fun scan(): LibraryScanResult = scanMutex.withLock { performScan() }
