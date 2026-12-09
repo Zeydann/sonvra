@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,6 +55,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -61,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +73,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -130,6 +135,7 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
     downloads: DownloadActions = DownloadActions(),
     transitionCornerRadius: androidx.compose.ui.unit.Dp = 0.dp,
+    interactive: Boolean = true,
 ) {
     val current = state.current
     val playbackProgress by progress.collectAsStateWithLifecycle()
@@ -146,63 +152,79 @@ fun NowPlayingScreen(
     }
 
     val transform = PlayerTransitions.backTransform(backProgress, transitionCornerRadius.value)
-    Surface(
-        modifier = modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                scaleX = transform.scale
-                scaleY = transform.scale
-                translationY = transform.translationDp.dp.toPx()
-            },
-        shape = if (transform.cornerDp > 0.5f) {
-            RoundedCornerShape(transform.cornerDp.dp)
-        } else {
-            RectangleShape
-        },
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
+    val containerShape = if (transform.cornerDp > 0.5f) {
+        RoundedCornerShape(transform.cornerDp.dp)
+    } else {
+        RectangleShape
+    }
+    // Only block pass-through touches while expanded so the exiting overlay
+    // never delays scrolls or tab taps on the scaffold underneath.
+    val touchBlocker = if (interactive) {
+        Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent()
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Box(
+            modifier = modifier
                 .fillMaxSize()
-                .safeDrawingPadding(),
+                .graphicsLayer {
+                    scaleX = transform.scale
+                    scaleY = transform.scale
+                    translationY = transform.translationDp.dp.toPx()
+                }
+                .clip(containerShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .then(touchBlocker),
         ) {
-            val layout = nowPlayingLayoutFor(maxWidth.value.toInt(), maxHeight.value.toInt())
-            if (layout == NowPlayingLayout.TwoPane) {
-                TwoPaneContent(
-                    state = state,
-                    current = current,
-                    playbackProgress = playbackProgress,
-                    actions = actions,
-                    lyricsState = lyricsState,
-                    lyricsPositionProvider = lyricsPositionProvider,
-                    showLyrics = showLyrics,
-                    showQueue = showQueue,
-                    onToggleLyrics = { showLyrics = !showLyrics; showQueue = false },
-                    onToggleQueue = { showQueue = !showQueue; showLyrics = false },
-                    onCollapse = onCollapse,
-                    onOpenStats = onOpenStats,
-                    onAddToPlaylist = onAddToPlaylist,
-                    downloads = downloads,
-                    onRetryLyrics = { current?.let(onRetryLyrics) },
-                )
-            } else {
-                PortraitContent(
-                    state = state,
-                    current = current,
-                    playbackProgress = playbackProgress,
-                    actions = actions,
-                    lyricsState = lyricsState,
-                    lyricsPositionProvider = lyricsPositionProvider,
-                    showLyrics = showLyrics,
-                    onToggleLyrics = { showLyrics = !showLyrics },
-                    onCollapse = onCollapse,
-                    onOpenQueue = onOpenQueue,
-                    onOpenStats = onOpenStats,
-                    onAddToPlaylist = onAddToPlaylist,
-                    downloads = downloads,
-                    onRetryLyrics = { current?.let(onRetryLyrics) },
-                )
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding(),
+            ) {
+                val layout = nowPlayingLayoutFor(maxWidth.value.toInt(), maxHeight.value.toInt())
+                if (layout == NowPlayingLayout.TwoPane) {
+                    TwoPaneContent(
+                        state = state,
+                        current = current,
+                        playbackProgress = playbackProgress,
+                        actions = actions,
+                        lyricsState = lyricsState,
+                        lyricsPositionProvider = lyricsPositionProvider,
+                        showLyrics = showLyrics,
+                        showQueue = showQueue,
+                        onToggleLyrics = { showLyrics = !showLyrics; showQueue = false },
+                        onToggleQueue = { showQueue = !showQueue; showLyrics = false },
+                        onCollapse = onCollapse,
+                        onOpenStats = onOpenStats,
+                        onAddToPlaylist = onAddToPlaylist,
+                        downloads = downloads,
+                        onRetryLyrics = { current?.let(onRetryLyrics) },
+                    )
+                } else {
+                    PortraitContent(
+                        state = state,
+                        current = current,
+                        playbackProgress = playbackProgress,
+                        actions = actions,
+                        lyricsState = lyricsState,
+                        lyricsPositionProvider = lyricsPositionProvider,
+                        showLyrics = showLyrics,
+                        onToggleLyrics = { showLyrics = !showLyrics },
+                        onCollapse = onCollapse,
+                        onOpenQueue = onOpenQueue,
+                        onOpenStats = onOpenStats,
+                        onAddToPlaylist = onAddToPlaylist,
+                        downloads = downloads,
+                        onRetryLyrics = { current?.let(onRetryLyrics) },
+                    )
+                }
             }
         }
     }

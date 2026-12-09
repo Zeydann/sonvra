@@ -271,9 +271,13 @@ fun SonvraApp(
             exit = PlayerTransitions.nowPlayingExit(playerAnimations),
             label = "now-playing",
         ) {
-            val cornerSpec: FiniteAnimationSpec<androidx.compose.ui.unit.Dp> = spatialSpec()
+            val enterCornerSpec: FiniteAnimationSpec<androidx.compose.ui.unit.Dp> = spatialSpec()
+            val exitCornerSpec: FiniteAnimationSpec<androidx.compose.ui.unit.Dp> =
+                PlayerTransitions.exitCornerSpec()
             val transitionCorner by transition.animateDp(
-                transitionSpec = { cornerSpec },
+                transitionSpec = {
+                    if (targetState == EnterExitState.Visible) enterCornerSpec else exitCornerSpec
+                },
                 label = "now-playing-corner",
             ) { state ->
                 PlayerTransitions.cornerRadiusDp(isVisible = state == EnterExitState.Visible)
@@ -300,6 +304,7 @@ fun SonvraApp(
                 downloads = downloadActions,
                 backProgress = backProgress,
                 transitionCornerRadius = if (playerAnimations) transitionCorner else 0.dp,
+                interactive = expanded,
                 onCollapse = { expanded = false },
                 onOpenQueue = { queueVisible = true },
                 onOpenStats = { statsVisible = true },

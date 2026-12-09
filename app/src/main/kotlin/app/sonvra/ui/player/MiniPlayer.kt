@@ -23,8 +23,11 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -114,25 +118,23 @@ fun MiniPlayer(
                         }
                     }
                 },
-            )
-            .padding(
-                start = SonvraSpacing.Medium,
-                end = SonvraSpacing.Medium,
-                top = SonvraSpacing.ExtraSmall,
-                bottom = SonvraSpacing.ExtraSmall,
             ),
-        shape = SonvraShapes.Floating,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 3.dp,
+        shape = RectangleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp,
     ) {
         Column {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        start = SonvraSpacing.Small,
-                        end = SonvraSpacing.Small,
-                        top = SonvraSpacing.ExtraSmall,
+                        start = SonvraSpacing.Medium,
+                        end = SonvraSpacing.Medium,
+                        top = SonvraSpacing.Small,
                         bottom = SonvraSpacing.ExtraSmall,
                     ),
                 verticalAlignment = Alignment.CenterVertically,

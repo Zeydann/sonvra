@@ -4,7 +4,9 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -33,6 +35,7 @@ internal object PlayerTransitions {
     const val PLAYER_COLLAPSED_SCALE = 0.88f
     const val PLAYER_ENTER_OFFSET_FRACTION = 0.22f
     const val PLAYER_EXIT_OFFSET_FRACTION = 0.24f
+    const val PLAYER_EXIT_MS = 160
     const val PLAYER_COLLAPSED_CORNER_DP = 28f
     const val PLAYER_SCRIM_ALPHA = 0.24f
 
@@ -86,18 +89,22 @@ internal object PlayerTransitions {
     @Composable
     fun nowPlayingExit(animationsEnabled: Boolean): ExitTransition {
         if (!animationsEnabled) return ExitTransition.None
-        val offsetSpec: FiniteAnimationSpec<IntOffset> = spatialSpec()
-        val scaleSpec: FiniteAnimationSpec<Float> = spatialSpec()
-        val alphaSpec: FiniteAnimationSpec<Float> = fastEffectsSpec()
+        // Deterministic exit avoids the long underdamped spring tail that kept
+        // the invisible overlay mounted and blocking touches underneath.
+        val exitOffsetSpec = tween<IntOffset>(PLAYER_EXIT_MS, easing = FastOutLinearInEasing)
+        val exitFloatSpec = tween<Float>(PLAYER_EXIT_MS, easing = FastOutLinearInEasing)
         return slideOutVertically(
-            animationSpec = offsetSpec,
+            animationSpec = exitOffsetSpec,
             targetOffsetY = { height -> (height * PLAYER_EXIT_OFFSET_FRACTION).roundToInt() },
         ) + scaleOut(
-            animationSpec = scaleSpec,
+            animationSpec = exitFloatSpec,
             targetScale = PLAYER_COLLAPSED_SCALE,
             transformOrigin = PlayerExpandOrigin,
-        ) + fadeOut(animationSpec = alphaSpec)
+        ) + fadeOut(animationSpec = exitFloatSpec)
     }
+
+    fun exitCornerSpec(): FiniteAnimationSpec<Dp> =
+        tween(PLAYER_EXIT_MS, easing = FastOutLinearInEasing)
 
     @Composable
     fun miniPlayerEnter(animationsEnabled: Boolean): EnterTransition {
