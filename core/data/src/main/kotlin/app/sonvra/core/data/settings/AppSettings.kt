@@ -1,5 +1,6 @@
 package app.sonvra.core.data.settings
 
+import app.sonvra.core.domain.EqualizerPreset
 import app.sonvra.core.domain.QualityLevel
 
 enum class ThemeMode {
@@ -30,4 +31,8 @@ data class AppSettings(
     val youtubeWebNoticeSeen: Boolean = false,
     /** Check GitHub releases at most once every 24 hours on startup (default ON). */
     val checkForUpdates: Boolean = true,
+    val equalizerEnabled: Boolean = false,
+    val equalizerPreset: EqualizerPreset = EqualizerPreset.FLAT,
+    /** One gain in dB per [app.sonvra.core.domain.EqualizerBands] anchor. */
+    val equalizerGainsDb: List<Float> = EqualizerPreset.FLAT.gainsDb,
 )

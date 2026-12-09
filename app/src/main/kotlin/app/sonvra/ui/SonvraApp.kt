@@ -144,6 +144,10 @@ fun SonvraApp(
     onDismissUpdate: () -> Unit = {},
     onSkipUpdateVersion: (String) -> Unit = {},
     onSimulateUpdate: (() -> Unit)? = null,
+    equalizerSupported: Boolean? = null,
+    onEqualizerEnabledChange: (Boolean) -> Unit = {},
+    onEqualizerPresetChange: (app.sonvra.core.domain.EqualizerPreset) -> Unit = {},
+    onEqualizerBandChange: (Int, Float) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -234,6 +238,10 @@ fun SonvraApp(
             onDismissUpdate = onDismissUpdate,
             onSkipUpdateVersion = onSkipUpdateVersion,
             onSimulateUpdate = onSimulateUpdate,
+            equalizerSupported = equalizerSupported,
+            onEqualizerEnabledChange = onEqualizerEnabledChange,
+            onEqualizerPresetChange = onEqualizerPresetChange,
+            onEqualizerBandChange = onEqualizerBandChange,
         )
 
         AnimatedVisibility(
@@ -406,6 +414,10 @@ private fun MainScaffold(
     onDismissUpdate: () -> Unit = {},
     onSkipUpdateVersion: (String) -> Unit = {},
     onSimulateUpdate: (() -> Unit)? = null,
+    equalizerSupported: Boolean? = null,
+    onEqualizerEnabledChange: (Boolean) -> Unit = {},
+    onEqualizerPresetChange: (app.sonvra.core.domain.EqualizerPreset) -> Unit = {},
+    onEqualizerBandChange: (Int, Float) -> Unit = { _, _ -> },
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -723,6 +735,10 @@ private fun MainScaffold(
                         onCheckForUpdatesNow = onCheckForUpdatesNow,
                         onSkipUpdateVersion = onSkipUpdateVersion,
                         onSimulateUpdate = onSimulateUpdate,
+                        equalizerSupported = equalizerSupported,
+                        onEqualizerEnabledChange = onEqualizerEnabledChange,
+                        onEqualizerPresetChange = onEqualizerPresetChange,
+                        onEqualizerBandChange = onEqualizerBandChange,
                     )
                     }
                 }

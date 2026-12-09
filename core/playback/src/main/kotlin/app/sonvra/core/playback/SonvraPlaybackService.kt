@@ -33,6 +33,9 @@ class SonvraPlaybackService : MediaSessionService() {
     @Named("playback")
     lateinit var okHttpClient: OkHttpClient
 
+    @Inject
+    lateinit var equalizerController: EqualizerController
+
     private lateinit var player: ExoPlayer
     private var mediaSession: MediaSession? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -71,6 +74,7 @@ class SonvraPlaybackService : MediaSessionService() {
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
             .build()
+        equalizerController.attach(player)
 
         restoreSnapshot()
 
@@ -134,6 +138,7 @@ class SonvraPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         saveSnapshot()
+        equalizerController.release()
         handler.removeCallbacks(saveTick)
         mediaSession?.run {
             player.release()

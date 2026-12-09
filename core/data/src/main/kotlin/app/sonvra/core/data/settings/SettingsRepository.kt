@@ -8,6 +8,10 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.sonvra.core.data.download.DownloadPreferences
+import app.sonvra.core.domain.EqualizerBands
+import app.sonvra.core.domain.EqualizerPreset
+import app.sonvra.core.domain.EqualizerSettings
+import app.sonvra.core.domain.EqualizerSettingsSource
 import app.sonvra.core.domain.LibraryFilter
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.LibrarySortField
@@ -26,7 +30,7 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) : DownloadPreferences {
+) : DownloadPreferences, EqualizerSettingsSource {
     val settings: Flow<AppSettings> = dataStore.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
@@ -51,9 +55,23 @@ class SettingsRepository @Inject constructor(
                 ytDownloadsNoticeSeen = preferences[Keys.ytDownloadsNoticeSeen] ?: false,
                 youtubeWebNoticeSeen = preferences[Keys.youtubeWebNoticeSeen] ?: false,
                 checkForUpdates = preferences[Keys.checkForUpdates] ?: true,
+                equalizerEnabled = preferences[Keys.equalizerEnabled] ?: false,
+                equalizerPreset = EqualizerPreset.parse(preferences[Keys.equalizerPreset]),
+                equalizerGainsDb = preferences[Keys.equalizerGains]
+                    ?.let(::parseGains)
+                    ?: EqualizerPreset.FLAT.gainsDb,
             )
         }
         .distinctUntilChanged()
+
+    /** Read-only view for the playback process, which cannot see DataStore. */
+    override val equalizerSettings: Flow<EqualizerSettings> = settings.map { value ->
+        EqualizerSettings(
+            enabled = value.equalizerEnabled,
+            preset = value.equalizerPreset,
+            gainsDb = value.equalizerGainsDb,
+        )
+    }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[Keys.themeMode] = mode.name }
@@ -118,6 +136,32 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.checkForUpdates] = enabled }
     }
 
+    suspend fun setEqualizerEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.equalizerEnabled] = enabled }
+    }
+
+    /** Selecting a preset also stores its gains, so one value drives the effect. */
+    suspend fun setEqualizerPreset(preset: EqualizerPreset) {
+        dataStore.edit {
+            it[Keys.equalizerPreset] = preset.name
+            it[Keys.equalizerGains] = formatGains(preset.gainsDb)
+        }
+    }
+
+    /** Moving one band switches to a custom curve; other bands stay as they are. */
+    suspend fun setEqualizerBand(index: Int, gainDb: Float) {
+        if (index !in EqualizerPreset.FLAT.gainsDb.indices) return
+        dataStore.edit { preferences ->
+            val current = preferences[Keys.equalizerGains]
+                ?.let(::parseGains)
+                ?: EqualizerPreset.FLAT.gainsDb
+            val gains = current.toMutableList()
+            gains[index] = gainDb.coerceIn(EqualizerBands.MinGainDb, EqualizerBands.MaxGainDb)
+            preferences[Keys.equalizerPreset] = EqualizerPreset.CUSTOM.name
+            preferences[Keys.equalizerGains] = formatGains(gains)
+        }
+    }
+
     suspend fun readUpdateCache(): UpdateCacheSnapshot {
         val prefs = dataStore.data
             .catch { error ->
@@ -176,6 +220,16 @@ class SettingsRepository @Inject constructor(
     private fun String.toQuality(): QualityLevel =
         QualityLevel.entries.firstOrNull { it.name == this } ?: QualityLevel.HIGH
 
+    private fun formatGains(gains: List<Float>): String =
+        gains.joinToString(",") { it.toString() }
+
+    private fun parseGains(raw: String): List<Float>? {
+        val gains = raw.split(',')
+            .mapNotNull { it.trim().toFloatOrNull() }
+        if (gains.size != EqualizerBands.AnchorFrequenciesHz.size) return null
+        return gains.map { it.coerceIn(EqualizerBands.MinGainDb, EqualizerBands.MaxGainDb) }
+    }
+
     fun libraryView(surface: LibrarySurface): Flow<LibraryView> = dataStore.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
@@ -233,6 +287,9 @@ class SettingsRepository @Inject constructor(
         val updateCachedVersion = stringPreferencesKey("update_cached_version")
         val updateCachedUrl = stringPreferencesKey("update_cached_url")
         val updateCachedNotes = stringPreferencesKey("update_cached_notes")
+        val equalizerEnabled = booleanPreferencesKey("equalizer_enabled")
+        val equalizerPreset = stringPreferencesKey("equalizer_preset")
+        val equalizerGains = stringPreferencesKey("equalizer_gains_db")
     }
 }
 

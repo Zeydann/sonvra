@@ -6,11 +6,13 @@ import app.sonvra.core.data.settings.AppSettings
 import app.sonvra.core.data.settings.SettingsRepository
 import app.sonvra.core.data.settings.ThemeMode
 import app.sonvra.core.data.update.UpdateRepository
+import app.sonvra.core.domain.EqualizerPreset
 import app.sonvra.core.domain.LyricsRepository
 import app.sonvra.core.domain.MusicRepository
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.Track
 import app.sonvra.core.domain.UpdateState
+import app.sonvra.core.playback.EqualizerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,9 +27,13 @@ class MainViewModel @Inject constructor(
     private val musicRepository: MusicRepository,
     private val lyricsRepository: LyricsRepository,
     private val updateRepository: UpdateRepository,
+    equalizerController: EqualizerController,
 ) : ViewModel() {
 
     val updateState: StateFlow<UpdateState> = updateRepository.state
+
+    /** `null` until the player has created an audio session. */
+    val equalizerSupported: StateFlow<Boolean?> = equalizerController.supported
 
     val supportsDebugUpdateSimulation: Boolean
         get() = updateRepository.supportsDebugSimulation
@@ -112,6 +118,18 @@ class MainViewModel @Inject constructor(
 
     fun setCheckForUpdates(enabled: Boolean) {
         viewModelScope.launch { updateRepository.setCheckForUpdates(enabled) }
+    }
+
+    fun setEqualizerEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setEqualizerEnabled(enabled) }
+    }
+
+    fun setEqualizerPreset(preset: EqualizerPreset) {
+        viewModelScope.launch { settingsRepository.setEqualizerPreset(preset) }
+    }
+
+    fun setEqualizerBand(index: Int, gainDb: Float) {
+        viewModelScope.launch { settingsRepository.setEqualizerBand(index, gainDb) }
     }
 
     fun checkForUpdatesNow() {

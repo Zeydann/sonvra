@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
             val lyricsState by lyricsViewModel.state.collectAsStateWithLifecycle()
             val downloads by downloadsViewModel.state.collectAsStateWithLifecycle()
             val updateState by mainViewModel.updateState.collectAsStateWithLifecycle()
+            val equalizerSupported by mainViewModel.equalizerSupported.collectAsStateWithLifecycle()
 
             // Rebuilt whenever the download rows change so every list gets the
             // current status without each row subscribing on its own.
@@ -130,6 +131,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         null
                     },
+                    equalizerSupported = equalizerSupported,
+                    onEqualizerEnabledChange = mainViewModel::setEqualizerEnabled,
+                    onEqualizerPresetChange = mainViewModel::setEqualizerPreset,
+                    onEqualizerBandChange = mainViewModel::setEqualizerBand,
                 )
             }
         }

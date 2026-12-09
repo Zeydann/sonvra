@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -86,6 +88,7 @@ import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.DownloadStorage
+import app.sonvra.core.domain.EqualizerPreset
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.UpdateConfig
 import app.sonvra.core.domain.UpdateErrorKind
@@ -131,6 +134,10 @@ fun SettingsScreen(
     onCheckForUpdatesNow: () -> Unit = {},
     onSkipUpdateVersion: (String) -> Unit = {},
     onSimulateUpdate: (() -> Unit)? = null,
+    equalizerSupported: Boolean? = null,
+    onEqualizerEnabledChange: (Boolean) -> Unit = {},
+    onEqualizerPresetChange: (EqualizerPreset) -> Unit = {},
+    onEqualizerBandChange: (Int, Float) -> Unit = { _, _ -> },
 ) {
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val snackbarHostState = remember { SnackbarHostState() }
@@ -141,6 +148,18 @@ fun SettingsScreen(
     var confirmClearDownloads by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var confirmWebDisconnect by remember { mutableStateOf(false) }
+    var equalizerOpen by remember { mutableStateOf(false) }
+
+    if (equalizerOpen) {
+        EqualizerDialog(
+            settings = settings,
+            supported = equalizerSupported,
+            onEnabledChange = onEqualizerEnabledChange,
+            onPresetChange = onEqualizerPresetChange,
+            onBandChange = onEqualizerBandChange,
+            onDismiss = { equalizerOpen = false },
+        )
+    }
 
     if (confirmWebDisconnect) {
         AlertDialog(
@@ -333,6 +352,27 @@ fun SettingsScreen(
                             top = SonvraSpacing.Small,
                         ),
                     )
+                }
+
+                item {
+                    SettingsSection(stringResource(R.string.settings_equalizer)) {
+                        SwitchSetting(
+                            icon = Icons.Filled.Equalizer,
+                            title = stringResource(R.string.settings_equalizer_enabled),
+                            description = stringResource(R.string.settings_equalizer_enabled_desc),
+                            checked = settings.equalizerEnabled,
+                            enabled = equalizerSupported != false,
+                            onCheckedChange = onEqualizerEnabledChange,
+                            shape = groupedItemShape(0, 2),
+                        )
+                        ActionSetting(
+                            icon = Icons.Filled.Tune,
+                            title = stringResource(R.string.settings_equalizer_preset),
+                            description = settings.equalizerPreset.label(),
+                            onClick = { equalizerOpen = true },
+                            shape = groupedItemShape(1, 2),
+                        )
+                    }
                 }
 
                 item {
