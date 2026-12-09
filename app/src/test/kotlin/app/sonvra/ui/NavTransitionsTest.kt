@@ -22,6 +22,7 @@ class NavTransitionsTest {
         assertFalse(NavTransitions.isTopLevelRoute(ArtistDetailRoute::class))
         assertFalse(NavTransitions.isTopLevelRoute(PlaylistDetailRoute::class))
         assertFalse(NavTransitions.isTopLevelRoute(SourcesRoute::class))
+        assertFalse(NavTransitions.isTopLevelRoute(EqualizerRoute::class))
         assertFalse(NavTransitions.isTopLevelRoute(SourceBrowseRoute::class))
         assertFalse(NavTransitions.isTopLevelRoute(YouTubeImportRoute::class))
     }

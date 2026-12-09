@@ -251,6 +251,9 @@
     <string name="settings_equalizer_enabled_desc">Shape playback with five tone bands</string>
     <string name="settings_equalizer_preset">Preset</string>
     <string name="settings_equalizer_unavailable">This device does not expose an equalizer. Start playback and try again.</string>
+    <string name="settings_equalizer_reset">Reset to flat</string>
+    <string name="settings_equalizer_curve">Frequency curve</string>
+    <string name="settings_equalizer_bands">Tone bands</string>
     <string name="settings_equalizer_done">Done</string>
     <string name="equalizer_preset_flat">Flat</string>
     <string name="equalizer_preset_bass">Bass boost</string>

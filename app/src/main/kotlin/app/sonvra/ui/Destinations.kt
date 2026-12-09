@@ -44,6 +44,9 @@ data class YouTubeImportRoute(
 data object SourcesRoute
 
 @Serializable
+data object EqualizerRoute
+
+@Serializable
 data class SourceBrowseRoute(
     val sourceId: String,
     val kind: String,

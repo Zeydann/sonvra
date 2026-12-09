@@ -98,6 +98,7 @@ import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.downloads.DownloadsUiState
 import app.sonvra.ui.player.QueueSheet
 import app.sonvra.ui.search.SearchScreen
+import app.sonvra.ui.settings.EqualizerScreen
 import app.sonvra.ui.settings.SettingsScreen
 import app.sonvra.ui.settings.YouTubeAccountViewModel
 import app.sonvra.ui.settings.YouTubeLoginActivity
@@ -737,9 +738,20 @@ private fun MainScaffold(
                         onSimulateUpdate = onSimulateUpdate,
                         equalizerSupported = equalizerSupported,
                         onEqualizerEnabledChange = onEqualizerEnabledChange,
-                        onEqualizerPresetChange = onEqualizerPresetChange,
-                        onEqualizerBandChange = onEqualizerBandChange,
+                        onOpenEqualizer = { navController.navigate(EqualizerRoute) },
                     )
+                    }
+                }
+                composable<EqualizerRoute> {
+                    NavPage {
+                        EqualizerScreen(
+                            settings = settings,
+                            supported = equalizerSupported,
+                            onEnabledChange = onEqualizerEnabledChange,
+                            onPresetChange = onEqualizerPresetChange,
+                            onBandChange = onEqualizerBandChange,
+                            onBack = { navController.popBackStack() },
+                        )
                     }
                 }
                 composable<YouTubeImportRoute> { entry ->

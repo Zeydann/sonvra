@@ -88,7 +88,6 @@ import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.DownloadStorage
-import app.sonvra.core.domain.EqualizerPreset
 import app.sonvra.core.domain.QualityLevel
 import app.sonvra.core.domain.UpdateConfig
 import app.sonvra.core.domain.UpdateErrorKind
@@ -136,8 +135,7 @@ fun SettingsScreen(
     onSimulateUpdate: (() -> Unit)? = null,
     equalizerSupported: Boolean? = null,
     onEqualizerEnabledChange: (Boolean) -> Unit = {},
-    onEqualizerPresetChange: (EqualizerPreset) -> Unit = {},
-    onEqualizerBandChange: (Int, Float) -> Unit = { _, _ -> },
+    onOpenEqualizer: () -> Unit = {},
 ) {
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val snackbarHostState = remember { SnackbarHostState() }
@@ -148,18 +146,6 @@ fun SettingsScreen(
     var confirmClearDownloads by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var confirmWebDisconnect by remember { mutableStateOf(false) }
-    var equalizerOpen by remember { mutableStateOf(false) }
-
-    if (equalizerOpen) {
-        EqualizerDialog(
-            settings = settings,
-            supported = equalizerSupported,
-            onEnabledChange = onEqualizerEnabledChange,
-            onPresetChange = onEqualizerPresetChange,
-            onBandChange = onEqualizerBandChange,
-            onDismiss = { equalizerOpen = false },
-        )
-    }
 
     if (confirmWebDisconnect) {
         AlertDialog(
@@ -369,7 +355,7 @@ fun SettingsScreen(
                             icon = Icons.Filled.Tune,
                             title = stringResource(R.string.settings_equalizer_preset),
                             description = settings.equalizerPreset.label(),
-                            onClick = { equalizerOpen = true },
+                            onClick = onOpenEqualizer,
                             shape = groupedItemShape(1, 2),
                         )
                     }
