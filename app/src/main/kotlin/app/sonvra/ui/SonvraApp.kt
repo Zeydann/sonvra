@@ -11,14 +11,13 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,10 +80,14 @@ import app.sonvra.ui.library.PlaylistDetailScreen
 import app.sonvra.ui.library.PlaylistDetailUiState
 import app.sonvra.ui.library.PlaylistViewModel
 import app.sonvra.ui.library.SearchUiState
+import app.sonvra.core.designsystem.theme.effectsSpec
+import app.sonvra.core.designsystem.theme.fastEffectsSpec
+import app.sonvra.core.designsystem.theme.spatialSpec
 import app.sonvra.ui.player.MiniPlayer
 import app.sonvra.ui.player.LyricsUiState
 import app.sonvra.ui.player.NowPlayingScreen
 import app.sonvra.ui.player.PlaybackActions
+import app.sonvra.ui.player.PlayerTransitions
 import app.sonvra.ui.player.StatsForNerdsSheet
 import app.sonvra.ui.player.playbackIssueText
 import app.sonvra.ui.sources.BrowseViewModel
@@ -246,29 +249,35 @@ fun SonvraApp(
         )
 
         AnimatedVisibility(
+            visible = expanded && playerAnimations,
+            enter = fadeIn(animationSpec = effectsSpec()),
+            exit = fadeOut(animationSpec = fastEffectsSpec()),
+            label = "now-playing-scrim",
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        MaterialTheme.colorScheme.scrim.copy(
+                            alpha = PlayerTransitions.PLAYER_SCRIM_ALPHA,
+                        ),
+                    ),
+            )
+        }
+
+        AnimatedVisibility(
             visible = expanded,
-            enter = if (!playerAnimations) {
-                EnterTransition.None
-            } else {
-                slideInVertically(
-                    animationSpec = tween(280, easing = FastOutSlowInEasing),
-                    initialOffsetY = { height -> height / 3 },
-                ) + fadeIn(
-                    animationSpec = tween(180, easing = FastOutSlowInEasing),
-                )
-            },
-            exit = if (!playerAnimations) {
-                ExitTransition.None
-            } else {
-                slideOutVertically(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    targetOffsetY = { height -> height / 3 },
-                ) + fadeOut(
-                    animationSpec = tween(160, easing = FastOutSlowInEasing),
-                )
-            },
+            enter = PlayerTransitions.nowPlayingEnter(playerAnimations),
+            exit = PlayerTransitions.nowPlayingExit(playerAnimations),
             label = "now-playing",
         ) {
+            val cornerSpec: FiniteAnimationSpec<androidx.compose.ui.unit.Dp> = spatialSpec()
+            val transitionCorner by transition.animateDp(
+                transitionSpec = { cornerSpec },
+                label = "now-playing-corner",
+            ) { state ->
+                PlayerTransitions.cornerRadiusDp(isVisible = state == EnterExitState.Visible)
+            }
             // Registered inside the overlay after MainScaffold/NavHost so expanding the
             // player always places its back handler on top of the dispatcher stack:
             // one back gesture collapses the player while preserving the active route.
@@ -290,6 +299,7 @@ fun SonvraApp(
                 lyricsState = lyricsState,
                 downloads = downloadActions,
                 backProgress = backProgress,
+                transitionCornerRadius = if (playerAnimations) transitionCorner else 0.dp,
                 onCollapse = { expanded = false },
                 onOpenQueue = { queueVisible = true },
                 onOpenStats = { statsVisible = true },
@@ -841,7 +851,12 @@ private fun MainScaffold(
                     }
                 }
             }
-            if (playerVisible) {
+            AnimatedVisibility(
+                visible = playerVisible,
+                enter = PlayerTransitions.miniPlayerEnter(navAnimations),
+                exit = PlayerTransitions.miniPlayerExit(navAnimations),
+                label = "mini-player",
+            ) {
                 MiniPlayer(
                     state = playbackState,
                     progress = progress,

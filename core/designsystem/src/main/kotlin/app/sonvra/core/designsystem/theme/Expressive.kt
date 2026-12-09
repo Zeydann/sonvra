@@ -166,7 +166,15 @@ fun <T> spatialSpec(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.defau
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
+fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.slowSpatialSpec()
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 fun <T> effectsSpec(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.defaultEffectsSpec()
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.fastEffectsSpec()
 
 /**
  * Circle (playing) -> rounded square (paused/pressed) corner morph using the

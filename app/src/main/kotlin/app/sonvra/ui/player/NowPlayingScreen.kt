@@ -129,6 +129,7 @@ fun NowPlayingScreen(
     onRetryLyrics: (Track) -> Unit,
     modifier: Modifier = Modifier,
     downloads: DownloadActions = DownloadActions(),
+    transitionCornerRadius: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val current = state.current
     val playbackProgress by progress.collectAsStateWithLifecycle()
@@ -144,16 +145,20 @@ fun NowPlayingScreen(
         if (showLyrics && track != null) onRequestLyrics(track)
     }
 
-    val clampedBack = backProgress.coerceIn(0f, 1f)
+    val transform = PlayerTransitions.backTransform(backProgress, transitionCornerRadius.value)
     Surface(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer {
-                scaleX = 1f - 0.08f * clampedBack
-                scaleY = 1f - 0.08f * clampedBack
-                translationY = 40.dp.toPx() * clampedBack
+                scaleX = transform.scale
+                scaleY = transform.scale
+                translationY = transform.translationDp.dp.toPx()
             },
-        shape = if (clampedBack > 0f) RoundedCornerShape((28f * clampedBack).dp) else RectangleShape,
+        shape = if (transform.cornerDp > 0.5f) {
+            RoundedCornerShape(transform.cornerDp.dp)
+        } else {
+            RectangleShape
+        },
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
@@ -220,137 +225,167 @@ private fun PortraitContent(
     onRetryLyrics: () -> Unit,
     downloads: DownloadActions = DownloadActions(),
 ) {
+    val animatorsEnabled = rememberAnimatorsEnabled()
+    val headerTransform = PlayerTransitions.lyricsHeaderTransform(animatorsEnabled)
+    val openLyricsTransform = PlayerTransitions.lyricsBodyTransform(
+        openingLyrics = true,
+        animationsEnabled = animatorsEnabled,
+    )
+    val closeLyricsTransform = PlayerTransitions.lyricsBodyTransform(
+        openingLyrics = false,
+        animationsEnabled = animatorsEnabled,
+    )
+
     Column(modifier = Modifier.fillMaxSize()) {
-        if (showLyrics) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.ExtraSmall),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TonalCircleAction(
-                    icon = Icons.Filled.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.player_collapse),
-                    onClick = onCollapse,
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.Small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TonalCircleAction(
-                    icon = Icons.Filled.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.player_collapse),
-                    onClick = onCollapse,
-                )
-                Spacer(Modifier.width(SonvraSpacing.Medium))
-                Text(
-                    text = stringResource(R.string.queue_now_playing),
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline)) {
+        AnimatedContent(
+            targetState = showLyrics,
+            transitionSpec = { headerTransform },
+            label = "portrait-player-header",
+        ) { lyricsActive ->
+            if (lyricsActive) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.ExtraSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     TonalCircleAction(
-                        icon = Icons.AutoMirrored.Filled.List,
-                        contentDescription = stringResource(R.string.queue_title),
-                        onClick = onOpenQueue,
+                        icon = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.player_collapse),
+                        onClick = onCollapse,
                     )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.Small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     TonalCircleAction(
-                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
-                        contentDescription = stringResource(R.string.playlist_add_to),
-                        onClick = { current?.let(onAddToPlaylist) },
-                        enabled = current != null,
+                        icon = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.player_collapse),
+                        onClick = onCollapse,
                     )
-                    DownloadCircleAction(downloads = downloads, track = current)
+                    Spacer(Modifier.width(SonvraSpacing.Medium))
+                    Text(
+                        text = stringResource(R.string.queue_now_playing),
+                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline)) {
+                        TonalCircleAction(
+                            icon = Icons.AutoMirrored.Filled.List,
+                            contentDescription = stringResource(R.string.queue_title),
+                            onClick = onOpenQueue,
+                        )
+                        TonalCircleAction(
+                            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            contentDescription = stringResource(R.string.playlist_add_to),
+                            onClick = { current?.let(onAddToPlaylist) },
+                            enabled = current != null,
+                        )
+                        DownloadCircleAction(downloads = downloads, track = current)
+                    }
                 }
             }
         }
 
         IssueRow(state, actions)
 
-        if (showLyrics) {
-            LyricsPanel(
-                state = lyricsState,
-                positionMs = lyricsPositionProvider,
-                onSeek = actions.onSeek,
-                onRetry = onRetryLyrics,
-                isPlaying = state.isPlaying,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            )
-            CompactLyricsPlayer(
-                state = state,
-                current = current,
-                playbackProgress = playbackProgress,
-                actions = actions,
-                downloads = downloads,
-                onToggleLyrics = onToggleLyrics,
-                onOpenQueue = onOpenQueue,
-                onOpenStats = onOpenStats,
-                onAddToPlaylist = onAddToPlaylist,
-            )
-        } else {
-            val loadingDescription = state.loadingTrack?.let { track ->
-                stringResource(R.string.player_loading_track, track.title)
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Small)
-                    .semantics {
-                        if (loadingDescription != null) contentDescription = loadingDescription
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                ArtworkBlock(
-                    artworkUri = current?.artworkUri,
-                    title = current?.title.orEmpty(),
-                    artist = current?.artist.orEmpty(),
-                    isPlaying = state.isPlaying,
-                    skeleton = state.loading && current == null,
-                )
-                if (state.loading && current != null) {
-                    SonvraLoadingIndicator(modifier = Modifier.size(SonvraSizes.Medium))
+        AnimatedContent(
+            targetState = showLyrics,
+            transitionSpec = {
+                if (targetState) openLyricsTransform else closeLyricsTransform
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            label = "portrait-player-body",
+        ) { lyricsActive ->
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (lyricsActive) {
+                    LyricsPanel(
+                        state = lyricsState,
+                        positionMs = lyricsPositionProvider,
+                        onSeek = actions.onSeek,
+                        onRetry = onRetryLyrics,
+                        isPlaying = state.isPlaying,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    )
+                    CompactLyricsPlayer(
+                        state = state,
+                        current = current,
+                        playbackProgress = playbackProgress,
+                        actions = actions,
+                        downloads = downloads,
+                        onToggleLyrics = onToggleLyrics,
+                        onOpenQueue = onOpenQueue,
+                        onOpenStats = onOpenStats,
+                        onAddToPlaylist = onAddToPlaylist,
+                    )
+                } else {
+                    val loadingDescription = state.loadingTrack?.let { track ->
+                        stringResource(R.string.player_loading_track, track.title)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(horizontal = SonvraSpacing.Large, vertical = SonvraSpacing.Small)
+                            .semantics {
+                                if (loadingDescription != null) contentDescription = loadingDescription
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ArtworkBlock(
+                            artworkUri = current?.artworkUri,
+                            title = current?.title.orEmpty(),
+                            artist = current?.artist.orEmpty(),
+                            isPlaying = state.isPlaying,
+                            skeleton = state.loading && current == null,
+                        )
+                        if (state.loading && current != null) {
+                            SonvraLoadingIndicator(modifier = Modifier.size(SonvraSizes.Medium))
+                        }
+                    }
+
+                    Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
+
+                    TrackTitleRow(
+                        title = current?.title.orEmpty(),
+                        artist = current?.artist.orEmpty(),
+                        modifier = Modifier.padding(horizontal = SonvraSpacing.Large),
+                        skeleton = state.loading && current == null,
+                        trailing = {
+                            LyricsToggle(showLyrics = showLyrics, onToggle = onToggleLyrics)
+                        },
+                    )
+
+                    Spacer(Modifier.height(SonvraSpacing.Small))
+
+                    SeekSection(
+                        playbackProgress = playbackProgress,
+                        stats = state.stats,
+                        isPlaying = state.isPlaying,
+                        onSeek = actions.onSeek,
+                        onOpenStats = onOpenStats,
+                        modifier = Modifier.padding(horizontal = SonvraSpacing.Medium),
+                    )
+
+                    Spacer(Modifier.height(SonvraSpacing.Medium))
+
+                    TransportSection(
+                        state = state,
+                        actions = actions,
+                        modifier = Modifier.padding(bottom = SonvraSpacing.Medium),
+                    )
                 }
             }
-
-            Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
-
-            TrackTitleRow(
-                title = current?.title.orEmpty(),
-                artist = current?.artist.orEmpty(),
-                modifier = Modifier.padding(horizontal = SonvraSpacing.Large),
-                skeleton = state.loading && current == null,
-                trailing = {
-                    LyricsToggle(showLyrics = showLyrics, onToggle = onToggleLyrics)
-                },
-            )
-
-            Spacer(Modifier.height(SonvraSpacing.Small))
-
-            SeekSection(
-                playbackProgress = playbackProgress,
-                stats = state.stats,
-                isPlaying = state.isPlaying,
-                onSeek = actions.onSeek,
-                onOpenStats = onOpenStats,
-                modifier = Modifier.padding(horizontal = SonvraSpacing.Medium),
-            )
-
-            Spacer(Modifier.height(SonvraSpacing.Medium))
-
-            TransportSection(
-                state = state,
-                actions = actions,
-                modifier = Modifier.padding(bottom = SonvraSpacing.Medium),
-            )
         }
     }
 }
@@ -580,7 +615,8 @@ private fun TwoPaneContent(
         showQueue -> PlayerPanel.Queue
         else -> PlayerPanel.Controls
     }
-    val panelEffects: FiniteAnimationSpec<Float> = effectsSpec()
+    val animatorsEnabled = rememberAnimatorsEnabled()
+    val panelTransform = PlayerTransitions.twoPanePanelTransform(animatorsEnabled)
     Box(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -627,10 +663,7 @@ private fun TwoPaneContent(
                 ) {
                     AnimatedContent(
                         targetState = panel,
-                        transitionSpec = {
-                            fadeIn(animationSpec = panelEffects) togetherWith
-                                fadeOut(animationSpec = panelEffects)
-                        },
+                        transitionSpec = { panelTransform },
                         label = "player-panel",
                     ) { target ->
                         when (target) {
