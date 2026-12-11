@@ -114,6 +114,7 @@ import app.sonvra.core.playback.PlaybackProgress
 import app.sonvra.core.playback.PlaybackStats
 import app.sonvra.core.playback.PlaybackUiState
 import app.sonvra.core.playback.RepeatMode
+import app.sonvra.core.playback.codecLabel
 import app.sonvra.core.domain.LyricLine
 import app.sonvra.core.domain.Track
 import app.sonvra.ui.art.ArtworkResolution
@@ -1309,7 +1310,7 @@ internal fun WavySeekBar(
 @Composable
 private fun AudioInfoChip(stats: PlaybackStats, onClick: () -> Unit) {
     val parts = listOfNotNull(
-        stats.codec?.takeIf { it.isNotBlank() }?.uppercase(),
+        stats.codecLabel(stringResource(R.string.stats_lossless)),
         stats.sampleRateHz?.takeIf { it > 0 }?.let { "${it / 1000.0} kHz" },
         stats.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" },
     )

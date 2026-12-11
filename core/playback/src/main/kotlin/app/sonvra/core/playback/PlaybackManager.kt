@@ -607,12 +607,13 @@ class PlaybackManager @Inject constructor(
         }
         val handle = current?.let { handles[it.key()] }
         if (format == null && handle == null) return PlaybackStats()
-        // When the decoder has reported a format, it is the ground truth.
-        // Falling back to the source's requested codec there once labelled a
-        // decoded PCM stream as the mp3 that had been requested.
         return PlaybackStats(
             sourceName = handle?.sourceName.orEmpty(),
-            codec = format?.codecs ?: if (format == null) handle?.codec else null,
+            codec = resolveCodec(
+                formatCodecs = format?.codecs,
+                formatMimeType = format?.sampleMimeType,
+                sourceCodec = handle?.codec,
+            ),
             mimeType = format?.sampleMimeType ?: handle?.mimeType,
             bitrateKbps = format?.bitrate?.takeIf { it > 0 }?.let { it / 1_000 }
                 ?: if (format == null) handle?.bitrateKbps else null,
