@@ -366,10 +366,21 @@ private fun SourceRow(
         SourceType.JIOSAAVN -> MaterialTheme.colorScheme.onTertiaryContainer
         else -> MaterialTheme.colorScheme.onSecondaryContainer
     }
+    val title = if (source.type == SourceType.ADDON &&
+        source.displayName.startsWith("http", ignoreCase = true)
+    ) {
+        (source.health as? SourceHealth.Ok)?.detail
+            ?.substringBefore(" · ")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: stringResource(R.string.sources_addon_cap)
+    } else {
+        source.displayName
+    }
     val subtitle = when (source.type) {
         SourceType.ADDON -> (source.health as? SourceHealth.Ok)?.detail
             ?.takeIf { it.isNotBlank() }
-            ?: source.serverUrl
+            ?: stringResource(R.string.sources_add_addon_row_desc)
         SourceType.JIOSAAVN -> stringResource(R.string.sources_jiosaavn_desc)
         SourceType.YOUTUBE_MUSIC -> stringResource(R.string.sources_ytm_summary)
         else -> source.serverUrl
@@ -409,7 +420,7 @@ private fun SourceRow(
         Spacer(Modifier.width(SonvraSpacing.Medium))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = source.displayName,
+                text = title,
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -443,7 +454,7 @@ private fun SourceRow(
         if (menuOpen) {
             ExpressiveActionSheet(
                 onDismiss = { menuOpen = false },
-                title = source.displayName,
+                title = title,
                 actions = buildList {
                     if (source.type == SourceType.SUBSONIC) {
                         add(

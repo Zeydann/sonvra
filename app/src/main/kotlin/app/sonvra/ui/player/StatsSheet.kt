@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -62,7 +63,6 @@ private fun StatsContent(stats: PlaybackStats) {
         if (stats.transcoded) R.string.stats_transcoded else R.string.stats_original,
     )
     val rows = listOf(
-        stringResource(R.string.stats_source) to stats.sourceName.ifBlank { notReported },
         stringResource(R.string.stats_codec) to codecValue,
         stringResource(R.string.stats_bitrate) to (stats.bitrateKbps?.let { "$it kbps" } ?: notReported),
         stringResource(R.string.stats_sample_rate) to (sampleRateValue ?: notReported),
@@ -180,18 +180,23 @@ private fun StatsRow(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = SonvraSpacing.Medium, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmallEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
     }
 }

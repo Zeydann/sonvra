@@ -194,6 +194,7 @@ class SourceRegistry @Inject constructor(
         val defaultName = when {
             isYtMusic -> YOUTUBE_MUSIC_NAME
             isJioSaavn -> JIOSAAVN_NAME
+            isAddon -> ADDON_DEFAULT_NAME
             else -> normalizedUrl
         }
         val now = System.currentTimeMillis()
@@ -410,7 +411,9 @@ class SourceRegistry @Inject constructor(
         val okDetail = (health as? SourceHealth.Ok)?.detail
         val autoName = if (row.type == SourceType.ADDON.name &&
             !okDetail.isNullOrBlank() &&
-            (row.displayName == row.serverUrl || row.displayName.startsWith("http"))
+            (row.displayName == row.serverUrl ||
+                row.displayName == ADDON_DEFAULT_NAME ||
+                row.displayName.startsWith("http", ignoreCase = true))
         ) {
             okDetail.substringBefore(" · ").trim().ifBlank { row.displayName }
         } else {
@@ -452,6 +455,7 @@ private const val YOUTUBE_MUSIC_URL = "https://music.youtube.com"
 private const val YOUTUBE_MUSIC_NAME = "YouTube Music"
 private const val JIOSAAVN_URL = "https://www.jiosaavn.com"
 private const val JIOSAAVN_NAME = "JioSaavn"
+private const val ADDON_DEFAULT_NAME = "Lossless addon"
 
 internal fun SourceEntity.toDomain(): SourceConfig = SourceConfig(
     id = id,
