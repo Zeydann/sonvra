@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sonvra.R
 import app.sonvra.core.data.source.ConnectionTest
@@ -283,54 +285,135 @@ private fun AddSourceTypeDialog(
     onYoutubeMusic: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sources_add_choose)) },
-        text = {
-            Column {
-                ListItem(
-                    content = { Text(stringResource(R.string.sources_add_addon_title)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.sources_add_addon_row_desc))
-                    },
-                    modifier = Modifier
-                        .heightIn(min = SonvraSizes.TouchTarget)
-                        .clickable(onClick = onAddon),
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = SonvraShapes.Panel,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(SonvraSpacing.Large),
+            ) {
+                Text(
+                    text = stringResource(R.string.sources_add_choose),
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
                 )
-                ListItem(
-                    content = { Text(stringResource(R.string.sources_type_subsonic)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.sources_add_subsonic_desc))
-                    },
-                    modifier = Modifier
-                        .heightIn(min = SonvraSizes.TouchTarget)
-                        .clickable(onClick = onSubsonic),
-                )
-                ListItem(
-                    content = { Text(stringResource(R.string.sources_type_youtube_music)) },
-                    supportingContent = {
-                        Column {
-                            Text(stringResource(R.string.sources_add_youtube_desc))
-                            if (!ytMusicEnabled) {
-                                Text(
-                                    text = stringResource(R.string.sources_ytm_enable_first),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .heightIn(min = SonvraSizes.TouchTarget)
-                        .clickable(enabled = ytMusicEnabled, onClick = onYoutubeMusic),
-                )
+                Spacer(Modifier.height(SonvraSpacing.Medium))
+                Column(verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline)) {
+                    SourceTypeOptionRow(
+                        title = stringResource(R.string.sources_add_addon_title),
+                        subtitle = stringResource(R.string.sources_add_addon_row_desc),
+                        icon = Icons.Filled.Extension,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = groupedItemShape(0, 3),
+                        enabled = true,
+                        onClick = onAddon,
+                    )
+                    SourceTypeOptionRow(
+                        title = stringResource(R.string.sources_type_subsonic),
+                        subtitle = stringResource(R.string.sources_add_subsonic_desc),
+                        icon = Icons.Filled.Storage,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = groupedItemShape(1, 3),
+                        enabled = true,
+                        onClick = onSubsonic,
+                    )
+                    SourceTypeOptionRow(
+                        title = stringResource(R.string.sources_type_youtube_music),
+                        subtitle = if (ytMusicEnabled) {
+                            stringResource(R.string.sources_add_youtube_desc)
+                        } else {
+                            stringResource(R.string.sources_ytm_enable_first)
+                        },
+                        icon = Icons.Filled.PlayCircle,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        shape = groupedItemShape(2, 3),
+                        enabled = ytMusicEnabled,
+                        onClick = onYoutubeMusic,
+                    )
+                }
+                Spacer(Modifier.height(SonvraSpacing.Medium))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    FilledTonalButton(
+                        onClick = onDismiss,
+                        shape = SonvraShapes.Pill,
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
+        }
+    }
+}
+
+@Composable
+private fun SourceTypeOptionRow(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+    shape: androidx.compose.ui.graphics.Shape,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = SonvraSizes.TouchTarget)
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Medium,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TonalIconBadge(
+            icon = icon,
+            containerColor = if (enabled) {
+                containerColor
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            },
+            contentColor = if (enabled) {
+                contentColor
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+        Spacer(Modifier.width(SonvraSpacing.Medium))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable
