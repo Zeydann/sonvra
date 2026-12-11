@@ -6,7 +6,9 @@ import android.animation.ValueAnimator
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,6 +20,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,6 +101,7 @@ import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.designsystem.theme.effectsSpec
 import app.sonvra.core.designsystem.theme.spatialSpec
 import app.sonvra.core.domain.LyricLine
+import app.sonvra.core.domain.LyricsClock
 import app.sonvra.core.domain.LyricsEntry
 import app.sonvra.core.domain.LyricsTimeline
 import kotlin.math.PI
@@ -106,11 +110,11 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.collect
 
 /**
- * Small visual lead so the M3E focus spring and scroll arrive right as the
- * singer hits the first syllable rather than lagging behind audio output.
+ * Visual lead compensating for Android audio output pipeline latency and
+ * spring ramp-up so the active lyric highlight and glide land right on the
+ * vocal downbeat.
  */
-private const val SYNC_LEAD_MS = 180L
-private const val MAX_FRAME_INTERPOLATION_MS = 250L
+private const val SYNC_LEAD_MS = 260L
 
 /** Active item top, as a fraction of the viewport height. */
 private const val ACTIVE_LINE_ANCHOR = 0.34f
@@ -129,6 +133,7 @@ fun LyricsPanel(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     isPlaying: Boolean = false,
+    sampledAtElapsedMs: () -> Long = { 0L },
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when (state) {
@@ -137,6 +142,7 @@ fun LyricsPanel(
             is LyricsUiState.Synced -> SyncedLyrics(
                 lines = state.lines,
                 positionMs = positionMs,
+                sampledAtElapsedMs = sampledAtElapsedMs,
                 isPlaying = isPlaying,
                 onSeek = onSeek,
                 modifier = Modifier.fillMaxSize(),
@@ -201,6 +207,7 @@ private fun LoadingLyrics() {
 private fun SyncedLyrics(
     lines: List<LyricLine>,
     positionMs: () -> Long,
+    sampledAtElapsedMs: () -> Long,
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -213,32 +220,41 @@ private fun SyncedLyrics(
     val introDescription = stringResource(R.string.lyrics_intro_cd)
     val interludeDescription = stringResource(R.string.lyrics_interlude_cd)
     val position = rememberUpdatedState(positionMs)
+    val sampledAt = rememberUpdatedState(sampledAtElapsedMs)
 
-    // Frame-synced clock anchored to ExoPlayer's position updates so transitions
-    // and interlude dot progress stay locked to audio at display refresh rate.
+    // Frame-synced monotonic clock anchored to the exact elapsedRealtime when
+    // ExoPlayer sampled currentPosition, eliminating poll-arrival lag and
+    // backward IPC jitter so sweeps and transitions stay locked at 60/90Hz.
     var livePositionMs by remember(lines) { mutableLongStateOf(position.value()) }
     LaunchedEffect(lines, isPlaying, reducedMotion) {
-        var lastSample = position.value()
-        var lastSampleWallMs = SystemClock.elapsedRealtime()
-        livePositionMs = lastSample
-        if (!isPlaying) {
-            while (true) {
-                withFrameNanos { }
-                val sample = position.value()
-                if (sample != livePositionMs) livePositionMs = sample
-            }
-        }
+        var displayMs = -1L
+        var fallbackSample = position.value()
+        var fallbackWallMs = SystemClock.elapsedRealtime()
         while (true) {
             withFrameNanos { }
             val nowWallMs = SystemClock.elapsedRealtime()
             val sample = position.value()
-            if (sample != lastSample) {
-                lastSample = sample
-                lastSampleWallMs = nowWallMs
-                livePositionMs = sample
-            } else if (!reducedMotion) {
-                val delta = (nowWallMs - lastSampleWallMs).coerceIn(0L, MAX_FRAME_INTERPOLATION_MS)
-                livePositionMs = lastSample + delta
+            val explicitStamp = sampledAt.value()
+            val stamp = if (explicitStamp > 0L) {
+                explicitStamp
+            } else {
+                if (sample != fallbackSample) {
+                    fallbackSample = sample
+                    fallbackWallMs = nowWallMs
+                }
+                fallbackWallMs
+            }
+            val next = LyricsClock.advance(
+                previousDisplayMs = displayMs,
+                sampledPositionMs = sample,
+                sampledAtElapsedMs = stamp,
+                nowElapsedMs = nowWallMs,
+                isPlaying = isPlaying,
+                allowExtrapolation = !reducedMotion,
+            )
+            displayMs = next
+            if (next != livePositionMs) {
+                livePositionMs = next
             }
         }
     }
@@ -257,8 +273,6 @@ private fun SyncedLyrics(
 
     LaunchedEffect(activeIndex, autoScroll, reducedMotion) {
         if (!autoScroll || activeIndex < 0) return@LaunchedEffect
-        withFrameNanos { }
-        withFrameNanos { }
         scrollToActiveLine(listState, activeIndex + LINE_ITEM_OFFSET, reducedMotion)
     }
 
@@ -493,10 +507,10 @@ private fun LyricLineRow(
                 )
             }
             .padding(
-                start = if (active) SonvraSpacing.Large else SonvraSpacing.Medium,
+                start = SonvraSpacing.Large,
                 end = SonvraSpacing.Medium,
-                top = if (active) SonvraSpacing.Medium else 10.dp,
-                bottom = if (active) SonvraSpacing.Medium else 10.dp,
+                top = 14.dp,
+                bottom = 14.dp,
             )
             .semantics { if (active) stateDescription = currentLineDescription },
     ) {
@@ -809,7 +823,8 @@ private suspend fun scrollToActiveLine(
 ) {
     val info = listState.layoutInfo
     val viewport = info.viewportEndOffset - info.viewportStartOffset
-    val itemHeight = info.visibleItemsInfo.firstOrNull { it.index == index }?.size
+    val visibleItem = info.visibleItemsInfo.firstOrNull { it.index == index }
+    val itemHeight = visibleItem?.size
         ?: info.visibleItemsInfo.firstOrNull()?.size
         ?: 0
     val targetTop = if (viewport > 0) {
@@ -818,11 +833,23 @@ private suspend fun scrollToActiveLine(
     } else {
         0f
     }
-    val offset = -targetTop.toInt()
     if (reducedMotion) {
-        listState.scrollToItem(index, offset)
+        listState.scrollToItem(index, -targetTop.toInt())
+        return
+    }
+    if (visibleItem != null) {
+        val delta = visibleItem.offset - targetTop
+        if (abs(delta) > 1f) {
+            listState.animateScrollBy(
+                value = delta,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessLow,
+                ),
+            )
+        }
     } else {
-        listState.animateScrollToItem(index, offset)
+        listState.animateScrollToItem(index, -targetTop.toInt())
     }
 }
 

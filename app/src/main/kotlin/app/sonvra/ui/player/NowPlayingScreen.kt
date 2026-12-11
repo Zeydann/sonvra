@@ -148,11 +148,11 @@ fun NowPlayingScreen(
     interactive: Boolean = true,
 ) {
     val current = state.current
-    val playbackProgress by progress.collectAsStateWithLifecycle()
-    // Feed the lyrics panel through a stable provider so the 500 ms position
-    // updates do not recompose the panel or its lines.
-    val lyricsPosition = rememberUpdatedState(playbackProgress.positionMs)
-    val lyricsPositionProvider = remember { { lyricsPosition.value } }
+    // Read progress inside stable lambdas so 20 Hz playback ticks never
+    // recompose NowPlayingScreen, PortraitContent, or LyricsPanel. Only the
+    // leaf SeekSection and SlimControlStrip collect the StateFlow.
+    val lyricsPositionProvider = remember(progress) { { progress.value.positionMs } }
+    val lyricsSampledAtProvider = remember(progress) { { progress.value.sampledAtElapsedMs } }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
 
@@ -217,10 +217,11 @@ fun NowPlayingScreen(
                     TwoPaneContent(
                         state = state,
                         current = current,
-                        playbackProgress = playbackProgress,
+                        progress = progress,
                         actions = actions,
                         lyricsState = lyricsState,
                         lyricsPositionProvider = lyricsPositionProvider,
+                        lyricsSampledAtProvider = lyricsSampledAtProvider,
                         showLyrics = showLyrics,
                         showQueue = showQueue,
                         onToggleLyrics = { showLyrics = !showLyrics; showQueue = false },
@@ -235,10 +236,11 @@ fun NowPlayingScreen(
                     PortraitContent(
                         state = state,
                         current = current,
-                        playbackProgress = playbackProgress,
+                        progress = progress,
                         actions = actions,
                         lyricsState = lyricsState,
                         lyricsPositionProvider = lyricsPositionProvider,
+                        lyricsSampledAtProvider = lyricsSampledAtProvider,
                         showLyrics = showLyrics,
                         keepScreenOnInLyrics = keepScreenOnInLyrics,
                         onKeepScreenOnInLyricsChange = onKeepScreenOnInLyricsChange,
@@ -260,10 +262,11 @@ fun NowPlayingScreen(
 private fun PortraitContent(
     state: PlaybackUiState,
     current: Track?,
-    playbackProgress: PlaybackProgress,
+    progress: kotlinx.coroutines.flow.StateFlow<PlaybackProgress>,
     actions: PlaybackActions,
     lyricsState: LyricsUiState,
     lyricsPositionProvider: () -> Long,
+    lyricsSampledAtProvider: () -> Long,
     showLyrics: Boolean,
     keepScreenOnInLyrics: Boolean,
     onKeepScreenOnInLyricsChange: (Boolean) -> Unit,
@@ -372,6 +375,7 @@ private fun PortraitContent(
                     LyricsPanel(
                         state = lyricsState,
                         positionMs = lyricsPositionProvider,
+                        sampledAtElapsedMs = lyricsSampledAtProvider,
                         onSeek = actions.onSeek,
                         onRetry = onRetryLyrics,
                         isPlaying = state.isPlaying,
@@ -382,7 +386,7 @@ private fun PortraitContent(
                     CompactLyricsPlayer(
                         state = state,
                         current = current,
-                        playbackProgress = playbackProgress,
+                        progress = progress,
                         actions = actions,
                         downloads = downloads,
                         onToggleLyrics = onToggleLyrics,
@@ -431,7 +435,7 @@ private fun PortraitContent(
                     Spacer(Modifier.height(SonvraSpacing.Small))
 
                     SeekSection(
-                        playbackProgress = playbackProgress,
+                        progress = progress,
                         stats = state.stats,
                         isPlaying = state.isPlaying,
                         onSeek = actions.onSeek,
@@ -462,7 +466,7 @@ private fun PortraitContent(
 private fun CompactLyricsPlayer(
     state: PlaybackUiState,
     current: Track?,
-    playbackProgress: PlaybackProgress,
+    progress: kotlinx.coroutines.flow.StateFlow<PlaybackProgress>,
     actions: PlaybackActions,
     downloads: DownloadActions,
     onToggleLyrics: () -> Unit,
@@ -560,7 +564,7 @@ private fun CompactLyricsPlayer(
         }
 
         SeekSection(
-            playbackProgress = playbackProgress,
+            progress = progress,
             stats = state.stats,
             isPlaying = state.isPlaying,
             onSeek = actions.onSeek,
@@ -733,10 +737,11 @@ private fun DownloadCircleAction(downloads: DownloadActions, track: Track?) {
 private fun TwoPaneContent(
     state: PlaybackUiState,
     current: Track?,
-    playbackProgress: PlaybackProgress,
+    progress: kotlinx.coroutines.flow.StateFlow<PlaybackProgress>,
     actions: PlaybackActions,
     lyricsState: LyricsUiState,
     lyricsPositionProvider: () -> Long,
+    lyricsSampledAtProvider: () -> Long,
     showLyrics: Boolean,
     showQueue: Boolean,
     onToggleLyrics: () -> Unit,
@@ -807,7 +812,7 @@ private fun TwoPaneContent(
                             PlayerPanel.Controls -> ControlsPane(
                                 state = state,
                                 current = current,
-                                playbackProgress = playbackProgress,
+                                progress = progress,
                                 actions = actions,
                                 onOpenStats = onOpenStats,
                                 onAddToPlaylist = onAddToPlaylist,
@@ -815,9 +820,10 @@ private fun TwoPaneContent(
                             )
                             PlayerPanel.Lyrics -> LyricsPane(
                                 state = lyricsState,
-                                playbackProgress = playbackProgress,
+                                progress = progress,
                                 isPlaying = state.isPlaying,
                                 lyricsPositionProvider = lyricsPositionProvider,
+                                lyricsSampledAtProvider = lyricsSampledAtProvider,
                                 actions = actions,
                                 onRetryLyrics = onRetryLyrics,
                             )
@@ -842,7 +848,7 @@ private fun TwoPaneContent(
 private fun ControlsPane(
     state: PlaybackUiState,
     current: Track?,
-    playbackProgress: PlaybackProgress,
+    progress: kotlinx.coroutines.flow.StateFlow<PlaybackProgress>,
     actions: PlaybackActions,
     onOpenStats: () -> Unit,
     onAddToPlaylist: (Track) -> Unit,
@@ -872,7 +878,7 @@ private fun ControlsPane(
         )
         IssueRow(state, actions)
         SeekSection(
-            playbackProgress = playbackProgress,
+            progress = progress,
             stats = state.stats,
             isPlaying = state.isPlaying,
             onSeek = actions.onSeek,
@@ -885,9 +891,10 @@ private fun ControlsPane(
 @Composable
 private fun LyricsPane(
     state: LyricsUiState,
-    playbackProgress: PlaybackProgress,
+    progress: kotlinx.coroutines.flow.StateFlow<PlaybackProgress>,
     isPlaying: Boolean,
     lyricsPositionProvider: () -> Long,
+    lyricsSampledAtProvider: () -> Long,
     actions: PlaybackActions,
     onRetryLyrics: () -> Unit,
 ) {
@@ -895,6 +902,7 @@ private fun LyricsPane(
         LyricsPanel(
             state = state,
             positionMs = lyricsPositionProvider,
+            sampledAtElapsedMs = lyricsSampledAtProvider,
             onSeek = actions.onSeek,
             onRetry = onRetryLyrics,
             isPlaying = isPlaying,
@@ -902,7 +910,7 @@ private fun LyricsPane(
                 .weight(1f)
                 .fillMaxWidth(),
         )
-        SlimControlStrip(state = playbackProgress, isPlaying = isPlaying, actions = actions)
+        SlimControlStrip(progress = progress, isPlaying = isPlaying, actions = actions)
     }
 }
 
@@ -926,10 +934,11 @@ private fun QueuePane(state: PlaybackUiState, actions: PlaybackActions) {
 
 @Composable
 private fun SlimControlStrip(
-    state: PlaybackProgress,
+    progress: kotlinx.coroutines.flow.StateFlow<PlaybackProgress>,
     isPlaying: Boolean,
     actions: PlaybackActions,
 ) {
+    val state by progress.collectAsStateWithLifecycle()
     val fraction = if (state.durationMs > 0L) {
         (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f)
     } else {
@@ -1155,13 +1164,14 @@ private fun IssueRow(state: PlaybackUiState, actions: PlaybackActions) {
 
 @Composable
 private fun SeekSection(
-    playbackProgress: PlaybackProgress,
+    progress: kotlinx.coroutines.flow.StateFlow<PlaybackProgress>,
     stats: PlaybackStats,
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val playbackProgress by progress.collectAsStateWithLifecycle()
     var scrubFraction by remember { mutableStateOf<Float?>(null) }
     val displayPositionMs = scrubFraction?.let { fraction ->
         SeekBarMath.positionForFraction(fraction, playbackProgress.durationMs)
@@ -1642,7 +1652,9 @@ private fun LyricsScreenPreview() {
                         ),
                     ),
                     current = track,
-                    playbackProgress = PlaybackProgress(positionMs = 9_000L, durationMs = 24_000L),
+                    progress = kotlinx.coroutines.flow.MutableStateFlow(
+                        PlaybackProgress(positionMs = 9_000L, durationMs = 24_000L),
+                    ),
                     actions = PlaybackActions(),
                     downloads = DownloadActions(),
                     onToggleLyrics = {},

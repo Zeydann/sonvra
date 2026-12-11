@@ -2,6 +2,7 @@ package app.sonvra.core.playback
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -167,12 +168,13 @@ class PlaybackManager @Inject constructor(
                 controllerFlow.value?.let { controller ->
                     if (controller.isPlaying) {
                         val position = controller.currentPosition.coerceAtLeast(0L)
+                        val sampledAt = SystemClock.elapsedRealtime()
                         val duration = controller.duration.validDuration()
                         val buffered = controller.bufferedPosition.coerceAtLeast(0L)
                         val seekable = duration > 0L && controller.isCurrentMediaItemSeekable
                         pendingPositionMs = position
                         maybeRecordPending(position)
-                        _progress.value = PlaybackProgress(position, duration, buffered, seekable)
+                        _progress.value = PlaybackProgress(position, duration, buffered, seekable, sampledAt)
                     }
                 }
                 delay(PROGRESS_INTERVAL_MS)
@@ -425,7 +427,10 @@ class PlaybackManager @Inject constructor(
             positionMs.coerceAtLeast(0L)
         }
         controller.seekTo(clamped)
-        _progress.value = _progress.value.copy(positionMs = clamped)
+        _progress.value = _progress.value.copy(
+            positionMs = clamped,
+            sampledAtElapsedMs = SystemClock.elapsedRealtime(),
+        )
     }
 
     fun next() {
@@ -579,10 +584,11 @@ class PlaybackManager @Inject constructor(
         val current = player.currentMediaItem?.toTrack()
         val previous = _state.value
         val position = player.currentPosition.coerceAtLeast(0L)
+        val sampledAt = SystemClock.elapsedRealtime()
         val duration = player.duration.validDuration()
         val buffered = player.bufferedPosition.coerceAtLeast(0L)
         val seekable = duration > 0L && player.isCurrentMediaItemSeekable
-        _progress.value = PlaybackProgress(position, duration, buffered, seekable)
+        _progress.value = PlaybackProgress(position, duration, buffered, seekable, sampledAt)
         _state.value = PlaybackUiState(
             connected = true,
             isPlaying = player.isPlaying,
@@ -775,7 +781,7 @@ class PlaybackManager @Inject constructor(
     }
 
     private companion object {
-        const val PROGRESS_INTERVAL_MS = 100L
+        const val PROGRESS_INTERVAL_MS = 50L
         const val TARGET_UPCOMING_QUEUE = 25
         const val RADIO_LOW_WATERMARK = 4
         const val RADIO_BATCH_SIZE = 15

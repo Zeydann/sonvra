@@ -265,4 +265,47 @@ class LyricsTimelineTest {
         val done = LyricsTimeline.dotProgress(1f)
         assertEquals(listOf(1f, 1f, 1f), done)
     }
+
+    @Test
+    fun `LyricsClock extrapolates monotonically and suppresses backward IPC jitter`() {
+        val t0 = LyricsClock.advance(
+            previousDisplayMs = -1L,
+            sampledPositionMs = 10_000L,
+            sampledAtElapsedMs = 1_000L,
+            nowElapsedMs = 1_040L,
+            isPlaying = true,
+        )
+        assertEquals(10_040L, t0)
+
+        // Next IPC sample arrives slightly behind extrapolated time (20 ms jitter):
+        // display clock stays monotonic instead of snapping backwards.
+        val t1 = LyricsClock.advance(
+            previousDisplayMs = t0,
+            sampledPositionMs = 10_020L,
+            sampledAtElapsedMs = 1_045L,
+            nowElapsedMs = 1_045L,
+            isPlaying = true,
+        )
+        assertEquals(10_040L, t1)
+
+        // Real backward seek (> 350 ms) snaps immediately.
+        val sought = LyricsClock.advance(
+            previousDisplayMs = t1,
+            sampledPositionMs = 5_000L,
+            sampledAtElapsedMs = 1_050L,
+            nowElapsedMs = 1_050L,
+            isPlaying = true,
+        )
+        assertEquals(5_000L, sought)
+
+        // Paused state returns exact sampled position without extrapolation.
+        val paused = LyricsClock.advance(
+            previousDisplayMs = sought,
+            sampledPositionMs = 5_100L,
+            sampledAtElapsedMs = 1_060L,
+            nowElapsedMs = 1_260L,
+            isPlaying = false,
+        )
+        assertEquals(5_100L, paused)
+    }
 }

@@ -246,3 +246,34 @@ object LyricsTimeline {
     private const val IMPLICIT_INTERLUDE_MIN_MS = 4_500L
     private const val LAST_LINE_WINDOW_MS = 5_000L
 }
+
+/**
+ * Monotonic, jitter-free playback clock for synced lyrics. Extrapolates from
+ * the exact monotonic timestamp when the player position was sampled, snaps
+ * immediately on seeks or pause, and suppresses small backward IPC jitter so
+ * frame-synced lyric sweeps never stutter.
+ */
+object LyricsClock {
+    private const val MAX_EXTRAPOLATION_MS = 400L
+    private const val SEEK_JUMP_THRESHOLD_MS = 350L
+
+    fun advance(
+        previousDisplayMs: Long,
+        sampledPositionMs: Long,
+        sampledAtElapsedMs: Long,
+        nowElapsedMs: Long,
+        isPlaying: Boolean,
+        allowExtrapolation: Boolean = true,
+    ): Long {
+        val base = sampledPositionMs.coerceAtLeast(0L)
+        if (!isPlaying || !allowExtrapolation || sampledAtElapsedMs <= 0L) {
+            return base
+        }
+        val elapsed = (nowElapsedMs - sampledAtElapsedMs).coerceIn(0L, MAX_EXTRAPOLATION_MS)
+        val estimated = base + elapsed
+        if (previousDisplayMs < 0L) return estimated
+        val diff = estimated - previousDisplayMs
+        if (kotlin.math.abs(diff) >= SEEK_JUMP_THRESHOLD_MS) return estimated
+        return if (diff < 0L) previousDisplayMs else estimated
+    }
+}

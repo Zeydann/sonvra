@@ -70,6 +70,8 @@ data class PlaybackProgress(
     val durationMs: Long = 0L,
     val bufferedPositionMs: Long = 0L,
     val isSeekable: Boolean = true,
+    /** Monotonic [android.os.SystemClock.elapsedRealtime] when [positionMs] was sampled. */
+    val sampledAtElapsedMs: Long = 0L,
 )
 
 /** Pure index math for the queue sheet drag handle. */
