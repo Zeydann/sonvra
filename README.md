@@ -1,4 +1,4 @@
-![Sonvra](assets/branding/release-banner.png)
+![Sonvra](https://raw.githubusercontent.com/Zeydann/sonvra/v0.4.0/assets/branding/release-banner.png)
 
 # Sonvra
 
