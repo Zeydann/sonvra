@@ -24,6 +24,7 @@ class StreamUrlCache(
         val sourceId: String,
         val trackId: String,
         val level: QualityLevel,
+        val upgradeChain: String = "",
     )
 
     private data class Entry(

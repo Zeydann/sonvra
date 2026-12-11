@@ -86,7 +86,13 @@ class DefaultMusicRepository @Inject constructor(
         val requested = level ?: qualityPolicy.currentLevel()
         val effective = QualitySelection.effective(requested, source.capabilities)
         val cacheLevel = if (source.type == SourceType.YOUTUBE_MUSIC) requested else effective
-        val key = StreamUrlCache.Key(track.sourceId, track.id, cacheLevel)
+        val upgradeSources = if (source.type == SourceType.YOUTUBE_MUSIC) {
+            higherPriorityMatchSources(source.id)
+        } else {
+            emptyList()
+        }
+        val upgradeChain = upgradeSources.joinToString(",") { it.id }
+        val key = StreamUrlCache.Key(track.sourceId, track.id, cacheLevel, upgradeChain)
         val cacheable = track.sourceId != LOCAL_SOURCE_ID
         if (cacheable && !forceRefresh) {
             streamCache.get(key)?.let { return SourceResult.Success(it) }
@@ -96,8 +102,8 @@ class DefaultMusicRepository @Inject constructor(
         // Sources placed above YouTube Music (such as HTTP lossless addons or
         // JioSaavn) can substitute a higher-quality recording when they return
         // a strict match; otherwise playback seamlessly falls back to YouTube.
-        if (source.type == SourceType.YOUTUBE_MUSIC) {
-            resolveHigherPriorityMatch(track, source.id, requested)?.let { upgraded ->
+        if (upgradeSources.isNotEmpty()) {
+            resolveHigherPriorityMatch(track, upgradeSources, requested)?.let { upgraded ->
                 if (cacheable) streamCache.put(key, upgraded)
                 return SourceResult.Success(upgraded)
             }
@@ -112,7 +118,11 @@ class DefaultMusicRepository @Inject constructor(
                     )
                     val isLiveHls = handle.mimeType.equals("application/x-mpegURL", ignoreCase = true) &&
                         handle.durationMs == null
-                    if (cacheable && !isLiveHls) streamCache.put(key, handle)
+                    // Never pin a YouTube fallback in cache for hours when higher-priority
+                    // lossless/upgrade sources are active, so transient timeouts recover on retry.
+                    if (cacheable && !isLiveHls && upgradeSources.isEmpty()) {
+                        streamCache.put(key, handle)
+                    }
                     SourceResult.Success(handle)
                 }
                 is SourceResult.Missing -> result
@@ -173,15 +183,18 @@ class DefaultMusicRepository @Inject constructor(
         error = error,
     )
 
-    private suspend fun resolveHigherPriorityMatch(
-        track: Track,
-        originSourceId: String,
-        requested: QualityLevel,
-    ): StreamHandle? {
+    private suspend fun higherPriorityMatchSources(originSourceId: String): List<StreamMatchSource> {
         val ordered = registry.activeSources()
         val originIndex = ordered.indexOfFirst { it.id == originSourceId }
-        if (originIndex <= 0) return null
-        val candidates = ordered.take(originIndex).filterIsInstance<StreamMatchSource>()
+        if (originIndex <= 0) return emptyList()
+        return ordered.take(originIndex).filterIsInstance<StreamMatchSource>()
+    }
+
+    private suspend fun resolveHigherPriorityMatch(
+        track: Track,
+        candidates: List<StreamMatchSource>,
+        requested: QualityLevel,
+    ): StreamHandle? {
         for (matchSource in candidates) {
             val result = withTimeoutOrNull(ADDON_RESOLVE_TIMEOUT_MS) {
                 matchSource.resolveMatch(track, requested)
@@ -198,6 +211,6 @@ class DefaultMusicRepository @Inject constructor(
 
     private companion object {
         const val SEARCH_TIMEOUT_MS = 8_000L
-        const val ADDON_RESOLVE_TIMEOUT_MS = 6_000L
+        const val ADDON_RESOLVE_TIMEOUT_MS = 15_000L
     }
 }

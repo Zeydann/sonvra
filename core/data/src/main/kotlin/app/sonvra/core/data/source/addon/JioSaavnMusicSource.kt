@@ -129,11 +129,16 @@ class JioSaavnMusicSource(
             val more = obj["more_info"] as? JsonObject ?: continue
             val encrypted = more["encrypted_media_url"]?.jsonPrimitive?.contentOrNull ?: continue
             val id = obj["id"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val title = obj["title"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val artist = (more["artistMap"] as? JsonObject)
-                ?.let { map -> (map["primary_artists"] as? JsonArray)?.firstOrNull() as? JsonObject }
-                ?.get("name")?.jsonPrimitive?.contentOrNull
-                ?: obj["subtitle"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val title = decodeHtmlEntities(obj["title"]?.jsonPrimitive?.contentOrNull.orEmpty())
+            val primaryArtists = (more["artistMap"] as? JsonObject)
+                ?.get("primary_artists") as? JsonArray
+            val artist = primaryArtists
+                ?.mapNotNull { (it as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull }
+                ?.filter { it.isNotBlank() }
+                ?.joinToString(", ")
+                ?.takeIf { it.isNotBlank() }
+                ?.let(::decodeHtmlEntities)
+                ?: decodeHtmlEntities(obj["subtitle"]?.jsonPrimitive?.contentOrNull.orEmpty())
             val durationSec = more["duration"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 0.0
             val has320 = more["320kbps"]?.jsonPrimitive?.contentOrNull.equals("true", ignoreCase = true)
             val decrypted = decryptMediaUrl(encrypted, prefer320 = has320 && level != QualityLevel.LOW)
@@ -175,6 +180,12 @@ class JioSaavnMusicSource(
         val https = plain.replaceFirst("http://", "https://")
         if (prefer320) https.replace("_96.mp4", "_320.mp4") else https.replace("_96.mp4", "_160.mp4")
     }.getOrNull()?.takeIf { it.startsWith("https://") }
+
+    private fun decodeHtmlEntities(raw: String): String = raw
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#039;", "'")
+        .replace("&apos;", "'")
 
     private companion object {
         const val API_BASE = "https://www.jiosaavn.com/api.php"

@@ -170,7 +170,7 @@ object AddonTrackMatcher {
         "8d",
     )
 
-    private const val MAX_DURATION_DIFF_MS = 7_000L
+    private const val MAX_DURATION_DIFF_MS = 20_000L
 
     fun bestMatch(target: Track, candidates: List<AddonTrack>): AddonTrack? {
         if (candidates.isEmpty()) return null
