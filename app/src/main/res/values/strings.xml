@@ -382,6 +382,9 @@
     <string name="sources_error_malformed">The server sent a response Sonvra could not read.</string>
 
     <string name="home_recents_title">Recently played</string>
+    <string name="home_quick_picks_title">Quick picks</string>
+    <string name="home_quick_picks_for_you">Quick picks for you</string>
+    <string name="home_song_mixes_title">Song mixes</string>
     <string name="home_for_you_title">For you</string>
     <string name="home_discovery_title">Discover</string>
     <string name="home_albums_title">Albums &amp; singles</string>

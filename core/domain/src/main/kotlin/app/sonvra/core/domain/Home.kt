@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 /** Which shelf a [HomeSection] represents. Localization and styling live in the UI. */
 enum class HomeSectionType {
     HERO,
+    QUICK_PICKS,
     AUTHENTICATED_HOME,
     PUBLIC_DISCOVERY,
     RECENTS,

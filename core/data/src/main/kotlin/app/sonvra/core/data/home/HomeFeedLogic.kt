@@ -5,6 +5,7 @@ import app.sonvra.core.domain.HomeSectionType
 import app.sonvra.core.domain.HomeAlbum
 import app.sonvra.core.domain.HomeTrack
 import app.sonvra.core.domain.Track
+import kotlin.random.Random
 
 /**
  * Pure Home rules, kept out of the Room and network plumbing so they can be
@@ -17,12 +18,84 @@ internal object HomeFeedLogic {
     fun isFresh(nowMs: Long, fetchedAtMs: Long, ttlMs: Long): Boolean =
         fetchedAtMs > 0L && nowMs - fetchedAtMs < ttlMs
 
-    /** Removes tracks already in play history and duplicate seeds across mixes. */
-    fun dedupeMix(candidates: List<Track>, historyIds: Set<String>, limit: Int): List<Track> =
-        candidates
-            .filter { it.id !in historyIds }
-            .distinctBy { it.id }
-            .take(limit)
+    /** Normalized track identity used to filter out re-uploads/remasters of heard songs. */
+    fun trackSignature(title: String, artist: String): String =
+        "${title.trim().lowercase()}|${artist.trim().lowercase()}"
+
+    /**
+     * Removes tracks already in play history (by id or title+artist signature)
+     * and duplicate seeds across mixes.
+     */
+    fun dedupeMix(
+        candidates: List<Track>,
+        historyIds: Set<String>,
+        limit: Int,
+        heardSignatures: Set<String> = emptySet(),
+    ): List<Track> = candidates
+        .filter { track ->
+            track.id !in historyIds &&
+                trackSignature(track.title, track.artist) !in heardSignatures
+        }
+        .distinctBy { it.id }
+        .distinctBy { trackSignature(it.title, it.artist) }
+        .take(limit)
+
+    /**
+     * Builds an algorithmic discovery mix of genuinely unheard, randomized
+     * tracks drawn from multiple seed radios (round-robin interleaved before
+     * shuffling so no single seed dominates the shelf).
+     */
+    fun buildDiscoveryMix(
+        seedMixes: List<List<Track>>,
+        historyIds: Set<String>,
+        heardSignatures: Set<String>,
+        limit: Int,
+        random: Random = Random.Default,
+    ): List<Track> {
+        if (seedMixes.isEmpty() || limit <= 0) return emptyList()
+        val interleaved = ArrayList<Track>()
+        val maxLen = seedMixes.maxOfOrNull { it.size } ?: 0
+        for (i in 0 until maxLen) {
+            for (mix in seedMixes) {
+                if (i < mix.size) interleaved += mix[i]
+            }
+        }
+        val unheard = dedupeMix(
+            candidates = interleaved,
+            historyIds = historyIds,
+            limit = limit * 2,
+            heardSignatures = heardSignatures,
+        )
+        return unheard.shuffled(random).take(limit)
+    }
+
+    /**
+     * Builds the dense Quick Picks shelf by interleaving primary (mix/auth) and
+     * secondary (discovery) tracks, keeping unique tracks up to [limit].
+     */
+    fun buildQuickPicks(
+        primary: List<Track>,
+        secondary: List<Track>,
+        limit: Int,
+    ): List<Track> {
+        val merged = ArrayList<Track>(limit)
+        val seenIds = HashSet<String>()
+        val seenSigs = HashSet<String>()
+        val maxLen = maxOf(primary.size, secondary.size)
+        fun tryAdd(track: Track) {
+            if (merged.size >= limit) return
+            val sig = trackSignature(track.title, track.artist)
+            if (seenIds.add(track.id) && seenSigs.add(sig)) {
+                merged += track
+            }
+        }
+        for (i in 0 until maxLen) {
+            if (i < primary.size) tryAdd(primary[i])
+            if (i < secondary.size) tryAdd(secondary[i])
+            if (merged.size >= limit) break
+        }
+        return merged
+    }
 
     /**
      * Artists that actually earned a history shelf: at least

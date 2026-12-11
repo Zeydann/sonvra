@@ -68,20 +68,28 @@ class InnerTubeHomeDiscoveryProvider @Inject constructor(
             extraPages += 1
         }
 
-        // Supplement with public Explore when anonymous FEmusic_home returns
-        // fewer than 5 shelves so signed-out Home stays lively.
-        if (collected.size < MIN_PUBLIC_SHELVES) {
-            when (val explore = client.browsePublic(browseId = InnerTubeConfig.BROWSE_EXPLORE)) {
+        // Supplement signed-out Home with Explore, Charts, and New Releases so
+        // users without a Google account still get a full, lively music feed.
+        val supplementalBrowseIds = listOf(
+            InnerTubeConfig.BROWSE_EXPLORE,
+            InnerTubeConfig.BROWSE_CHARTS,
+            InnerTubeConfig.BROWSE_NEW_RELEASES,
+        )
+        for (browseId in supplementalBrowseIds) {
+            if (collected.size >= MAX_PUBLIC_SHELVES) break
+            when (val extra = client.browsePublic(browseId = browseId)) {
                 is SourceResult.Success -> {
                     val page = InnerTubeParsers.parseHomePage(
-                        root = explore.value,
+                        root = extra.value,
                         sourceId = sourceId,
                         authenticated = false,
                         startIndex = collected.size,
                     )
                     append(page.shelves)
                 }
-                is SourceResult.Failed -> if (collected.isEmpty()) return explore
+                is SourceResult.Failed -> if (collected.isEmpty() && browseId == InnerTubeConfig.BROWSE_EXPLORE) {
+                    return extra
+                }
                 is SourceResult.Missing -> Unit
             }
         }
@@ -223,10 +231,9 @@ class InnerTubeHomeDiscoveryProvider @Inject constructor(
     }
 
     private companion object {
-        const val MIN_PUBLIC_SHELVES = 5
-        const val MAX_PUBLIC_SHELVES = 8
-        const val MAX_PUBLIC_CONTINUATIONS = 1
-        const val MAX_AUTH_SHELVES = 12
-        const val MAX_AUTH_CONTINUATIONS = 2
+        const val MAX_PUBLIC_SHELVES = 14
+        const val MAX_PUBLIC_CONTINUATIONS = 2
+        const val MAX_AUTH_SHELVES = 14
+        const val MAX_AUTH_CONTINUATIONS = 3
     }
 }

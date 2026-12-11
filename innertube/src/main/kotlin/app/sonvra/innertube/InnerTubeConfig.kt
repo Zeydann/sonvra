@@ -25,6 +25,8 @@ object InnerTubeConfig {
 
     const val BROWSE_HOME = "FEmusic_home"
     const val BROWSE_EXPLORE = "FEmusic_explore"
+    const val BROWSE_CHARTS = "FEmusic_charts"
+    const val BROWSE_NEW_RELEASES = "FEmusic_new_releases"
     const val BROWSE_LIKED_PLAYLISTS = "FEmusic_liked_playlists"
     const val BROWSE_LIKED_VIDEOS = "FEmusic_liked_videos"
     const val BROWSE_LIKED_MUSIC_PLAYLIST = "VLLM"

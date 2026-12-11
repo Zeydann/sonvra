@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
@@ -167,9 +169,10 @@ fun HomeScreen(
         }
 
 
-        val firstDenseAuthId = remember(feed.sections) {
+        val firstDenseRemoteId = remember(feed.sections) {
             feed.sections.firstOrNull {
-                it.type == HomeSectionType.AUTHENTICATED_HOME && it.tracks.size >= 8
+                (it.type == HomeSectionType.AUTHENTICATED_HOME || it.type == HomeSectionType.PUBLIC_DISCOVERY) &&
+                    it.tracks.size >= 8
             }?.id
         }
 
@@ -201,6 +204,9 @@ fun HomeScreen(
                         )
                     }
                 }
+                item(key = "vibe-chips", contentType = "vibe-chips") {
+                    VibeFilterRow(onMoodQuery = onOpenMoodQuery)
+                }
                 items(
                     items = feed.sections,
                     key = { it.id },
@@ -208,7 +214,7 @@ fun HomeScreen(
                 ) { section ->
                     HomeSectionView(
                         section = section,
-                        useQuickPicksPager = section.id == firstDenseAuthId,
+                        useQuickPicksPager = section.id == firstDenseRemoteId,
                         onPlayTracks = onPlayTracks,
                         onAddToPlaylist = onAddToPlaylist,
                         onToggleFavorite = onToggleFavorite,
@@ -256,6 +262,22 @@ private fun HomeSectionView(
             HeroCarousel(section.tracks, onPlayTracks)
         }
 
+        HomeSectionType.QUICK_PICKS -> if (section.tracks.isNotEmpty()) {
+            val quickTracks = remember(section.tracks) { section.tracks.map { it.track } }
+            SectionHeader(
+                title = stringResource(
+                    if (section.isAuthenticated) {
+                        R.string.home_quick_picks_for_you
+                    } else {
+                        R.string.home_quick_picks_title
+                    },
+                ),
+                actionLabel = stringResource(R.string.remote_album_play_all),
+                onAction = { onPlayTracks(quickTracks, 0) },
+            )
+            RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist, onToggleFavorite)
+        }
+
         HomeSectionType.AUTHENTICATED_HOME -> {
             val heading = section.title?.takeIf { it.isNotBlank() }
                 ?: stringResource(R.string.home_for_you_title)
@@ -290,7 +312,11 @@ private fun HomeSectionView(
                 }
                 section.tracks.isNotEmpty() -> {
                     SectionHeader(title = heading)
-                    TrackCardRow(section.tracks, onPlayTracks)
+                    if (useQuickPicksPager) {
+                        RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist, onToggleFavorite)
+                    } else {
+                        TrackCardRow(section.tracks, onPlayTracks)
+                    }
                 }
                 else -> ShelfState(
                     title = heading,
@@ -334,11 +360,16 @@ private fun HomeSectionView(
         }
 
         HomeSectionType.BECAUSE_YOU_LISTENED -> if (section.tracks.isNotEmpty()) {
-            SectionHeader(title = stringResource(R.string.home_because_title))
+            val mixTracks = remember(section.tracks) { section.tracks.map { it.track } }
+            SectionHeader(
+                title = stringResource(R.string.home_song_mixes_title),
+                actionLabel = stringResource(R.string.remote_album_shuffle),
+                onAction = { onPlayTracks(mixTracks.shuffled(), 0) },
+            )
             TrackCardRow(section.tracks, onPlayTracks)
         } else {
             ShelfState(
-                title = stringResource(R.string.home_because_title),
+                title = stringResource(R.string.home_song_mixes_title),
                 section = section,
                 onRetry = onRetry,
             )
@@ -352,6 +383,57 @@ private fun HomeSectionView(
         HomeSectionType.NEW_IN_LIBRARY -> if (section.tracks.isNotEmpty()) {
             SectionHeader(title = stringResource(R.string.home_new_title))
             TrackCardRow(section.tracks, onPlayTracks)
+        }
+    }
+}
+
+@Composable
+private fun VibeFilterRow(onMoodQuery: (String) -> Unit) {
+    val vibes = remember {
+        listOf(
+            R.string.home_mood_chill to R.string.home_mood_chill_query,
+            R.string.home_mood_energy to R.string.home_mood_energy_query,
+            R.string.home_mood_focus to R.string.home_mood_focus_query,
+            R.string.home_mood_workout to R.string.home_mood_workout_query,
+            R.string.home_mood_romance to R.string.home_mood_romance_query,
+            R.string.home_mood_sad to R.string.home_mood_sad_query,
+            R.string.home_mood_party to R.string.home_mood_party_query,
+            R.string.home_mood_sleep to R.string.home_mood_sleep_query,
+        )
+    }
+    LazyRow(
+        contentPadding = PaddingValues(
+            horizontal = SonvraSpacing.Medium,
+            vertical = SonvraSpacing.Small,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+    ) {
+        items(items = vibes, key = { it.first }) { (labelRes, queryRes) ->
+            val label = stringResource(labelRes)
+            val query = stringResource(queryRes)
+            Surface(
+                shape = SonvraShapes.Pill,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .heightIn(min = SonvraSizes.TouchTarget)
+                    .clip(SonvraShapes.Pill)
+                    .clickable { onMoodQuery(query) },
+            ) {
+                Box(
+                    modifier = Modifier.padding(
+                        horizontal = SonvraSpacing.Medium,
+                        vertical = SonvraSpacing.Small,
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

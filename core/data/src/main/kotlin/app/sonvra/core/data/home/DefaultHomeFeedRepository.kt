@@ -134,12 +134,20 @@ class DefaultHomeFeedRepository @Inject constructor(
 
         val provider = discovery.orElse(null)
         val artists = topArtistNames()
-        val historyIds = if (artists.isEmpty()) emptyList() else historySeeds(source.id)
+        val heardHistory = historyDao.recentPlays(HISTORY_SCAN)
+        val heardIds = heardHistory.map { it.sourceTrackId }.toSet()
+        val heardSignatures = heardHistory
+            .map { HomeFeedLogic.trackSignature(it.title, it.artist) }
+            .toSet()
+        val historySeedPool = heardHistory
+            .filter { it.sourceId == source.id }
+            .map { it.sourceTrackId }
+            .distinct()
+            .take(HISTORY_SEED_POOL)
 
         if (artists.isEmpty()) {
             // Below the history thresholds: no artist-derived shelf may survive,
             // including a stale one from a previous run.
-            cacheDao.deleteByTypeAndAuthenticated(HomeSectionType.BECAUSE_YOU_LISTENED.name, false)
             cacheDao.deleteByTypeAndAuthenticated(HomeSectionType.FROM_ARTIST.name, false)
             cacheDao.deleteByTypeAndAuthenticated(HomeSectionType.ALBUMS.name, false)
         }
@@ -147,9 +155,9 @@ class DefaultHomeFeedRepository @Inject constructor(
         val loadingTypes = buildSet {
             if (!publicFresh && provider != null) add(HomeSectionType.PUBLIC_DISCOVERY)
             if (isSignedIn && !authFresh && provider != null) add(HomeSectionType.AUTHENTICATED_HOME)
+            if (!publicFresh) add(HomeSectionType.BECAUSE_YOU_LISTENED)
             if (!publicFresh && artists.isNotEmpty()) {
                 add(HomeSectionType.ALBUMS)
-                add(HomeSectionType.BECAUSE_YOU_LISTENED)
                 add(HomeSectionType.FROM_ARTIST)
             }
         }
@@ -207,8 +215,8 @@ class DefaultHomeFeedRepository @Inject constructor(
                     }
                 }
             }
-            if (HomeSectionType.PUBLIC_DISCOVERY in loadingTypes && provider != null) {
-                launch {
+            val publicDiscoveryJob = if (HomeSectionType.PUBLIC_DISCOVERY in loadingTypes && provider != null) {
+                async {
                     isolated(HomeSectionType.PUBLIC_DISCOVERY) {
                         val result = withTimeoutOrNull(DISCOVERY_TIMEOUT_MS) {
                             provider.publicHome(source.id)
@@ -239,6 +247,8 @@ class DefaultHomeFeedRepository @Inject constructor(
                         }
                     }
                 }
+            } else {
+                null
             }
             if (HomeSectionType.ALBUMS in loadingTypes) {
                 launch {
@@ -250,7 +260,25 @@ class DefaultHomeFeedRepository @Inject constructor(
             if (HomeSectionType.BECAUSE_YOU_LISTENED in loadingTypes) {
                 launch {
                     isolated(HomeSectionType.BECAUSE_YOU_LISTENED) {
-                        HomeFeedLogic.mixShelf(fetchMixes(source, historyIds))
+                        val seeds = if (historySeedPool.isNotEmpty()) {
+                            historySeedPool.shuffled().take(MAX_MIX_SEEDS)
+                        } else {
+                            val discoveryShelves = publicDiscoveryJob?.await().orEmpty()
+                            discoveryShelves
+                                .flatMap { it.tracks }
+                                .map { it.track.id }
+                                .distinct()
+                                .shuffled()
+                                .take(MAX_COLD_MIX_SEEDS)
+                        }
+                        HomeFeedLogic.mixShelf(
+                            fetchMixes(
+                                source = source,
+                                seedIds = seeds,
+                                heardIds = heardIds,
+                                heardSignatures = heardSignatures,
+                            ),
+                        )
                     }?.let { writeShelf(it) }
                 }
             }
@@ -351,12 +379,24 @@ class DefaultHomeFeedRepository @Inject constructor(
         }
 
         val authHero = authSections.firstOrNull { it.tracks.isNotEmpty() }?.tracks
-        val discoveryHero = publicSections
-            .firstOrNull { it.type == HomeSectionType.PUBLIC_DISCOVERY && it.tracks.isNotEmpty() }
-            ?.tracks
+        val discoveryTracks = publicSections
+            .filter { it.type == HomeSectionType.PUBLIC_DISCOVERY }
+            .flatMap { it.tracks }
         val mix = publicSections
             .firstOrNull { it.type == HomeSectionType.BECAUSE_YOU_LISTENED }
-        val heroTracks = (authHero ?: mix?.tracks ?: discoveryHero)?.take(HERO_LIMIT)
+        val quickPickTracks = if (remoteEnabled) {
+            val primaryPool = (authHero.orEmpty() + mix?.tracks.orEmpty()).map { it.track }
+            val secondaryPool = discoveryTracks.map { it.track }
+            HomeFeedLogic.buildQuickPicks(
+                primary = primaryPool,
+                secondary = secondaryPool,
+                limit = QUICK_PICKS_LIMIT,
+            ).map { HomeTrack(it) }
+        } else {
+            emptyList()
+        }
+        val heroTracks = (authHero ?: mix?.tracks ?: discoveryTracks.takeIf { it.isNotEmpty() })
+            ?.take(HERO_LIMIT)
             ?: recent.take(HERO_LIMIT).map { HomeTrack(it) }
 
         val activeRemoteTypes = buildSet {
@@ -386,6 +426,17 @@ class DefaultHomeFeedRepository @Inject constructor(
                     tracks = heroTracks,
                 ),
             )
+            if (quickPickTracks.size >= MIN_QUICK_PICKS) {
+                add(
+                    HomeSection(
+                        id = SECTION_QUICK_PICKS,
+                        type = HomeSectionType.QUICK_PICKS,
+                        tracks = quickPickTracks,
+                        isRemote = true,
+                        isAuthenticated = signedIn,
+                    ),
+                )
+            }
             if (recent.isNotEmpty()) {
                 add(
                     HomeSection(
@@ -395,7 +446,11 @@ class DefaultHomeFeedRepository @Inject constructor(
                     ),
                 )
             }
-            // Authenticated shelves always sit above public discovery shelves.
+            // Put algorithmic unheard Song Mixes high on Home so discovery feels fresh.
+            addAll(publicSections.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
+            addAll(placeholders.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
+
+            // Authenticated shelves sit above public discovery shelves.
             addAll(authSections)
             addAll(placeholders.filter { it.type == HomeSectionType.AUTHENTICATED_HOME })
 
@@ -406,8 +461,6 @@ class DefaultHomeFeedRepository @Inject constructor(
             addAll(placeholders.filter { it.type == HomeSectionType.ALBUMS })
             addAll(publicSections.filter { it.type == HomeSectionType.FROM_ARTIST })
             addAll(placeholders.filter { it.type == HomeSectionType.FROM_ARTIST })
-            addAll(publicSections.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
-            addAll(placeholders.filter { it.type == HomeSectionType.BECAUSE_YOU_LISTENED })
             add(HomeSection(id = SECTION_MOODS, type = HomeSectionType.MOODS))
             if (newest.isNotEmpty()) {
                 add(
@@ -456,18 +509,20 @@ class DefaultHomeFeedRepository @Inject constructor(
 
     private suspend fun fetchMixes(
         source: MusicSource,
-        historyIds: List<String>,
+        seedIds: List<String>,
+        heardIds: Set<String>,
+        heardSignatures: Set<String>,
     ): List<Track> {
-        if (historyIds.isEmpty()) return emptyList()
+        if (seedIds.isEmpty()) return emptyList()
         val mixes = coroutineScope {
-            historyIds.take(MAX_MIX_SEEDS).map { id ->
+            seedIds.map { id ->
                 async { remoteValue { source.mix(id, MIX_LIMIT) } }
             }.awaitAll()
         }
-        val history = historyIds.toSet()
-        return HomeFeedLogic.dedupeMix(
-            candidates = mixes.filterNotNull().flatten(),
-            historyIds = history,
+        return HomeFeedLogic.buildDiscoveryMix(
+            seedMixes = mixes.filterNotNull(),
+            historyIds = heardIds + seedIds,
+            heardSignatures = heardSignatures,
             limit = MIX_LIMIT,
         )
     }
@@ -516,13 +571,6 @@ class DefaultHomeFeedRepository @Inject constructor(
             limit = MAX_ARTISTS,
         )
 
-    private suspend fun historySeeds(sourceId: String): List<String> =
-        historyDao.recentPlays(HISTORY_SCAN)
-            .filter { it.sourceId == sourceId }
-            .map { it.sourceTrackId }
-            .distinct()
-            .take(MAX_MIX_SEEDS)
-
     private suspend fun isFresh(authenticated: Boolean, ttlMs: Long): Boolean {
         val newest = cacheDao.newestAtMs(authenticated) ?: return false
         return HomeFeedLogic.isFresh(
@@ -568,12 +616,16 @@ class DefaultHomeFeedRepository @Inject constructor(
         const val ALBUM_TIMEOUT_MS = 10_000L
         const val MAX_PARALLEL_REMOTE = 4
         const val MAX_ARTISTS = 2
-        const val MAX_MIX_SEEDS = 3
-        const val HISTORY_SCAN = 60
-        const val HERO_LIMIT = 5
+        const val MAX_MIX_SEEDS = 4
+        const val MAX_COLD_MIX_SEEDS = 3
+        const val HISTORY_SEED_POOL = 30
+        const val HISTORY_SCAN = 200
+        const val HERO_LIMIT = 6
+        const val QUICK_PICKS_LIMIT = 20
+        const val MIN_QUICK_PICKS = 4
         const val RECENTS_LIMIT = 24
         const val NEW_LIMIT = 12
-        const val MIX_LIMIT = 20
+        const val MIX_LIMIT = 24
         const val ALBUM_LIMIT = 10
         const val ARTIST_LIMIT = 6
 
@@ -581,6 +633,7 @@ class DefaultHomeFeedRepository @Inject constructor(
         const val ARTIST_POSITION_BASE = 500
 
         const val SECTION_HERO = "hero"
+        const val SECTION_QUICK_PICKS = "quick_picks"
         const val SECTION_RECENTS = "recents"
         const val SECTION_AUTH_PENDING = "auth:pending"
         const val SECTION_DISCOVERY_PENDING = "discovery:pending"

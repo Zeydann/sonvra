@@ -116,6 +116,33 @@ class HomeFeedLogicTest {
         assertNotNull(HomeFeedLogic.albumShelf(listOf(homeAlbum())))
     }
 
+    @Test
+    fun buildDiscoveryMixExcludesHeardIdsAndTitleArtistSignaturesAndInterleaves() {
+        val heard = track("h1", artist = "Aespa")
+        val sameSongDifferentId = Track(id = "h1-remaster", title = "Track h1", artist = "aespa")
+        val mixA = listOf(heard, track("a1", artist = "IVE"), track("a2", artist = "NewJeans"))
+        val mixB = listOf(sameSongDifferentId, track("b1", artist = "LE SSERAFIM"))
+
+        val result = HomeFeedLogic.buildDiscoveryMix(
+            seedMixes = listOf(mixA, mixB),
+            historyIds = setOf("h1"),
+            heardSignatures = setOf(HomeFeedLogic.trackSignature(heard.title, heard.artist)),
+            limit = 10,
+            random = kotlin.random.Random(42),
+        )
+
+        assertEquals(setOf("a1", "a2", "b1"), result.map { it.id }.toSet())
+    }
+
+    @Test
+    fun buildQuickPicksInterleavesAndDeduplicates() {
+        val primary = listOf(track("p1"), track("p2"))
+        val secondary = listOf(track("p1"), track("s1"), track("s2"))
+
+        val picks = HomeFeedLogic.buildQuickPicks(primary, secondary, limit = 4)
+        assertEquals(listOf("p1", "p2", "s1", "s2"), picks.map { it.id })
+    }
+
     private fun homeAlbum() = app.sonvra.core.domain.HomeAlbum(
         id = "album-1",
         sourceId = "ytmusic",
