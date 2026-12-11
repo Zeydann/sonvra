@@ -15,8 +15,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -24,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,6 +49,7 @@ import app.sonvra.ui.components.PillTabRow
 import app.sonvra.ui.downloads.DownloadActions
 import app.sonvra.ui.library.AlbumGridCard
 import app.sonvra.ui.library.ArtistListRow
+import app.sonvra.ui.library.ExternalSearchSeed
 import app.sonvra.ui.library.LibraryMessage
 import app.sonvra.ui.library.LibraryTrackRow
 import app.sonvra.ui.library.SearchUiState
@@ -69,14 +73,22 @@ fun SearchScreen(
     onOpenArtist: (Artist) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     downloads: DownloadActions = DownloadActions(),
+    externalQuerySeed: ExternalSearchSeed = ExternalSearchSeed(),
 ) {
-    var query by rememberSaveable { mutableStateOf(state.query) }
+    var query by rememberSaveable {
+        mutableStateOf(if (externalQuerySeed.version > 0L) externalQuerySeed.query else state.query)
+    }
+    var appliedSeedVersion by rememberSaveable { mutableLongStateOf(externalQuerySeed.version) }
     var tab by rememberSaveable { mutableStateOf(SearchTab.SONGS) }
 
-    // Home mood tiles set the query before navigating here; mirror it into the
-    // local text field without fighting the user while they type.
-    LaunchedEffect(state.query) {
-        if (query != state.query) query = state.query
+    // Only programmatic navigation seeds (e.g. Home mood tiles) overwrite the
+    // local input field. Debounced SearchUiState emissions never write back
+    // into the text field, preventing fast-typing / fast-backspace race bugs.
+    LaunchedEffect(externalQuerySeed.version) {
+        if (externalQuerySeed.version != appliedSeedVersion) {
+            appliedSeedVersion = externalQuerySeed.version
+            query = externalQuerySeed.query
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -114,6 +126,23 @@ fun SearchScreen(
                     contentDescription = null,
                 )
             },
+            trailingIcon = if (query.isNotEmpty()) {
+                {
+                    IconButton(
+                        onClick = {
+                            query = ""
+                            onQueryChange("")
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.action_close),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
             singleLine = true,
             shape = SonvraShapes.Pill,
             colors = OutlinedTextFieldDefaults.colors(
@@ -142,7 +171,10 @@ fun SearchScreen(
             onSelect = { index -> tab = SearchTab.entries[index] },
         )
 
-        if (state.isEmpty && !state.searching) {
+        val querySynced = state.query.trim() == query.trim()
+        val searching = state.searching || !querySynced
+
+        if (querySynced && state.isEmpty && !state.searching) {
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.Center,
@@ -158,10 +190,10 @@ fun SearchScreen(
         Box(modifier = Modifier.weight(1f)) {
             when (tab) {
                 SearchTab.SONGS -> SearchSongList(
-                    tracks = state.songs,
-                    remote = state.remote,
+                    tracks = if (querySynced) state.songs else emptyList(),
+                    remote = if (querySynced) state.remote else emptyList(),
                     loadingTrack = loadingTrack,
-                    searching = state.searching,
+                    searching = searching,
                     onPlayTracks = onPlayTracks,
                     onToggleFavorite = onToggleFavorite,
                     onAddToPlaylist = onAddToPlaylist,

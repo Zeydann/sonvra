@@ -73,6 +73,7 @@ import app.sonvra.ui.imports.YouTubeImportViewModel
 import app.sonvra.ui.library.AddToPlaylistSheet
 import app.sonvra.ui.library.AlbumDetailScreen
 import app.sonvra.ui.library.ArtistDetailScreen
+import app.sonvra.ui.library.ExternalSearchSeed
 import app.sonvra.ui.library.LibraryScreen
 import app.sonvra.ui.library.LibraryUiState
 import app.sonvra.ui.library.LibraryViewModel
@@ -164,6 +165,7 @@ fun SonvraApp(
 
     val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
     val searchState by libraryViewModel.searchState.collectAsStateWithLifecycle()
+    val searchQuerySeed by libraryViewModel.searchQuerySeed.collectAsStateWithLifecycle()
     val playlists by playlistViewModel.playlists.collectAsStateWithLifecycle()
     val recentlyDeleted by playlistViewModel.recentlyDeleted.collectAsStateWithLifecycle()
 
@@ -217,6 +219,7 @@ fun SonvraApp(
             playlistViewModel = playlistViewModel,
             libraryState = libraryState,
             searchState = searchState,
+            searchQuerySeed = searchQuerySeed,
             playlists = playlists,
             recentlyDeleted = recentlyDeleted,
             onThemeModeChange = onThemeModeChange,
@@ -408,6 +411,7 @@ private fun MainScaffold(
     playlistViewModel: PlaylistViewModel,
     libraryState: LibraryUiState,
     searchState: SearchUiState,
+    searchQuerySeed: ExternalSearchSeed,
     playlists: List<Playlist>,
     recentlyDeleted: DeletedPlaylist?,
     onThemeModeChange: (ThemeMode) -> Unit,
@@ -519,11 +523,11 @@ private fun MainScaffold(
                             )
                         },
                         onOpenMoodQuery = { query ->
-                            libraryViewModel.onSearchQueryChange(query)
+                            libraryViewModel.seedSearchQuery(query)
                             navController.navigate(SearchRoute) { launchSingleTop = true }
                         },
                         onShowAll = {
-                            libraryViewModel.onSearchQueryChange("")
+                            libraryViewModel.seedSearchQuery("")
                             navController.navigate(SearchRoute) { launchSingleTop = true }
                         },
                         updateState = updateState,
@@ -536,6 +540,7 @@ private fun MainScaffold(
                     NavPage {
                     SearchScreen(
                         state = searchState,
+                        externalQuerySeed = searchQuerySeed,
                         loadingTrack = playbackState.loadingTrack,
                         permissionGranted = libraryState.permissionGranted,
                         onQueryChange = libraryViewModel::onSearchQueryChange,

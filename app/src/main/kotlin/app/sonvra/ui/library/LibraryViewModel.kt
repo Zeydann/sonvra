@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
@@ -68,6 +69,11 @@ data class LibraryUiState(
     val filterArtists: List<String> = emptyList(),
     val filterAlbums: List<String> = emptyList(),
     val error: String? = null,
+)
+
+data class ExternalSearchSeed(
+    val query: String = "",
+    val version: Long = 0L,
 )
 
 data class SearchUiState(
@@ -194,6 +200,8 @@ class LibraryViewModel @Inject constructor(
     )
 
     private val query = MutableStateFlow("")
+    private val _searchQuerySeed = MutableStateFlow(ExternalSearchSeed())
+    val searchQuerySeed: StateFlow<ExternalSearchSeed> = _searchQuerySeed.asStateFlow()
 
     val searchState: StateFlow<SearchUiState> = query
         .debounce(SEARCH_DEBOUNCE_MS)
@@ -260,6 +268,15 @@ class LibraryViewModel @Inject constructor(
 
     fun onSearchQueryChange(value: String) {
         query.value = value
+    }
+
+    /** Programmatic query entry (e.g. Home mood tile) that should sync into SearchScreen's field. */
+    fun seedSearchQuery(value: String) {
+        query.value = value
+        _searchQuerySeed.value = ExternalSearchSeed(
+            query = value,
+            version = _searchQuerySeed.value.version + 1L,
+        )
     }
 
     fun albumTracks(albumId: String): Flow<List<Track>> = repository.albumTracks(albumId)
