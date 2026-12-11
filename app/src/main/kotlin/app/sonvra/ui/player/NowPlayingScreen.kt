@@ -7,6 +7,7 @@ package app.sonvra.ui.player
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,17 +26,20 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
@@ -64,6 +68,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +89,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -134,6 +141,8 @@ fun NowPlayingScreen(
     onRetryLyrics: (Track) -> Unit,
     modifier: Modifier = Modifier,
     downloads: DownloadActions = DownloadActions(),
+    keepScreenOnInLyrics: Boolean = true,
+    onKeepScreenOnInLyricsChange: (Boolean) -> Unit = {},
     transitionCornerRadius: androidx.compose.ui.unit.Dp = 0.dp,
     interactive: Boolean = true,
 ) {
@@ -145,6 +154,20 @@ fun NowPlayingScreen(
     val lyricsPositionProvider = remember { { lyricsPosition.value } }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
+
+    val view = LocalView.current
+    val shouldKeepScreenOn = interactive && showLyrics && keepScreenOnInLyrics
+    DisposableEffect(view, shouldKeepScreenOn) {
+        val previous = view.keepScreenOn
+        if (shouldKeepScreenOn) {
+            view.keepScreenOn = true
+        }
+        onDispose {
+            if (shouldKeepScreenOn) {
+                view.keepScreenOn = previous
+            }
+        }
+    }
 
     LaunchedEffect(showLyrics, current?.sourceId, current?.id) {
         val track = current
@@ -216,6 +239,8 @@ fun NowPlayingScreen(
                         lyricsState = lyricsState,
                         lyricsPositionProvider = lyricsPositionProvider,
                         showLyrics = showLyrics,
+                        keepScreenOnInLyrics = keepScreenOnInLyrics,
+                        onKeepScreenOnInLyricsChange = onKeepScreenOnInLyricsChange,
                         onToggleLyrics = { showLyrics = !showLyrics },
                         onCollapse = onCollapse,
                         onOpenQueue = onOpenQueue,
@@ -239,6 +264,8 @@ private fun PortraitContent(
     lyricsState: LyricsUiState,
     lyricsPositionProvider: () -> Long,
     showLyrics: Boolean,
+    keepScreenOnInLyrics: Boolean,
+    onKeepScreenOnInLyricsChange: (Boolean) -> Unit,
     onToggleLyrics: () -> Unit,
     onCollapse: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -268,13 +295,25 @@ private fun PortraitContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.ExtraSmall),
+                        .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.Small),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TonalCircleAction(
                         icon = Icons.Filled.KeyboardArrowDown,
                         contentDescription = stringResource(R.string.player_collapse),
                         onClick = onCollapse,
+                    )
+                    Spacer(Modifier.width(SonvraSpacing.Medium))
+                    Text(
+                        text = stringResource(R.string.settings_lyrics),
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    KeepScreenOnPill(
+                        enabled = keepScreenOnInLyrics,
+                        onToggle = { onKeepScreenOnInLyricsChange(!keepScreenOnInLyrics) },
                     )
                 }
             } else {
@@ -435,17 +474,22 @@ private fun CompactLyricsPlayer(
     val shuffleState = stringResource(
         if (state.shuffleEnabled) R.string.player_state_on else R.string.player_state_off,
     )
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(
-                start = SonvraSpacing.Medium,
-                end = SonvraSpacing.Medium,
-                top = SonvraSpacing.ExtraSmall,
-                bottom = SonvraSpacing.Small,
-            ),
-        verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = SonvraSpacing.Medium,
+                    end = SonvraSpacing.Medium,
+                    top = SonvraSpacing.Medium,
+                    bottom = SonvraSpacing.Small,
+                ),
+            verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -600,6 +644,76 @@ private fun CompactLyricsPlayer(
                     RepeatToggle(repeatMode = state.repeatMode, onCycle = actions.onCycleRepeat)
                 }
             }
+        }
+        }
+    }
+}
+
+@Composable
+private fun KeepScreenOnPill(
+    enabled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (enabled) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = effectsSpec(),
+        label = "keepScreenOnBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (enabled) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = effectsSpec(),
+        label = "keepScreenOnFg",
+    )
+    val toggleDescription = stringResource(R.string.lyrics_keep_screen_on_toggle)
+    val stateLabel = stringResource(
+        if (enabled) R.string.player_state_on else R.string.player_state_off,
+    )
+    Surface(
+        shape = SonvraShapes.Pill,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier
+            .heightIn(min = SonvraSizes.TouchTarget)
+            .clip(SonvraShapes.Pill)
+            .toggleable(
+                value = enabled,
+                role = Role.Switch,
+                onValueChange = { onToggle() },
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = toggleDescription
+                stateDescription = stateLabel
+            },
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Small,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.BrightnessHigh,
+                contentDescription = null,
+                modifier = Modifier.size(SonvraSizes.Glyph),
+            )
+            Text(
+                text = stringResource(
+                    if (enabled) R.string.lyrics_screen_on else R.string.lyrics_screen_off,
+                ),
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                maxLines = 1,
+            )
         }
     }
 }

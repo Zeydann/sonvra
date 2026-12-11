@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     onDynamicColorChange = mainViewModel::setDynamicColor,
                     onAmoledChange = mainViewModel::setAmoled,
                     onFetchLyricsOnlineChange = mainViewModel::setFetchLyricsOnline,
+                    onKeepScreenOnInLyricsChange = mainViewModel::setKeepScreenOnInLyrics,
                     onYtMusicEnabledChange = { enabled ->
                         mainViewModel.setYtMusicEnabled(enabled)
                         if (!enabled) playbackViewModel.stopYoutubeMusicIfPlaying()

@@ -14,6 +14,8 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     val amoled: Boolean = false,
     val fetchLyricsOnline: Boolean = true,
+    /** Keeps the display awake while viewing the lyrics screen (default ON). */
+    val keepScreenOnInLyrics: Boolean = true,
     val ytMusicEnabled: Boolean = true,
     val ytDefaultSeeded: Boolean = false,
     val ytNoticeSeen: Boolean = false,

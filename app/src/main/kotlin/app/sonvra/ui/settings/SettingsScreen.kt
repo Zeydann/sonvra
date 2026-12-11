@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Contrast
@@ -109,6 +110,7 @@ fun SettingsScreen(
     onDynamicColorChange: (Boolean) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
     onFetchLyricsOnlineChange: (Boolean) -> Unit,
+    onKeepScreenOnInLyricsChange: (Boolean) -> Unit = {},
     onClearLyricsCache: () -> Unit,
     onOpenSources: () -> Unit,
     onYtMusicEnabledChange: (Boolean) -> Unit,
@@ -296,7 +298,16 @@ fun SettingsScreen(
                             checked = settings.fetchLyricsOnline,
                             enabled = true,
                             onCheckedChange = onFetchLyricsOnlineChange,
-                            shape = groupedItemShape(0, 2),
+                            shape = groupedItemShape(0, 3),
+                        )
+                        SwitchSetting(
+                            icon = Icons.Filled.BrightnessHigh,
+                            title = stringResource(R.string.settings_lyrics_keep_screen_on),
+                            description = stringResource(R.string.settings_lyrics_keep_screen_on_desc),
+                            checked = settings.keepScreenOnInLyrics,
+                            enabled = true,
+                            onCheckedChange = onKeepScreenOnInLyricsChange,
+                            shape = groupedItemShape(1, 3),
                         )
                         ActionSetting(
                             icon = Icons.Filled.Delete,
@@ -306,7 +317,7 @@ fun SettingsScreen(
                                 onClearLyricsCache()
                                 scope.launch { snackbarHostState.showSnackbar(cacheClearedMessage) }
                             },
-                            shape = groupedItemShape(1, 2),
+                            shape = groupedItemShape(2, 3),
                         )
                     }
                 }

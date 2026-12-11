@@ -5,12 +5,18 @@ package app.sonvra.ui.player
 import android.animation.ValueAnimator
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +43,8 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +64,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -63,6 +74,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +84,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -79,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import app.sonvra.R
 import app.sonvra.core.designsystem.component.skeleton
 import app.sonvra.core.designsystem.theme.SonvraShapes
+import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
 import app.sonvra.core.designsystem.theme.effectsSpec
@@ -172,13 +186,12 @@ private fun LoadingLyrics() {
         verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Large),
     ) {
         repeat(5) { index ->
-            Text(
-                text = "Placeholder lyric line that is long enough to wrap like a real one",
-                style = MaterialTheme.typography.headlineMediumEmphasized,
-                maxLines = 1,
+            val focal = index == 1
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth(if (index % 2 == 0) 0.92f else 0.68f)
-                    .skeleton(true, SonvraShapes.Small),
+                    .fillMaxWidth(if (focal) 0.96f else if (index % 2 == 0) 0.84f else 0.64f)
+                    .height(if (focal) 72.dp else 36.dp)
+                    .skeleton(true, if (focal) SonvraShapes.GroupSingle else SonvraShapes.Small),
             )
         }
     }
@@ -278,6 +291,7 @@ private fun SyncedLyrics(
                         isPast = activeIndex >= 0 && index < activeIndex,
                         browsing = !autoScroll,
                         reducedMotion = reducedMotion,
+                        progress = { LyricsTimeline.entryProgress(entry, livePositionMs) },
                         currentLineDescription = currentLineDescription,
                         onClick = {
                             autoScroll = true
@@ -296,15 +310,49 @@ private fun SyncedLyrics(
             item(key = "bottom-spacer") { Spacer(Modifier.height(bottomPadding)) }
         }
 
-        if (!autoScroll) {
+        AnimatedVisibility(
+            visible = !autoScroll,
+            enter = if (reducedMotion) {
+                fadeIn()
+            } else {
+                slideInVertically(animationSpec = spatialSpec()) { it / 2 } +
+                    scaleIn(animationSpec = spatialSpec(), initialScale = 0.88f) +
+                    fadeIn(animationSpec = effectsSpec())
+            },
+            exit = if (reducedMotion) {
+                fadeOut()
+            } else {
+                slideOutVertically(animationSpec = spatialSpec()) { it / 2 } +
+                    scaleOut(animationSpec = spatialSpec(), targetScale = 0.88f) +
+                    fadeOut(animationSpec = effectsSpec())
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = SonvraSpacing.Medium),
+        ) {
             FilledTonalButton(
                 onClick = { autoScroll = true },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = SonvraSpacing.Small)
-                    .heightIn(min = 48.dp),
+                shape = SonvraShapes.Pill,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                contentPadding = PaddingValues(
+                    horizontal = SonvraSpacing.Medium,
+                    vertical = SonvraSpacing.Small,
+                ),
+                modifier = Modifier.heightIn(min = SonvraSizes.TouchTarget),
             ) {
-                Text(stringResource(R.string.lyrics_back_to_current))
+                Icon(
+                    imageVector = Icons.Filled.MyLocation,
+                    contentDescription = null,
+                    modifier = Modifier.size(SonvraSizes.Glyph),
+                )
+                Spacer(Modifier.width(SonvraSpacing.Small))
+                Text(
+                    text = stringResource(R.string.lyrics_back_to_current),
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
             }
         }
     }
@@ -346,9 +394,11 @@ private fun Modifier.lyricsEdgeFade(): Modifier = this
     }
 
 /**
- * Expressive M3E lyric row: active line springs into full scale and crisp high
- * contrast while surrounding lines step down smoothly in scale and opacity.
- * Keeping [FontWeight.Bold] fixed avoids line-wrap reflow jitter on transition.
+ * Expressive M3E lyric row: the active line springs into a sculpted tonal
+ * primaryContainer pill with a vertical progress accent bar and sequential
+ * left-to-right sung sweep across wrapped lines, while surrounding lines step
+ * down cleanly in scale and opacity. Keeping [FontWeight.ExtraBold] fixed
+ * avoids line-wrap reflow jitter on transition.
  */
 @Composable
 private fun LyricLineRow(
@@ -358,24 +408,25 @@ private fun LyricLineRow(
     isPast: Boolean,
     browsing: Boolean,
     reducedMotion: Boolean,
+    progress: () -> Float,
     currentLineDescription: String,
     onClick: () -> Unit,
 ) {
     val targetAlpha = when {
         active -> 1f
-        browsing -> 0.56f
+        browsing -> 0.62f
         isPast -> when (distance) {
-            1 -> 0.34f
-            2 -> 0.24f
-            else -> 0.16f
-        }
-        else -> when (distance) {
-            1 -> 0.44f
-            2 -> 0.30f
+            1 -> 0.38f
+            2 -> 0.26f
             else -> 0.18f
         }
+        else -> when (distance) {
+            1 -> 0.52f
+            2 -> 0.34f
+            else -> 0.20f
+        }
     }
-    val targetScale = if (active) 1f else 0.92f
+    val targetScale = if (active) 1f else 0.94f
 
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
@@ -387,40 +438,141 @@ private fun LyricLineRow(
         animationSpec = spatialSpec(),
         label = "lyricScale",
     )
+    val animatedContainerColor by animateColorAsState(
+        targetValue = if (active) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            Color.Transparent
+        },
+        animationSpec = effectsSpec(),
+        label = "lyricContainerColor",
+    )
+
     val alpha = if (reducedMotion) targetAlpha else animatedAlpha
     val scale = if (reducedMotion) targetScale else animatedScale
-
-    val textColor = if (active) {
-        MaterialTheme.colorScheme.onSurface
+    val containerColor = if (reducedMotion) {
+        if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        animatedContainerColor
     }
+
+    val activeFullColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val activeUnsungColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.46f)
+    val accentTrackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f)
+    val accentFillColor = MaterialTheme.colorScheme.primary
+    val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    var textLayout by remember(line.text) { mutableStateOf<TextLayoutResult?>(null) }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = SonvraSpacing.Small)
-            .clip(SonvraShapes.Card)
+            .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.ExtraSmall)
+            .clip(SonvraShapes.GroupSingle)
+            .background(containerColor)
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = SonvraSpacing.Medium, vertical = 12.dp)
+            .heightIn(min = SonvraSizes.TouchTarget)
+            .drawBehind {
+                if (!active) return@drawBehind
+                val barWidth = 4.dp.toPx()
+                val verticalInset = 14.dp.toPx()
+                val barHeight = (size.height - verticalInset * 2f).coerceAtLeast(barWidth)
+                val barX = 12.dp.toPx()
+                val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
+                drawRoundRect(
+                    color = accentTrackColor,
+                    topLeft = Offset(barX, verticalInset),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = radius,
+                )
+                val fillFraction = if (reducedMotion) 1f else progress().coerceIn(0.08f, 1f)
+                drawRoundRect(
+                    color = accentFillColor,
+                    topLeft = Offset(barX, verticalInset),
+                    size = Size(barWidth, barHeight * fillFraction),
+                    cornerRadius = radius,
+                )
+            }
+            .padding(
+                start = if (active) SonvraSpacing.Large else SonvraSpacing.Medium,
+                end = SonvraSpacing.Medium,
+                top = if (active) SonvraSpacing.Medium else 10.dp,
+                bottom = if (active) SonvraSpacing.Medium else 10.dp,
+            )
             .semantics { if (active) stateDescription = currentLineDescription },
     ) {
-        Text(
-            text = line.text,
-            style = MaterialTheme.typography.headlineMediumEmphasized,
-            fontWeight = FontWeight.Bold,
-            color = textColor,
-            textAlign = TextAlign.Start,
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    this.alpha = alpha
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                },
-        )
+        if (active && !reducedMotion) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
+            ) {
+                Text(
+                    text = line.text,
+                    style = MaterialTheme.typography.headlineMediumEmphasized,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = activeUnsungColor,
+                    textAlign = TextAlign.Start,
+                    onTextLayout = { textLayout = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = line.text,
+                    style = MaterialTheme.typography.headlineMediumEmphasized,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = activeFullColor,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearAndSetSemantics { }
+                        .drawWithContent {
+                            val layout = textLayout
+                            if (layout == null || layout.lineCount == 0) {
+                                drawContent()
+                                return@drawWithContent
+                            }
+                            val lineWidths = List(layout.lineCount) { i ->
+                                (layout.getLineRight(i) - layout.getLineLeft(i)).coerceAtLeast(0f)
+                            }
+                            val fillWidths = LyricsTimeline.lineFillWidths(lineWidths, progress())
+                            for (i in 0 until layout.lineCount) {
+                                val fillW = fillWidths[i]
+                                if (fillW <= 0f) continue
+                                val left = layout.getLineLeft(i)
+                                val top = layout.getLineTop(i)
+                                val bottom = layout.getLineBottom(i)
+                                clipRect(
+                                    left = left,
+                                    top = top,
+                                    right = left + fillW,
+                                    bottom = bottom,
+                                ) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
+                        },
+                )
+            }
+        } else {
+            Text(
+                text = line.text,
+                style = MaterialTheme.typography.headlineMediumEmphasized,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (active) activeFullColor else inactiveTextColor,
+                textAlign = TextAlign.Start,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        this.alpha = alpha
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
+            )
+        }
     }
 }
 
@@ -437,7 +589,7 @@ private fun InterludeDotsRow(
     contentDescription: String,
 ) {
     val activeColor = MaterialTheme.colorScheme.primary
-    val restingColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val restingColor = MaterialTheme.colorScheme.onSecondaryContainer
 
     AnimatedVisibility(
         visible = active,
@@ -447,7 +599,8 @@ private fun InterludeDotsRow(
             expandVertically(
                 animationSpec = spatialSpec(),
                 expandFrom = Alignment.CenterVertically,
-            ) + fadeIn(animationSpec = effectsSpec())
+            ) + scaleIn(animationSpec = spatialSpec(), initialScale = 0.88f) +
+                fadeIn(animationSpec = effectsSpec())
         },
         exit = if (reducedMotion) {
             fadeOut()
@@ -455,53 +608,58 @@ private fun InterludeDotsRow(
             shrinkVertically(
                 animationSpec = spatialSpec(),
                 shrinkTowards = Alignment.CenterVertically,
-            ) + fadeOut(animationSpec = effectsSpec())
+            ) + scaleOut(animationSpec = spatialSpec(), targetScale = 0.88f) +
+                fadeOut(animationSpec = effectsSpec())
         },
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = SonvraSpacing.Large)
+                .padding(horizontal = SonvraSpacing.Medium, vertical = SonvraSpacing.Small)
                 .semantics(mergeDescendants = true) {
                     this.contentDescription = contentDescription
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Canvas(
-                modifier = Modifier
-                    .width(64.dp)
-                    .height(20.dp),
+            Surface(
+                shape = SonvraShapes.Pill,
+                color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
-                val p = progress().coerceIn(0f, 1f)
-                val dots = LyricsTimeline.dotProgress(p, count = 3)
-                val baseRadius = 5.5.dp.toPx()
-                val spacing = 22.dp.toPx()
-                val cy = size.height / 2f
-                // Subtle breath right before the next vocal enters.
-                val cueFactor = if (!reducedMotion && p > 0.90f) {
-                    val tail = ((p - 0.90f) / 0.10f).coerceIn(0f, 1f)
-                    1f - 0.12f * tail
-                } else {
-                    1f
-                }
-
-                for (i in 0 until 3) {
-                    val fill = dots[i]
-                    val cx = baseRadius + i * spacing
-                    val radiusScale = if (reducedMotion) {
-                        0.85f + 0.15f * fill
+                Canvas(
+                    modifier = Modifier
+                        .padding(horizontal = SonvraSpacing.Medium, vertical = 12.dp)
+                        .width(64.dp)
+                        .height(18.dp),
+                ) {
+                    val p = progress().coerceIn(0f, 1f)
+                    val dots = LyricsTimeline.dotProgress(p, count = 3)
+                    val baseRadius = 5.5.dp.toPx()
+                    val spacing = 22.dp.toPx()
+                    val cy = size.height / 2f
+                    val cueFactor = if (!reducedMotion && p > 0.90f) {
+                        val tail = ((p - 0.90f) / 0.10f).coerceIn(0f, 1f)
+                        1f - 0.12f * tail
                     } else {
-                        val swell = 0.10f * sin(fill * PI).toFloat()
-                        (0.76f + 0.24f * fill + swell) * cueFactor
+                        1f
                     }
-                    val dotAlpha = 0.24f + 0.76f * fill
-                    val dotColor = lerp(restingColor, activeColor, fill).copy(alpha = dotAlpha)
-                    drawCircle(
-                        color = dotColor,
-                        radius = baseRadius * radiusScale,
-                        center = Offset(cx, cy),
-                    )
+
+                    for (i in 0 until 3) {
+                        val fill = dots[i]
+                        val cx = baseRadius + i * spacing
+                        val radiusScale = if (reducedMotion) {
+                            0.85f + 0.15f * fill
+                        } else {
+                            val swell = 0.14f * sin(fill * PI).toFloat()
+                            (0.76f + 0.24f * fill + swell) * cueFactor
+                        }
+                        val dotAlpha = 0.28f + 0.72f * fill
+                        val dotColor = lerp(restingColor, activeColor, fill).copy(alpha = dotAlpha)
+                        drawCircle(
+                            color = dotColor,
+                            radius = baseRadius * radiusScale,
+                            center = Offset(cx, cy),
+                        )
+                    }
                 }
             }
         }
@@ -589,15 +747,23 @@ private fun LyricsMessage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        icon()
-        Spacer(Modifier.height(12.dp))
+        Surface(
+            shape = SonvraShapes.GroupSingle,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.size(SonvraSizes.ExtraLarge),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                icon()
+            }
+        }
+        Spacer(Modifier.height(SonvraSpacing.Medium))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(SonvraSpacing.ExtraSmall))
+        Spacer(Modifier.height(SonvraSpacing.Small))
         Text(
             text = body,
             style = MaterialTheme.typography.bodyMedium,
@@ -605,12 +771,16 @@ private fun LyricsMessage(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(SonvraSpacing.Medium))
+            Spacer(Modifier.height(SonvraSpacing.Large))
             FilledTonalButton(
                 onClick = onAction,
-                modifier = Modifier.heightIn(min = 48.dp),
+                shape = SonvraShapes.Pill,
+                modifier = Modifier.heightIn(min = SonvraSizes.TouchTarget),
             ) {
-                Text(actionLabel)
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
             }
         }
     }
@@ -621,8 +791,8 @@ private fun MessageIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Icon(
         imageVector = icon,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(32.dp),
+        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.size(SonvraSizes.GlyphLarge),
     )
 }
 

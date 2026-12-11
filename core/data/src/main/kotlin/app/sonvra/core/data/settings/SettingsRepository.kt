@@ -43,6 +43,7 @@ class SettingsRepository @Inject constructor(
                 dynamicColor = preferences[Keys.dynamicColor] ?: true,
                 amoled = preferences[Keys.amoled] ?: false,
                 fetchLyricsOnline = preferences[Keys.fetchLyricsOnline] ?: true,
+                keepScreenOnInLyrics = preferences[Keys.keepScreenOnInLyrics] ?: true,
                 ytMusicEnabled = preferences[Keys.ytMusicEnabled] ?: true,
                 ytDefaultSeeded = preferences[Keys.ytDefaultSeeded] ?: false,
                 ytNoticeSeen = preferences[Keys.ytNoticeSeen] ?: false,
@@ -87,6 +88,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setFetchLyricsOnline(enabled: Boolean) {
         dataStore.edit { it[Keys.fetchLyricsOnline] = enabled }
+    }
+
+    suspend fun setKeepScreenOnInLyrics(enabled: Boolean) {
+        dataStore.edit { it[Keys.keepScreenOnInLyrics] = enabled }
     }
 
     suspend fun setYtMusicEnabled(enabled: Boolean) {
@@ -270,6 +275,7 @@ class SettingsRepository @Inject constructor(
         val dynamicColor = booleanPreferencesKey("dynamic_color")
         val amoled = booleanPreferencesKey("amoled")
         val fetchLyricsOnline = booleanPreferencesKey("fetch_lyrics_online")
+        val keepScreenOnInLyrics = booleanPreferencesKey("keep_screen_on_in_lyrics")
         val ytMusicEnabled = booleanPreferencesKey("ytmusic_enabled")
         val ytDefaultSeeded = booleanPreferencesKey("ytmusic_default_seeded")
         val ytNoticeSeen = booleanPreferencesKey("ytmusic_notice_seen")

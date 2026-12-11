@@ -38,6 +38,8 @@
     <string name="settings_lyrics">Lirik</string>
     <string name="settings_lyrics_online">Ambil lirik online</string>
     <string name="settings_lyrics_online_desc">Mengirim judul lagu, artis, album, dan durasi ke LRCLIB. Lirik yang tersimpan bisa dibuka tanpa internet.</string>
+    <string name="settings_lyrics_keep_screen_on">Layar tetap menyala di lirik</string>
+    <string name="settings_lyrics_keep_screen_on_desc">Mencegah layar mati otomatis saat melihat lirik.</string>
     <string name="settings_lyrics_clear">Hapus cache lirik</string>
     <string name="settings_lyrics_clear_desc">Menghapus semua lirik yang tersimpan di perangkat ini.</string>
     <string name="settings_lyrics_cache_cleared">Cache lirik dihapus</string>
@@ -47,6 +49,9 @@
     <string name="lyrics_loading">Mencari lirik…</string>
     <string name="lyrics_current_line">Baris saat ini</string>
     <string name="lyrics_back_to_current">Kembali ke baris saat ini</string>
+    <string name="lyrics_screen_on">Layar nyala</string>
+    <string name="lyrics_screen_off">Batas layar</string>
+    <string name="lyrics_keep_screen_on_toggle">Biarkan layar tetap menyala saat melihat lirik</string>
     <string name="lyrics_intro_cd">Intro musik</string>
     <string name="lyrics_interlude_cd">Jeda instrumental</string>
     <string name="lyrics_instrumental_title">Instrumental</string>

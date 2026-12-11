@@ -38,6 +38,8 @@
     <string name="settings_lyrics">Lyrics</string>
     <string name="settings_lyrics_online">Fetch lyrics online</string>
     <string name="settings_lyrics_online_desc">Sends the song title, artist, album, and duration to LRCLIB. Cached lyrics work offline.</string>
+    <string name="settings_lyrics_keep_screen_on">Keep screen on in lyrics</string>
+    <string name="settings_lyrics_keep_screen_on_desc">Prevent the display from turning off while viewing lyrics.</string>
     <string name="settings_lyrics_clear">Clear lyrics cache</string>
     <string name="settings_lyrics_clear_desc">Removes every lyric stored on this device.</string>
     <string name="settings_lyrics_cache_cleared">Lyrics cache cleared</string>
@@ -47,6 +49,9 @@
     <string name="lyrics_loading">Looking for lyrics…</string>
     <string name="lyrics_current_line">Current line</string>
     <string name="lyrics_back_to_current">Back to current line</string>
+    <string name="lyrics_screen_on">Screen on</string>
+    <string name="lyrics_screen_off">Screen timeout</string>
+    <string name="lyrics_keep_screen_on_toggle">Keep screen on while viewing lyrics</string>
     <string name="lyrics_intro_cd">Musical intro</string>
     <string name="lyrics_interlude_cd">Instrumental break</string>
     <string name="lyrics_instrumental_title">Instrumental</string>
