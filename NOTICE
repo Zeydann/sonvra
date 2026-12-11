@@ -46,10 +46,13 @@ https://www.apache.org/licenses/LICENSE-2.0
 Study reference
 
 Design decisions in this project were informed by reading the source of:
-- BitChord (https://github.com/kushagrasinghx/BitChord), licensed under GPL-3.0.
+- BitChord (https://github.com/kushagrasinghx/BitChord), licensed under GPL-3.0
+  (studied for Sources ordering UX, lyrics sync, and the open 3-endpoint HTTP addon protocol).
+- LastWave (https://github.com/Clash-Projects/LastWave-Native), licensed under GPL-3.0
+  (studied for the open 3-endpoint HTTP lossless addon protocol).
 - Metrolist (https://github.com/MetrolistGroup/Metrolist), licensed under GPL-3.0
   (studied for lyrics screen layout and InnerTube session lifecycle conventions
   after verifying its LICENSE).
 
-No source file, asset, logo, string, or user interface from either project was
+No source file, asset, logo, string, or user interface from any of these projects was
 copied into Sonvra. Sonvra code is written independently.

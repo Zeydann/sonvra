@@ -2,17 +2,17 @@
 
 # Sonvra
 
-Sonvra is an Android music player written in Kotlin and Jetpack Compose with Material 3. It plays local audio, Subsonic and OpenSubsonic servers, and public YouTube Music tracks through isolated source modules. It has no ads, analytics, or tracking SDKs.
+Sonvra is an Android music player written in Kotlin and Jetpack Compose with Material 3 Expressive. It plays local audio, Subsonic and OpenSubsonic servers, public YouTube Music tracks, optional JioSaavn streams, and user-supplied Lossless HTTP addons through isolated source modules. It has no ads, analytics, or tracking SDKs.
 
 ## Features
 
-- Local library scanning, playlists, favorites, search, and playback controls.
-- Subsonic and OpenSubsonic sources with token + salt auth, TOFU certificate pinning, and per-source opt-in cleartext HTTP.
-- Public YouTube Music search, streaming (including HLS live stations), public playlist import, and opt-in offline downloads.
-- Per-connection audio quality settings (Wi-Fi, mobile data, downloads). Lossy sources are never labelled lossless.
-- Synced and plain lyrics from LRCLIB, KuGou, and YouTube Music, cached on device.
-- Offline downloads stored in app-private storage and verified with Media3 before completion.
-- Optional in-app update notice against GitHub Releases (opens the release page in your browser; no auto-install).
+- **Material 3 Expressive UI:** Material You dynamic color, pure black AMOLED theme, spring screen transitions, floating pill mini player with wavy seekbar, and native Compose skeleton loading.
+- **Multi-source priority playback:** Local library scanning, Subsonic/OpenSubsonic (token + salt auth, TOFU certificate pinning, per-source opt-in cleartext HTTP), public YouTube Music (including HLS live stations), optional JioSaavn (320 kbps AAC, disabled by default), and **Lossless HTTP Addons** (open `/manifest.json`, `/search`, `/stream/{id}` protocol supporting up to 24-bit Hi-Res FLAC with strict track matching and no bundled server URLs).
+- **Home discovery & radio:** Quick Picks, vibe/mood chips, Trending, regional Charts, New Releases, unheard Song Mixes, and randomized Up Next radio from Recently Played.
+- **Audio controls & stats:** Built-in 5-band equalizer with presets, per-connection quality settings (Wi-Fi, mobile data, downloads; lossy sources are never labelled lossless), and live **Stats for nerds** (codec, bitrate, sample rate, bit depth, lossless indicator).
+- **Synced lyrics:** Expressive synced and plain lyrics from LRCLIB, KuGou, and YouTube Music, cached offline, with an optional **Keep screen on in lyrics** toggle.
+- **Offline downloads & playlists:** Playlists, favorites, public YouTube playlist import, and ranged offline downloads stored in app-private storage and verified with Media3 before completion.
+- **Optional update check:** Checks GitHub Releases at most once a day and opens the release page in your browser (no auto-install).
 
 ## Install
 
@@ -57,6 +57,15 @@ Two read-only sign-in options exist in Settings. Official Google OAuth (`youtube
 - Update checks send at most one HTTPS GET every 24 hours to `api.github.com` with no token and a generic `Sonvra/<version>` User-Agent (GitHub sees your IP address and that User-Agent). Turn off **Check for updates** in Settings to stop all update requests.
 - `android:allowBackup="false"`, secrets stay in `noBackupFilesDir`, and downloads stay in app-private storage. See `SECURITY.md` for details.
 
-## License and credits
+## Credits
 
-Licensed under GPL-3.0-or-later. See `LICENSE` and `NOTICE` for third-party licenses and study references.
+- [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0-or-later) — public YouTube Music extraction.
+- [AppAuth for Android](https://github.com/openid/AppAuth-Android) (Apache-2.0) — optional read-only Google OAuth PKCE flow.
+- [LRCLIB](https://lrclib.net/) & KuGou — synced and plain lyrics lookup.
+- [Metrolist](https://github.com/MetrolistGroup/Metrolist) (GPL-3.0) — study reference for lyrics UI/sync and InnerTube session lifecycle.
+- [BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0) — study reference for Sources ordering UX, lyrics sync, and the open HTTP addon protocol.
+- [LastWave](https://github.com/Clash-Projects/LastWave-Native) (GPL-3.0) — study reference for the open HTTP lossless addon protocol.
+
+## License
+
+Licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full license terms and third-party notices.
