@@ -60,6 +60,8 @@ data class SourceCapabilities(
 enum class SourceType {
     SUBSONIC,
     YOUTUBE_MUSIC,
+    ADDON,
+    JIOSAAVN,
     LOCAL,
     DEBUG,
 }
@@ -354,4 +356,17 @@ object QualitySelection {
         } else {
             requested
         }
+}
+
+/**
+ * Optional capability for sources (such as HTTP lossless addons or JioSaavn)
+ * that can substitute a higher-quality recording for a track from another
+ * catalogue (for example YouTube Music) by strictly matching title, artist,
+ * and duration.
+ */
+interface StreamMatchSource : MusicSource {
+    suspend fun resolveMatch(
+        track: Track,
+        level: QualityLevel,
+    ): SourceResult<StreamHandle>
 }

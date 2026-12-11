@@ -5,6 +5,7 @@ import app.sonvra.core.data.network.SourceHttp
 import app.sonvra.core.data.network.TlsPinning
 import app.sonvra.core.data.network.sync
 import app.sonvra.core.data.settings.SettingsRepository
+import app.sonvra.core.data.source.addon.AddonUrl
 import app.sonvra.core.domain.MusicSource
 import app.sonvra.core.domain.SourceConfig
 import app.sonvra.core.domain.SourceError
@@ -109,6 +110,42 @@ class SourceRegistry @Inject constructor(
     }
 
     /**
+     * One-time seeding: add JioSaavn disabled by default right above YouTube
+     * Music so users can opt in from Settings -> Music sources.
+     */
+    suspend fun seedJioSaavnIfMissing(): Boolean {
+        val existing = dao.all()
+        if (existing.any { it.type == SourceType.JIOSAAVN.name }) return false
+        val id = UUID.randomUUID().toString()
+        val ytIndex = existing.indexOfFirst { it.type == SourceType.YOUTUBE_MUSIC.name }
+        val now = System.currentTimeMillis()
+        val row = SourceEntity(
+            id = id,
+            type = SourceType.JIOSAAVN.name,
+            displayName = JIOSAAVN_NAME,
+            serverUrl = JIOSAAVN_URL,
+            username = "",
+            enabled = false,
+            priority = if (ytIndex >= 0) ytIndex else existing.size,
+            allowSelfSigned = false,
+            allowCleartext = false,
+            certificatePin = null,
+            healthStatus = "ok",
+            healthDetail = "320 kbps AAC",
+            lastCheckedAtMs = 0L,
+            createdAtMs = now,
+        )
+        dao.upsert(row)
+        if (ytIndex >= 0) {
+            val reordered = existing.toMutableList().apply { add(ytIndex, row) }
+            reordered.forEachIndexed { idx, item -> dao.updatePriority(item.id, idx) }
+        }
+        invalidateAll()
+        http.policy.sync(all())
+        return true
+    }
+
+    /**
      * Builds each active source and lets it warm any cached handshake. Runs
      * off the main thread; a failing source is simply skipped.
      */
@@ -119,18 +156,24 @@ class SourceRegistry @Inject constructor(
 
     suspend fun save(draft: SourceDraft): SourceResult<SourceConfig> {
         val isYtMusic = draft.type == SourceType.YOUTUBE_MUSIC
+        val isAddon = draft.type == SourceType.ADDON
+        val isJioSaavn = draft.type == SourceType.JIOSAAVN
+        val needsUrl = draft.type == SourceType.SUBSONIC || isAddon
+        val needsCredentials = draft.type == SourceType.SUBSONIC
+
         if (isYtMusic && !settings.current().ytMusicEnabled) {
             return SourceResult.Failed(SourceError.Unsupported("YOUTUBE_DISABLED"))
         }
 
-        val check = if (isYtMusic) null else SourceUrl.validate(draft.serverUrl)
-        if (!isYtMusic && check !is UrlCheck.Ok) {
+        val rawUrl = if (isAddon) AddonUrl.normalizeBase(draft.serverUrl) else draft.serverUrl
+        val check = if (!needsUrl) null else SourceUrl.validate(rawUrl)
+        if (needsUrl && check !is UrlCheck.Ok) {
             return SourceResult.Failed(SourceError.InvalidUrl((check as UrlCheck.Invalid).problem.name))
         }
-        if (!isYtMusic && check is UrlCheck.Ok && check.cleartext && !draft.allowCleartext) {
+        if (needsUrl && check is UrlCheck.Ok && check.cleartext && !draft.allowCleartext) {
             return SourceResult.Failed(SourceError.InvalidUrl("CLEARTEXT_NOT_ALLOWED"))
         }
-        if (!isYtMusic && draft.username.isBlank()) {
+        if (needsCredentials && draft.username.isBlank()) {
             return SourceResult.Failed(SourceError.InvalidInput("MISSING_USERNAME"))
         }
         if (factories.none { it.type == draft.type }) {
@@ -139,25 +182,41 @@ class SourceRegistry @Inject constructor(
 
         val existing = draft.id?.let { dao.byId(it) }
         val password = draft.password
-        if (existing == null && !isYtMusic && password.isNullOrBlank()) {
+        if (existing == null && needsCredentials && password.isNullOrBlank()) {
             return SourceResult.Failed(SourceError.InvalidInput("MISSING_PASSWORD"))
         }
 
-        val normalizedUrl = if (isYtMusic) YOUTUBE_MUSIC_URL else (check as UrlCheck.Ok).normalized
+        val normalizedUrl = when {
+            isYtMusic -> YOUTUBE_MUSIC_URL
+            isJioSaavn -> JIOSAAVN_URL
+            else -> (check as UrlCheck.Ok).normalized
+        }
+        val defaultName = when {
+            isYtMusic -> YOUTUBE_MUSIC_NAME
+            isJioSaavn -> JIOSAAVN_NAME
+            else -> normalizedUrl
+        }
         val now = System.currentTimeMillis()
         val id = existing?.id ?: UUID.randomUUID().toString()
+        val allExisting = dao.all()
         val row = if (existing == null) {
+            val priority = if (isAddon) {
+                // Place new lossless addons at the top so they sit above YouTube Music.
+                allExisting.forEach { item -> dao.updatePriority(item.id, item.priority + 1) }
+                0
+            } else {
+                (allExisting.maxOfOrNull { it.priority } ?: -1) + 1
+            }
             SourceEntity(
                 id = id,
                 type = draft.type.name,
-                displayName = draft.displayName.trim()
-                    .ifBlank { if (isYtMusic) YOUTUBE_MUSIC_NAME else normalizedUrl },
+                displayName = draft.displayName.trim().ifBlank { defaultName },
                 serverUrl = normalizedUrl,
-                username = if (isYtMusic) "" else draft.username.trim(),
-                enabled = true,
-                priority = (dao.all().maxOfOrNull { it.priority } ?: -1) + 1,
-                allowSelfSigned = if (isYtMusic) false else draft.allowSelfSigned,
-                allowCleartext = if (isYtMusic) false else draft.allowCleartext,
+                username = if (needsCredentials) draft.username.trim() else "",
+                enabled = !isJioSaavn,
+                priority = priority,
+                allowSelfSigned = if (needsUrl) draft.allowSelfSigned else false,
+                allowCleartext = if (needsUrl) draft.allowCleartext else false,
                 certificatePin = null,
                 healthStatus = "unreachable",
                 healthDetail = "Not checked yet",
@@ -165,32 +224,23 @@ class SourceRegistry @Inject constructor(
                 createdAtMs = now,
             )
         } else {
-            val urlChanged = !isYtMusic && existing.serverUrl != normalizedUrl
-            val userChanged = !isYtMusic && existing.username != draft.username.trim()
-            val secretChanged = !isYtMusic && !password.isNullOrEmpty()
-            val keepPin = !isYtMusic &&
+            val urlChanged = needsUrl && existing.serverUrl != normalizedUrl
+            val userChanged = needsCredentials && existing.username != draft.username.trim()
+            val secretChanged = needsCredentials && !password.isNullOrEmpty()
+            val keepPin = needsUrl &&
                 existing.allowSelfSigned &&
                 draft.allowSelfSigned &&
                 !urlChanged
             SourceEntity(
                 id = id,
                 type = existing.type,
-                displayName = draft.displayName.trim()
-                    .ifBlank { if (isYtMusic) YOUTUBE_MUSIC_NAME else normalizedUrl },
-                serverUrl = if (existing.type == SourceType.YOUTUBE_MUSIC.name) {
-                    YOUTUBE_MUSIC_URL
-                } else {
-                    normalizedUrl
-                },
-                username = if (existing.type == SourceType.YOUTUBE_MUSIC.name) {
-                    ""
-                } else {
-                    draft.username.trim()
-                },
+                displayName = draft.displayName.trim().ifBlank { defaultName },
+                serverUrl = if (needsUrl) normalizedUrl else existing.serverUrl,
+                username = if (needsCredentials) draft.username.trim() else "",
                 enabled = existing.enabled,
                 priority = existing.priority,
-                allowSelfSigned = if (isYtMusic) false else draft.allowSelfSigned,
-                allowCleartext = if (isYtMusic) false else draft.allowCleartext,
+                allowSelfSigned = if (needsUrl) draft.allowSelfSigned else false,
+                allowCleartext = if (needsUrl) draft.allowCleartext else false,
                 certificatePin = if (keepPin) existing.certificatePin else null,
                 healthStatus = if (urlChanged || userChanged || secretChanged) {
                     "unreachable"
@@ -211,7 +261,7 @@ class SourceRegistry @Inject constructor(
             )
         }
 
-        if (!isYtMusic && !password.isNullOrEmpty()) secrets.put(id, password)
+        if (needsCredentials && !password.isNullOrEmpty()) secrets.put(id, password)
         dao.upsert(row)
         invalidate(id)
         http.policy.sync(all())
@@ -357,8 +407,18 @@ class SourceRegistry @Inject constructor(
             is SourceHealth.Rejected -> health.reason
             is SourceHealth.Unreachable -> health.reason
         }
+        val okDetail = (health as? SourceHealth.Ok)?.detail
+        val autoName = if (row.type == SourceType.ADDON.name &&
+            !okDetail.isNullOrBlank() &&
+            (row.displayName == row.serverUrl || row.displayName.startsWith("http"))
+        ) {
+            okDetail.substringBefore(" · ").trim().ifBlank { row.displayName }
+        } else {
+            row.displayName
+        }
         dao.upsert(
             row.copy(
+                displayName = autoName,
                 healthStatus = status,
                 healthDetail = detail,
                 lastCheckedAtMs = System.currentTimeMillis(),
@@ -390,6 +450,8 @@ private fun SourceType.requiresSecret(): Boolean = this == SourceType.SUBSONIC
 
 private const val YOUTUBE_MUSIC_URL = "https://music.youtube.com"
 private const val YOUTUBE_MUSIC_NAME = "YouTube Music"
+private const val JIOSAAVN_URL = "https://www.jiosaavn.com"
+private const val JIOSAAVN_NAME = "JioSaavn"
 
 internal fun SourceEntity.toDomain(): SourceConfig = SourceConfig(
     id = id,

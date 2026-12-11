@@ -18,6 +18,7 @@ data class AppSettings(
     val keepScreenOnInLyrics: Boolean = true,
     val ytMusicEnabled: Boolean = true,
     val ytDefaultSeeded: Boolean = false,
+    val jioSaavnSeeded: Boolean = false,
     val ytNoticeSeen: Boolean = false,
     val wifiQuality: QualityLevel = QualityLevel.LOSSLESS,
     val mobileQuality: QualityLevel = QualityLevel.HIGH,

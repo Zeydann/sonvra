@@ -17,10 +17,16 @@ class YoutubeMusicDefaults @Inject constructor(
 ) {
 
     suspend fun apply() {
-        if (settings.current().ytDefaultSeeded) return
-        settings.setYtMusicEnabled(true)
-        registry.seedYoutubeMusicIfMissing()
-        val present = registry.all().any { it.type == SourceType.YOUTUBE_MUSIC }
-        if (present) settings.setYtDefaultSeeded()
+        val current = settings.current()
+        if (!current.ytDefaultSeeded) {
+            settings.setYtMusicEnabled(true)
+            registry.seedYoutubeMusicIfMissing()
+            val present = registry.all().any { it.type == SourceType.YOUTUBE_MUSIC }
+            if (present) settings.setYtDefaultSeeded()
+        }
+        if (!current.jioSaavnSeeded) {
+            registry.seedJioSaavnIfMissing()
+            settings.setJioSaavnSeeded()
+        }
     }
 }

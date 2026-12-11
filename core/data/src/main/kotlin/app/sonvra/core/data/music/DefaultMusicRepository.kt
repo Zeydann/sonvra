@@ -15,6 +15,7 @@ import app.sonvra.core.domain.SourceResult
 import app.sonvra.core.domain.SourceType
 import app.sonvra.core.domain.SourceSearchGroup
 import app.sonvra.core.domain.StreamHandle
+import app.sonvra.core.domain.StreamMatchSource
 import app.sonvra.core.domain.Track
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -84,12 +85,24 @@ class DefaultMusicRepository @Inject constructor(
             )
         val requested = level ?: qualityPolicy.currentLevel()
         val effective = QualitySelection.effective(requested, source.capabilities)
-        val key = StreamUrlCache.Key(track.sourceId, track.id, effective)
+        val cacheLevel = if (source.type == SourceType.YOUTUBE_MUSIC) requested else effective
+        val key = StreamUrlCache.Key(track.sourceId, track.id, cacheLevel)
         val cacheable = track.sourceId != LOCAL_SOURCE_ID
         if (cacheable && !forceRefresh) {
             streamCache.get(key)?.let { return SourceResult.Success(it) }
         }
         if (cacheable && forceRefresh) streamCache.remove(key)
+
+        // Sources placed above YouTube Music (such as HTTP lossless addons or
+        // JioSaavn) can substitute a higher-quality recording when they return
+        // a strict match; otherwise playback seamlessly falls back to YouTube.
+        if (source.type == SourceType.YOUTUBE_MUSIC) {
+            resolveHigherPriorityMatch(track, source.id, requested)?.let { upgraded ->
+                if (cacheable) streamCache.put(key, upgraded)
+                return SourceResult.Success(upgraded)
+            }
+        }
+
         return source.stream(track, effective).let { result ->
             when (result) {
                 is SourceResult.Success -> {
@@ -160,7 +173,31 @@ class DefaultMusicRepository @Inject constructor(
         error = error,
     )
 
+    private suspend fun resolveHigherPriorityMatch(
+        track: Track,
+        originSourceId: String,
+        requested: QualityLevel,
+    ): StreamHandle? {
+        val ordered = registry.activeSources()
+        val originIndex = ordered.indexOfFirst { it.id == originSourceId }
+        if (originIndex <= 0) return null
+        val candidates = ordered.take(originIndex).filterIsInstance<StreamMatchSource>()
+        for (matchSource in candidates) {
+            val result = withTimeoutOrNull(ADDON_RESOLVE_TIMEOUT_MS) {
+                matchSource.resolveMatch(track, requested)
+            }
+            if (result is SourceResult.Success) {
+                return result.value.copy(
+                    sourceName = matchSource.displayName,
+                    lossless = result.value.lossless && matchSource.capabilities.lossless,
+                )
+            }
+        }
+        return null
+    }
+
     private companion object {
         const val SEARCH_TIMEOUT_MS = 8_000L
+        const val ADDON_RESOLVE_TIMEOUT_MS = 6_000L
     }
 }

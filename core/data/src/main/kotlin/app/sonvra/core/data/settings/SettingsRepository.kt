@@ -46,6 +46,7 @@ class SettingsRepository @Inject constructor(
                 keepScreenOnInLyrics = preferences[Keys.keepScreenOnInLyrics] ?: true,
                 ytMusicEnabled = preferences[Keys.ytMusicEnabled] ?: true,
                 ytDefaultSeeded = preferences[Keys.ytDefaultSeeded] ?: false,
+                jioSaavnSeeded = preferences[Keys.jioSaavnSeeded] ?: false,
                 ytNoticeSeen = preferences[Keys.ytNoticeSeen] ?: false,
                 wifiQuality = preferences[Keys.wifiQuality]?.toQuality() ?: QualityLevel.LOSSLESS,
                 mobileQuality = preferences[Keys.mobileQuality]?.toQuality() ?: QualityLevel.HIGH,
@@ -100,6 +101,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setYtDefaultSeeded() {
         dataStore.edit { it[Keys.ytDefaultSeeded] = true }
+    }
+
+    suspend fun setJioSaavnSeeded() {
+        dataStore.edit { it[Keys.jioSaavnSeeded] = true }
     }
 
     suspend fun setYtNoticeSeen() {
@@ -278,6 +283,7 @@ class SettingsRepository @Inject constructor(
         val keepScreenOnInLyrics = booleanPreferencesKey("keep_screen_on_in_lyrics")
         val ytMusicEnabled = booleanPreferencesKey("ytmusic_enabled")
         val ytDefaultSeeded = booleanPreferencesKey("ytmusic_default_seeded")
+        val jioSaavnSeeded = booleanPreferencesKey("jiosaavn_default_seeded")
         val ytNoticeSeen = booleanPreferencesKey("ytmusic_notice_seen")
         val wifiQuality = stringPreferencesKey("quality_wifi")
         val mobileQuality = stringPreferencesKey("quality_mobile")

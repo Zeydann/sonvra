@@ -1,4 +1,6 @@
-﻿package app.sonvra.ui.sources
+﻿@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package app.sonvra.ui.sources
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,26 +16,31 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +64,7 @@ import app.sonvra.core.designsystem.theme.SonvraShapes
 import app.sonvra.core.designsystem.theme.SonvraSizes
 import app.sonvra.core.designsystem.theme.SonvraSpacing
 import app.sonvra.core.designsystem.theme.SonvraTheme
+import app.sonvra.core.designsystem.theme.groupedItemShape
 import app.sonvra.core.domain.SourceConfig
 import app.sonvra.core.domain.SourceHealth
 import app.sonvra.core.domain.SourceType
@@ -85,6 +93,7 @@ fun SourcesScreen(
         tests = tests,
         onBack = onBack,
         onAdd = { choosingType = true },
+        onAddAddon = { viewModel.openNew(SourceType.ADDON) },
         onEdit = viewModel::open,
         onTest = viewModel::test,
         onDismissTest = viewModel::dismissTest,
@@ -98,6 +107,10 @@ fun SourcesScreen(
     if (choosingType) {
         AddSourceTypeDialog(
             ytMusicEnabled = ytMusicEnabled,
+            onAddon = {
+                choosingType = false
+                viewModel.openNew(SourceType.ADDON)
+            },
             onSubsonic = {
                 choosingType = false
                 viewModel.openNew(SourceType.SUBSONIC)
@@ -129,6 +142,7 @@ private fun SourcesContent(
     tests: Map<String, ConnectionTest>,
     onBack: () -> Unit,
     onAdd: () -> Unit,
+    onAddAddon: () -> Unit,
     onEdit: (SourceConfig) -> Unit,
     onTest: (String) -> Unit,
     onDismissTest: (String) -> Unit,
@@ -151,51 +165,62 @@ private fun SourcesContent(
             },
         )
 
-        if (sources.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(SonvraSpacing.ExtraLarge),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.sources_empty_title),
-                        style = MaterialTheme.typography.titleMediumEmphasized,
-                    )
-                    Text(
-                        text = stringResource(R.string.sources_empty_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = SonvraSpacing.Small),
-                    )
-                }
+        val totalRows = sources.size + 1
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = SonvraSpacing.Medium,
+                end = SonvraSpacing.Medium,
+                top = SonvraSpacing.Small,
+                bottom = SonvraSpacing.Large,
+            ),
+            verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Hairline),
+        ) {
+            item(key = "order-heading") {
+                Text(
+                    text = stringResource(R.string.sources_order_heading),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(
+                        start = SonvraSpacing.Small,
+                        bottom = SonvraSpacing.Small,
+                    ),
+                )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = SonvraSpacing.Medium,
-                    end = SonvraSpacing.Medium,
-                    bottom = SonvraSpacing.Medium,
-                ),
-                verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Small),
-            ) {
-                items(sources, key = { it.id }) { source ->
-                    SourceRow(
-                        source = source,
-                        busy = busyId == source.id,
-                        canMoveUp = source != sources.first(),
-                        canMoveDown = source != sources.last(),
-                        onEdit = { onEdit(source) },
-                        onTest = { onTest(source.id) },
-                        onToggle = { enabled -> onToggle(source.id, enabled) },
-                        onMoveUp = { onMove(source.id, true) },
-                        onMoveDown = { onMove(source.id, false) },
-                        onDelete = { onDelete(source.id) },
-                        onBrowse = { onBrowse(source) },
-                    )
-                }
+            itemsIndexed(sources, key = { _, item -> item.id }) { index, source ->
+                SourceRow(
+                    rank = index + 1,
+                    source = source,
+                    shape = groupedItemShape(index, totalRows),
+                    busy = busyId == source.id,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < sources.lastIndex,
+                    onEdit = { onEdit(source) },
+                    onTest = { onTest(source.id) },
+                    onToggle = { enabled -> onToggle(source.id, enabled) },
+                    onMoveUp = { onMove(source.id, true) },
+                    onMoveDown = { onMove(source.id, false) },
+                    onDelete = { onDelete(source.id) },
+                    onBrowse = { onBrowse(source) },
+                )
+            }
+            item(key = "add-addon-row") {
+                AddAddonRow(
+                    shape = groupedItemShape(sources.size, totalRows),
+                    onClick = onAddAddon,
+                )
+            }
+            item(key = "order-footer") {
+                Text(
+                    text = stringResource(R.string.sources_order_footer),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(
+                        start = SonvraSpacing.Small,
+                        end = SonvraSpacing.Small,
+                        top = SonvraSpacing.Medium,
+                    ),
+                )
             }
         }
     }
@@ -212,8 +237,48 @@ private fun SourcesContent(
 }
 
 @Composable
+private fun AddAddonRow(
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClick)
+            .heightIn(min = SonvraSizes.TouchTarget)
+            .padding(
+                horizontal = SonvraSpacing.Medium,
+                vertical = SonvraSpacing.Medium,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(24.dp))
+        TonalIconBadge(
+            icon = Icons.Filled.Add,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Spacer(Modifier.width(SonvraSpacing.Medium))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.sources_add_addon_title),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+            )
+            Text(
+                text = stringResource(R.string.sources_add_addon_row_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 private fun AddSourceTypeDialog(
     ytMusicEnabled: Boolean,
+    onAddon: () -> Unit,
     onSubsonic: () -> Unit,
     onYoutubeMusic: () -> Unit,
     onDismiss: () -> Unit,
@@ -223,6 +288,15 @@ private fun AddSourceTypeDialog(
         title = { Text(stringResource(R.string.sources_add_choose)) },
         text = {
             Column {
+                ListItem(
+                    content = { Text(stringResource(R.string.sources_add_addon_title)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.sources_add_addon_row_desc))
+                    },
+                    modifier = Modifier
+                        .heightIn(min = SonvraSizes.TouchTarget)
+                        .clickable(onClick = onAddon),
+                )
                 ListItem(
                     content = { Text(stringResource(R.string.sources_type_subsonic)) },
                     supportingContent = {
@@ -261,7 +335,9 @@ private fun AddSourceTypeDialog(
 
 @Composable
 private fun SourceRow(
+    rank: Int,
     source: SourceConfig,
+    shape: androidx.compose.ui.graphics.Shape,
     busy: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
@@ -274,26 +350,61 @@ private fun SourceRow(
     onBrowse: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val badgeIcon = when (source.type) {
+        SourceType.ADDON -> Icons.Filled.Extension
+        SourceType.JIOSAAVN -> Icons.Filled.GraphicEq
+        SourceType.YOUTUBE_MUSIC -> Icons.Filled.PlayCircle
+        else -> Icons.Filled.Storage
+    }
+    val badgeBg = when (source.type) {
+        SourceType.ADDON -> MaterialTheme.colorScheme.primaryContainer
+        SourceType.JIOSAAVN -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.secondaryContainer
+    }
+    val badgeFg = when (source.type) {
+        SourceType.ADDON -> MaterialTheme.colorScheme.onPrimaryContainer
+        SourceType.JIOSAAVN -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    val subtitle = when (source.type) {
+        SourceType.ADDON -> (source.health as? SourceHealth.Ok)?.detail
+            ?.takeIf { it.isNotBlank() }
+            ?: source.serverUrl
+        SourceType.JIOSAAVN -> stringResource(R.string.sources_jiosaavn_desc)
+        SourceType.YOUTUBE_MUSIC -> stringResource(R.string.sources_ytm_summary)
+        else -> source.serverUrl
+    }
+    val capLabel = when (source.type) {
+        SourceType.ADDON -> stringResource(R.string.sources_addon_cap)
+        SourceType.JIOSAAVN -> stringResource(R.string.sources_jiosaavn_cap)
+        SourceType.YOUTUBE_MUSIC -> stringResource(R.string.sources_cap_lossy)
+        else -> stringResource(R.string.sources_cap_lossless)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(SonvraShapes.Card)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onEdit)
+            .clickable(enabled = source.type != SourceType.JIOSAAVN, onClick = onEdit)
             .padding(
-                horizontal = SonvraSpacing.Medium,
-                vertical = SonvraSpacing.Medium,
+                start = SonvraSpacing.Medium,
+                end = SonvraSpacing.Small,
+                top = SonvraSpacing.Medium,
+                bottom = SonvraSpacing.Medium,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(
+            text = rank.toString(),
+            style = MaterialTheme.typography.labelLargeEmphasized,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(24.dp),
+        )
         TonalIconBadge(
-            icon = if (source.type == SourceType.YOUTUBE_MUSIC) {
-                Icons.Filled.Cloud
-            } else {
-                Icons.Filled.Storage
-            },
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            icon = badgeIcon,
+            containerColor = badgeBg,
+            contentColor = badgeFg,
         )
         Spacer(Modifier.width(SonvraSpacing.Medium))
         Column(modifier = Modifier.weight(1f)) {
@@ -304,14 +415,10 @@ private fun SourceRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (source.type == SourceType.YOUTUBE_MUSIC) {
-                    stringResource(R.string.sources_ytm_public)
-                } else {
-                    source.serverUrl
-                },
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(
@@ -319,18 +426,13 @@ private fun SourceRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = SonvraSpacing.ExtraSmall),
             ) {
-                HealthChip(source.health, busy)
-                CapabilityChip(
-                    stringResource(
-                        if (source.type == SourceType.YOUTUBE_MUSIC) {
-                            R.string.sources_cap_lossy
-                        } else {
-                            R.string.sources_cap_lossless
-                        },
-                    ),
-                )
+                if (source.type != SourceType.YOUTUBE_MUSIC && source.type != SourceType.JIOSAAVN) {
+                    HealthChip(source.health, busy)
+                }
+                CapabilityChip(capLabel)
             }
         }
+        Spacer(Modifier.width(SonvraSpacing.Small))
         Switch(checked = source.enabled, onCheckedChange = onToggle)
         IconButton(onClick = { menuOpen = true }) {
             Icon(
@@ -343,7 +445,7 @@ private fun SourceRow(
                 onDismiss = { menuOpen = false },
                 title = source.displayName,
                 actions = buildList {
-                    if (source.type != SourceType.YOUTUBE_MUSIC) {
+                    if (source.type == SourceType.SUBSONIC) {
                         add(
                             ExpressiveMenuAction(
                                 label = stringResource(R.string.sources_browse),
@@ -484,17 +586,20 @@ private fun SourceEditorDialog(
     onDismiss: () -> Unit,
 ) {
     val error = state.error
+    val isAddon = state.type == SourceType.ADDON
     AlertDialog(
         onDismissRequest = { if (!state.saving) onDismiss() },
+        shape = SonvraShapes.Panel,
         title = {
             Text(
-                stringResource(
-                    if (state.id == null) {
-                        R.string.sources_add_title
-                    } else {
-                        R.string.sources_edit_title
+                text = stringResource(
+                    when {
+                        isAddon && state.id == null -> R.string.sources_add_addon_title
+                        state.id == null -> R.string.sources_add_title
+                        else -> R.string.sources_edit_title
                     },
                 ),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
             )
         },
         text = {
@@ -504,100 +609,77 @@ private fun SourceEditorDialog(
                     .heightIn(max = 480.dp),
                 verticalArrangement = Arrangement.spacedBy(SonvraSpacing.Medium),
             ) {
-                if (error != null) {
+                if (isAddon) {
                     Text(
-                        text = sourceErrorText(error),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = stringResource(R.string.sources_add_addon_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                state.test?.let { result ->
-                    Text(
-                        text = connectionTestText(result),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (result is ConnectionTest.NeedsPin) {
+                if (error != null) {
+                    Surface(
+                        shape = SonvraShapes.Small,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                    ) {
                         Text(
-                            text = stringResource(R.string.sources_pin_new_body),
+                            text = sourceErrorText(error),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(SonvraSpacing.Small),
                         )
                     }
                 }
-                Text(
-                    text = stringResource(
-                        if (state.type == SourceType.YOUTUBE_MUSIC) {
-                            R.string.sources_type_youtube_music
+                state.test?.let { result ->
+                    val ok = result is ConnectionTest.Ok
+                    Surface(
+                        shape = SonvraShapes.Small,
+                        color = if (ok) {
+                            MaterialTheme.colorScheme.primaryContainer
                         } else {
-                            R.string.sources_type_subsonic
+                            MaterialTheme.colorScheme.surfaceContainerHigh
                         },
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                OutlinedTextField(
-                    value = state.displayName,
-                    onValueChange = { value ->
-                        onChange { it.copy(displayName = value) }
-                    },
-                    label = { Text(stringResource(R.string.sources_field_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                if (state.type == SourceType.YOUTUBE_MUSIC) {
-                    Text(
-                        text = stringResource(R.string.sources_ytm_legal),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
+                    ) {
+                        Column(modifier = Modifier.padding(SonvraSpacing.Small)) {
+                            Text(
+                                text = connectionTestText(result),
+                                color = if (ok) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            if (result is ConnectionTest.NeedsPin) {
+                                Text(
+                                    text = stringResource(R.string.sources_pin_new_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (isAddon) {
                     OutlinedTextField(
                         value = state.serverUrl,
                         onValueChange = { value ->
                             onChange { it.copy(serverUrl = value) }
                         },
-                        label = { Text(stringResource(R.string.sources_field_url)) },
-                        placeholder = { Text("https://music.example.com") },
+                        label = { Text(stringResource(R.string.sources_addon_url_label)) },
+                        placeholder = { Text("https://my-addon.example.com") },
                         singleLine = true,
+                        shape = SonvraShapes.Card,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
-                        value = state.username,
+                        value = state.displayName,
                         onValueChange = { value ->
-                            onChange { it.copy(username = value) }
+                            onChange { it.copy(displayName = value) }
                         },
-                        label = { Text(stringResource(R.string.sources_field_username)) },
+                        label = { Text(stringResource(R.string.sources_addon_name_optional)) },
                         singleLine = true,
+                        shape = SonvraShapes.Card,
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = state.password,
-                        onValueChange = { value ->
-                            onChange { it.copy(password = value) }
-                        },
-                        label = {
-                            Text(
-                                stringResource(
-                                    if (state.hasStoredPassword) {
-                                        R.string.sources_field_password_keep
-                                    } else {
-                                        R.string.sources_field_password
-                                    },
-                                ),
-                            )
-                        },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    SwitchRow(
-                        title = stringResource(R.string.sources_allow_self_signed),
-                        description = stringResource(R.string.sources_allow_self_signed_desc),
-                        checked = state.allowSelfSigned,
-                        onCheckedChange = { value ->
-                            onChange { it.copy(allowSelfSigned = value) }
-                        },
                     )
                     SwitchRow(
                         title = stringResource(R.string.sources_allow_cleartext),
@@ -607,30 +689,117 @@ private fun SourceEditorDialog(
                             onChange { it.copy(allowCleartext = value) }
                         },
                     )
+                } else {
+                    Text(
+                        text = stringResource(
+                            when (state.type) {
+                                SourceType.YOUTUBE_MUSIC -> R.string.sources_type_youtube_music
+                                SourceType.JIOSAAVN -> R.string.sources_type_jiosaavn
+                                else -> R.string.sources_type_subsonic
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    OutlinedTextField(
+                        value = state.displayName,
+                        onValueChange = { value ->
+                            onChange { it.copy(displayName = value) }
+                        },
+                        label = { Text(stringResource(R.string.sources_field_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    if (state.type == SourceType.YOUTUBE_MUSIC) {
+                        Text(
+                            text = stringResource(R.string.sources_ytm_legal),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (state.type == SourceType.SUBSONIC) {
+                        OutlinedTextField(
+                            value = state.serverUrl,
+                            onValueChange = { value ->
+                                onChange { it.copy(serverUrl = value) }
+                            },
+                            label = { Text(stringResource(R.string.sources_field_url)) },
+                            placeholder = { Text("https://music.example.com") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = state.username,
+                            onValueChange = { value ->
+                                onChange { it.copy(username = value) }
+                            },
+                            label = { Text(stringResource(R.string.sources_field_username)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = state.password,
+                            onValueChange = { value ->
+                                onChange { it.copy(password = value) }
+                            },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (state.hasStoredPassword) {
+                                            R.string.sources_field_password_keep
+                                        } else {
+                                            R.string.sources_field_password
+                                        },
+                                    ),
+                                )
+                            },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        SwitchRow(
+                            title = stringResource(R.string.sources_allow_self_signed),
+                            description = stringResource(R.string.sources_allow_self_signed_desc),
+                            checked = state.allowSelfSigned,
+                            onCheckedChange = { value ->
+                                onChange { it.copy(allowSelfSigned = value) }
+                            },
+                        )
+                        SwitchRow(
+                            title = stringResource(R.string.sources_allow_cleartext),
+                            description = stringResource(R.string.sources_allow_cleartext_desc),
+                            checked = state.allowCleartext,
+                            onCheckedChange = { value ->
+                                onChange { it.copy(allowCleartext = value) }
+                            },
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
             if (state.test is ConnectionTest.NeedsPin) {
-                TextButton(onClick = onConfirmPin) {
+                Button(onClick = onConfirmPin, shape = SonvraShapes.Pill) {
                     Text(stringResource(R.string.sources_pin_trust))
                 }
             } else {
-                TextButton(
+                Button(
                     onClick = onSave,
                     enabled = !state.saving && !state.testing,
+                    shape = SonvraShapes.Pill,
                 ) {
                     Text(stringResource(R.string.action_save))
                 }
             }
         },
         dismissButton = {
-            Row {
-                OutlinedButton(
+            Row(horizontalArrangement = Arrangement.spacedBy(SonvraSpacing.ExtraSmall)) {
+                FilledTonalButton(
                     onClick = onTest,
                     enabled = !state.saving && !state.testing,
+                    shape = SonvraShapes.Pill,
                 ) {
-                    Text(stringResource(R.string.sources_test))
+                    Text(stringResource(R.string.sources_test_short))
                 }
                 TextButton(onClick = onDismiss, enabled = !state.saving) {
                     Text(stringResource(R.string.action_cancel))
@@ -694,6 +863,7 @@ private fun SourcesContentPreview() {
             tests = emptyMap(),
             onBack = {},
             onAdd = {},
+            onAddAddon = {},
             onEdit = {},
             onTest = {},
             onDismissTest = {},

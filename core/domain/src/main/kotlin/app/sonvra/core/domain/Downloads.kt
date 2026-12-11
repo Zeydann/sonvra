@@ -262,6 +262,8 @@ object DownloadPolicy {
         youTubeSourceEnabled: Boolean,
     ): Boolean = when (type) {
         SourceType.SUBSONIC -> capabilities.download
+        SourceType.ADDON -> capabilities.download
+        SourceType.JIOSAAVN -> capabilities.download
         SourceType.YOUTUBE_MUSIC -> youTubeSourceEnabled && youTubeDownloadsAllowed
         SourceType.LOCAL -> false
         SourceType.DEBUG -> capabilities.download
