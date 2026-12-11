@@ -51,10 +51,12 @@ maintained release branches yet.
   renamed only after its size is verified and Media3 can open it; a file that
   fails verification is deleted. File names are sanitised before they touch the
   filesystem.
-- **Third-party services.** Spotify import, when added, must use the official
-  Web API. Any unofficial service integration is kept in its own Gradle module
-  so it can be removed without touching the rest of the app. Sonvra is not
-  affiliated with Google, YouTube or Spotify.
+- **Third-party services and addons.** Spotify import, when added, must use the
+  official Web API. Any unofficial service integration is kept in its own Gradle
+  module so it can be removed without touching the rest of the app. Sonvra is not
+  affiliated with Google, YouTube, Spotify, JioSaavn, or any addon provider, and
+  it hosts no media. Sources and addons are installed and used at the user's own
+  responsibility; unofficial sources may break or violate those services' terms.
 - **Optional YouTube Music source.** The `:source-ytmusic` module uses NewPipe
   Extractor from JitPack, pinned to a tested version. It reads public content
   only, sends no account cookies or credentials, is enabled by default on a

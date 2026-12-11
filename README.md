@@ -42,9 +42,9 @@ Optional build configuration in `local.properties` (ignored by git; see `local.p
 
 Signed release builds read keystore properties from outside the repository; see `docs/release.md`.
 
-## Unofficial YouTube Music source
+## Unofficial sources and addons
 
-YouTube Music support lives in two isolated modules (`:source-ytmusic` using NewPipe Extractor for public search/streams/artwork, and `:innertube` for public Home shelves, Up Next radio, and track lyrics). Sonvra is not affiliated with Google or YouTube, hosts no media, and unofficial endpoints may break without notice. Turn off **YouTube Music (unofficial)** in Settings to disable every YouTube Music runtime path, and keep **Allow YouTube Music downloads** off unless you opt in.
+YouTube Music support lives in two isolated modules (`:source-ytmusic` using NewPipe Extractor for public search/streams/artwork, and `:innertube` for public Home shelves, Up Next radio, and track lyrics). Sonvra is not affiliated with Google, YouTube, JioSaavn, or any addon provider, and it hosts no media. Sources and addons are installed and used at your own responsibility, and unofficial sources may break or violate those services' terms. Turn off **YouTube Music (unofficial)** in Settings to disable every YouTube Music runtime path, and keep **Allow YouTube Music downloads** off unless you opt in.
 
 ## Optional sign-in
 
