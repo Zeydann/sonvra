@@ -77,7 +77,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
@@ -87,7 +86,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -305,7 +303,6 @@ private fun SyncedLyrics(
                         isPast = activeIndex >= 0 && index < activeIndex,
                         browsing = !autoScroll,
                         reducedMotion = reducedMotion,
-                        progress = { LyricsTimeline.entryProgress(entry, livePositionMs) },
                         currentLineDescription = currentLineDescription,
                         onClick = {
                             autoScroll = true
@@ -409,10 +406,9 @@ private fun Modifier.lyricsEdgeFade(): Modifier = this
 
 /**
  * Expressive M3E lyric row: the active line springs into a sculpted tonal
- * primaryContainer pill with a vertical progress accent bar and sequential
- * left-to-right sung sweep across wrapped lines, while surrounding lines step
- * down cleanly in scale and opacity. Keeping [FontWeight.ExtraBold] fixed
- * avoids line-wrap reflow jitter on transition.
+ * primaryContainer pill with a solid primary accent bar and crisp high-contrast
+ * text, while surrounding lines step down cleanly in scale and opacity.
+ * Keeping [FontWeight.ExtraBold] and padding fixed avoids layout reflow jitter.
  */
 @Composable
 private fun LyricLineRow(
@@ -422,7 +418,6 @@ private fun LyricLineRow(
     isPast: Boolean,
     browsing: Boolean,
     reducedMotion: Boolean,
-    progress: () -> Float,
     currentLineDescription: String,
     onClick: () -> Unit,
 ) {
@@ -461,6 +456,15 @@ private fun LyricLineRow(
         animationSpec = effectsSpec(),
         label = "lyricContainerColor",
     )
+    val animatedTextColor by animateColorAsState(
+        targetValue = if (active) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = effectsSpec(),
+        label = "lyricTextColor",
+    )
 
     val alpha = if (reducedMotion) targetAlpha else animatedAlpha
     val scale = if (reducedMotion) targetScale else animatedScale
@@ -469,13 +473,12 @@ private fun LyricLineRow(
     } else {
         animatedContainerColor
     }
-
-    val activeFullColor = MaterialTheme.colorScheme.onPrimaryContainer
-    val activeUnsungColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.46f)
-    val accentTrackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f)
-    val accentFillColor = MaterialTheme.colorScheme.primary
-    val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-    var textLayout by remember(line.text) { mutableStateOf<TextLayoutResult?>(null) }
+    val textColor = if (reducedMotion) {
+        if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        animatedTextColor
+    }
+    val accentColor = MaterialTheme.colorScheme.primary
 
     Box(
         modifier = Modifier
@@ -493,16 +496,9 @@ private fun LyricLineRow(
                 val barX = 12.dp.toPx()
                 val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
                 drawRoundRect(
-                    color = accentTrackColor,
+                    color = accentColor,
                     topLeft = Offset(barX, verticalInset),
                     size = Size(barWidth, barHeight),
-                    cornerRadius = radius,
-                )
-                val fillFraction = if (reducedMotion) 1f else progress().coerceIn(0.08f, 1f)
-                drawRoundRect(
-                    color = accentFillColor,
-                    topLeft = Offset(barX, verticalInset),
-                    size = Size(barWidth, barHeight * fillFraction),
                     cornerRadius = radius,
                 )
             }
@@ -514,79 +510,21 @@ private fun LyricLineRow(
             )
             .semantics { if (active) stateDescription = currentLineDescription },
     ) {
-        if (active && !reducedMotion) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    },
-            ) {
-                Text(
-                    text = line.text,
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = activeUnsungColor,
-                    textAlign = TextAlign.Start,
-                    onTextLayout = { textLayout = it },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = line.text,
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = activeFullColor,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clearAndSetSemantics { }
-                        .drawWithContent {
-                            val layout = textLayout
-                            if (layout == null || layout.lineCount == 0) {
-                                drawContent()
-                                return@drawWithContent
-                            }
-                            val lineWidths = List(layout.lineCount) { i ->
-                                (layout.getLineRight(i) - layout.getLineLeft(i)).coerceAtLeast(0f)
-                            }
-                            val fillWidths = LyricsTimeline.lineFillWidths(lineWidths, progress())
-                            for (i in 0 until layout.lineCount) {
-                                val fillW = fillWidths[i]
-                                if (fillW <= 0f) continue
-                                val left = layout.getLineLeft(i)
-                                val top = layout.getLineTop(i)
-                                val bottom = layout.getLineBottom(i)
-                                clipRect(
-                                    left = left,
-                                    top = top,
-                                    right = left + fillW,
-                                    bottom = bottom,
-                                ) {
-                                    this@drawWithContent.drawContent()
-                                }
-                            }
-                        },
-                )
-            }
-        } else {
-            Text(
-                text = line.text,
-                style = MaterialTheme.typography.headlineMediumEmphasized,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (active) activeFullColor else inactiveTextColor,
-                textAlign = TextAlign.Start,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        this.alpha = alpha
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    },
-            )
-        }
+        Text(
+            text = line.text,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            fontWeight = FontWeight.ExtraBold,
+            color = textColor,
+            textAlign = TextAlign.Start,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    this.alpha = alpha
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                },
+        )
     }
 }
 
