@@ -272,7 +272,7 @@ class PlaybackManager @Inject constructor(
                 limit = RADIO_BATCH_SIZE,
             )
         }
-        val candidates = (result as? SourceResult.Success)?.value.orEmpty()
+        val candidates = (result as? SourceResult.Success)?.value.orEmpty().shuffled()
         if (candidates.isEmpty() || generation != playGeneration) return
 
         // Resolve suggested streams in small parallel batches so the Queue

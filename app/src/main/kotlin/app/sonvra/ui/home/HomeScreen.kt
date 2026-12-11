@@ -328,7 +328,15 @@ private fun HomeSectionView(
 
         HomeSectionType.RECENTS -> if (section.tracks.isNotEmpty()) {
             SectionHeader(title = stringResource(R.string.home_recents_title))
-            RecentsPager(section.tracks, onPlayTracks, onAddToPlaylist, onToggleFavorite)
+            RecentsPager(
+                tracks = section.tracks,
+                onPlayTracks = { _, index ->
+                    val picked = section.tracks.getOrNull(index)?.track ?: return@RecentsPager
+                    onPlayTracks(listOf(picked), 0)
+                },
+                onAddToPlaylist = onAddToPlaylist,
+                onToggleFavorite = onToggleFavorite,
+            )
         }
 
         HomeSectionType.ALBUMS -> if (section.albums.isNotEmpty()) {
