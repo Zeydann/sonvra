@@ -28,7 +28,13 @@ param(
     [string]$PreviousTag = '',
 
     [Parameter(Mandatory = $false)]
-    [string]$OutFile = ''
+    [string]$OutFile = '',
+
+    [Parameter(Mandatory = $false)]
+    [switch]$SkipChecks,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$SkipDeviceTest
 )
 
 Set-StrictMode -Version Latest
@@ -542,6 +548,7 @@ $ApkName = "sonvra-v$Version.apk"
 $OutApk = Join-Path $ReleaseOutDir $ApkName
 $OutNotes = if ($OutFile) { $OutFile } else { Join-Path $ReleaseOutDir 'notes.md' }
 $TestedHashFile = Join-Path $ReleaseOutDir 'tested-sha256.txt'
+$BuildHashFile = Join-Path $ReleaseOutDir 'build-sha256.txt'
 $BuildCommitFile = Join-Path $ReleaseOutDir 'build-commit.txt'
 
 if ($Command -eq 'notes') {
@@ -578,9 +585,13 @@ if ($Command -eq 'build') {
 
     Push-Location $RepoRoot
     try {
-        Write-Host '==> Running unit tests and lint...'
-        & .\gradlew.bat testDebugUnitTest lintDebug --max-workers=2
-        if ($LASTEXITCODE -ne 0) { Fail 'Unit tests or lint failed.' }
+        if ($SkipChecks) {
+            Write-Host '==> Skipping unit tests and debug lint (-SkipChecks).'
+        } else {
+            Write-Host '==> Running unit tests and lint...'
+            & .\gradlew.bat testDebugUnitTest lintDebug --max-workers=2
+            if ($LASTEXITCODE -ne 0) { Fail 'Unit tests or lint failed.' }
+        }
 
         Write-Host '==> Building signed release APK (R8)...'
         & .\gradlew.bat assembleRelease --max-workers=2
@@ -656,6 +667,7 @@ if ($Command -eq 'build') {
     $apkSha256 = Get-Sha256Lower $OutApk
 
     [System.IO.File]::WriteAllText($BuildCommitFile, "$buildCommit`n", [System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($BuildHashFile, "$apkSha256`n", [System.Text.UTF8Encoding]::new($false))
 
     $prevTag = if ($PreviousTag) { $PreviousTag } else { Get-LastReleaseTag -ExcludeTag "v$Version" }
     $range = if ($prevTag) { "$prevTag..HEAD" } else { '' }
@@ -679,8 +691,14 @@ if ($Command -eq 'publish') {
 
     if (-not (Test-Path $OutApk)) { Fail "Release APK not found at $OutApk. Run build first." }
     if (-not (Test-Path $OutNotes)) { Fail "Release notes not found at $OutNotes. Run build first." }
-    if (-not (Test-Path $TestedHashFile)) {
-        Fail "Tested APK hash file not found at $TestedHashFile. Install and test the APK on device first."
+    if ($SkipDeviceTest) {
+        if (-not (Test-Path $BuildHashFile)) {
+            Fail "Build APK hash file not found at $BuildHashFile. Rebuild with scripts/release.ps1 build."
+        }
+    } else {
+        if (-not (Test-Path $TestedHashFile)) {
+            Fail "Tested APK hash file not found at $TestedHashFile. Install and test the APK on device first."
+        }
     }
     if (-not (Test-Path $BuildCommitFile)) {
         Fail "Build commit file not found at $BuildCommitFile. Rebuild with scripts/release.ps1 build."
@@ -692,9 +710,17 @@ if ($Command -eq 'publish') {
     Write-Host "Signing certificate SHA-256 verified: $actualCertSha256"
 
     $localSha256 = Get-Sha256Lower $OutApk
-    $testedSha256 = (Get-Content -Raw $TestedHashFile).Trim().ToLowerInvariant()
-    if ($localSha256 -ne $testedSha256) {
-        Fail "Refusing to publish: local APK SHA-256 ($localSha256) does not match tested hash ($testedSha256)."
+    if ($SkipDeviceTest) {
+        $expectedHash = (Get-Content -Raw $BuildHashFile).Trim().ToLowerInvariant()
+        if ($localSha256 -ne $expectedHash) {
+            Fail "Refusing to publish: local APK SHA-256 ($localSha256) does not match build hash ($expectedHash)."
+        }
+        Write-Host "Build APK SHA-256 verified (-SkipDeviceTest): $localSha256"
+    } else {
+        $testedSha256 = (Get-Content -Raw $TestedHashFile).Trim().ToLowerInvariant()
+        if ($localSha256 -ne $testedSha256) {
+            Fail "Refusing to publish: local APK SHA-256 ($localSha256) does not match tested hash ($testedSha256)."
+        }
     }
 
     $recordedCommit = (Get-Content -Raw $BuildCommitFile).Trim()
@@ -730,6 +756,15 @@ if ($Command -eq 'publish') {
         Print-ManualUploadSteps 'GitHub CLI (gh) is not authenticated.' $OutApk $ApkName
         exit 1
     }
+    $visRes = Invoke-NativeCapture 'gh' @('repo', 'view', $RepoSlug, '--json', 'visibility')
+    if ($visRes.ExitCode -ne 0) {
+        Fail "Failed to check repository visibility for $RepoSlug."
+    }
+    $visJson = ($visRes.Lines -join "`n") | ConvertFrom-Json
+    if ($visJson.visibility -ne 'PUBLIC') {
+        Fail "Refusing to publish: repository $RepoSlug visibility is '$($visJson.visibility)', expected 'PUBLIC'."
+    }
+    Write-Host "Repository visibility verified: $($visJson.visibility)"
 
     $tagName = "v$Version"
     $env:GIT_TERMINAL_PROMPT = '0'
@@ -786,6 +821,13 @@ if ($Command -eq 'publish') {
             if (Test-Path $verifyDir) {
                 Remove-Item -Path $verifyDir -Recurse -Force
             }
+        }
+
+        Write-Host '==> Checking release banner URL (HTTP 200)...'
+        $bannerResp = Invoke-WebRequest -Method Head -Uri $BannerUrl -UseBasicParsing
+        Write-Host "Banner URL HTTP status: $($bannerResp.StatusCode)"
+        if ($bannerResp.StatusCode -ne 200) {
+            Fail "Banner URL returned HTTP $($bannerResp.StatusCode), expected 200."
         }
     } finally {
         Pop-Location
